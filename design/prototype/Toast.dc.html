@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Toast</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mascot.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&family=Noto+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 100%; box-sizing: border-box; font: 13px/1.4 Inter,'Noto Sans Thai',system-ui,sans-serif; color: #18181B">
+<div class="{{cls}}" style="display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border: 1px solid {{k.line}}; border-radius: 20px; background: #fff; box-shadow: 0 18px 44px -18px rgba(16,16,24,.32), 0 2px 6px rgba(16,16,24,.06)">
+<span class="pf" style="flex: none; width: 56px"><dc-import name="Mascot" app="{{k.app}}" mood="{{k.mood}}" gear="{{k.gear}}" play="loop" size="56px" radius="14px" hint-size="56px,56px"></dc-import></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 600">{{k.title}}</span><span style="font-size: 12px; color: #6F727A">{{k.text}}</span></span>
+<span style="flex: none; display: flex; flex-direction: column; align-items: flex-end"><span style="font-size: 22px; font-weight: 600; letter-spacing: -.5px; line-height: 1.1; font-variant-numeric: tabular-nums; color: {{k.ink}}">{{k.num}}</span><span style="font-size: 12px; color: #6F727A">{{k.unit}}</span></span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor":"enum","options":["trouble","error","solved","soon","late","done"],"default":"trouble"},"auto":{"editor":"boolean","default":false},"$preview":{"width":320,"height":120}}'>
+// flow = [mood, title, milliseconds] : the face changes as the situation changes
+const KIND = {
+  trouble: { app: 'siite', gear: 'clapper', flow: [['sad', 'พบปัญหา', 3600], ['anxious', 'ยังไม่มีคนแก้', 0]], text: 'HOOSE Platform', num: '2', unit: 'เรื่อง', ink: '#B26A00', line: '#F3DDB8' },
+  error: { app: 'zemo', gear: 'headset', flow: [['cry', 'Error · ตัดบัตรไม่ผ่าน', 0]], text: 'Contabo', num: '$8.60', unit: 'ค้างจ่าย', ink: '#D93036', line: '#F5C9CB' },
+  solved: { app: 'siite', gear: 'clapper', flow: [['sad', 'พบปัญหา', 1500], ['excited', 'แก้แล้ว!', 2600], ['happy', 'กลับมาปกติ', 0]], text: 'HOOSE Cut', num: '0', unit: 'ปัญหา', ink: '#1B7F51', line: '#ECECF0' },
+  soon: { app: 'zemo', gear: 'headset', flow: [['normal', 'ใกล้หมดอายุ', 0]], text: 'Subscription', num: '3', unit: 'วัน', ink: '#18181B', line: '#ECECF0' },
+  late: { app: 'zemo', gear: 'headset', flow: [['normal', 'ยังไม่ได้ตอบ', 2400], ['anxious', 'รอเกิน 24 ชม.', 0]], text: 'ข้อความ LINE', num: '3', unit: 'ข้อความ', ink: '#B26A00', line: '#F3DDB8' },
+  done: { app: 'train', gear: 'flask', flow: [['excited', 'เทรนเสร็จแล้ว', 2600], ['happy', 'พร้อมใช้งาน', 0]], text: 'LABELABS', num: '100%', unit: 'ครบ', ink: '#1B7F51', line: '#ECECF0' }
+};
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { i: 0 }; }
+  componentDidMount() { this.next(0); }
+  componentWillUnmount() { clearTimeout(this.t); }
+  next(i) { const step = (KIND[this.props.kind] ?? KIND.trouble).flow[i]; if (step[2]) this.t = setTimeout(() => { this.setState({ i: i + 1 }); this.next(i + 1); }, step[2]); }
+  renderVals() {
+    const kind = KIND[this.props.kind] ?? KIND.trouble, now = kind.flow[this.state?.i ?? 0];
+    return { k: { ...kind, mood: now[0], title: now[1] }, cls: this.props.auto ? 'pop auto' : 'pop' };
+  }
+}
+</script>
+</body>
+</html>

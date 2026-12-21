@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Control Center · Mobile</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mascot.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&family=Noto+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;-webkit-font-smoothing:antialiased;font-optical-sizing:auto}
+a{color:#0D00FF;text-decoration:none}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#FBFBFC;color:#18181B;font:13px/1.5 Inter,'Noto Sans Thai',system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden">
+  <header style="background:#fff;border-bottom:1px solid #EDEDF0;padding:14px 16px 0;display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="flex:none;width:28px;height:28px"><dc-import name="Mascot" app="siite" mood="happy" gear="" play="loop" size="28px" radius="9px" hint-size="28px,28px"></dc-import></span>
+      <strong style="font-size:14px;font-weight:600">HOOSE</strong>
+      <button aria-label="ค้นหา" style="margin-left:auto;width:36px;height:36px;border-radius:8px;border:1px solid #E6E6EA;background:#fff;display:flex;align-items:center;justify-content:center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#5E6068" stroke-width="1.6" aria-hidden="true"><circle cx="7" cy="7" r="5"/><path d="M11 11l3 3"/></svg></button>
+      <span style="width:30px;height:30px;border-radius:15px;background:#E7E5FF;color:#0D00FF;font-weight:600;font-size:11px;display:flex;align-items:center;justify-content:center">JZ</span>
+    </div>
+    <nav aria-label="มุมมอง" style="display:flex;gap:4px;overflow-x:auto;margin:0 -16px;padding:0 16px">
+      <a href="#" style="flex:none;padding:9px 10px;color:#18181B;font-weight:500;border-bottom:2px solid #18181B">ภาพรวม</a>
+      <a href="#" style="flex:none;padding:9px 10px;color:#5E6068">ระบบ</a>
+      <a href="#" style="flex:none;padding:9px 10px;color:#5E6068">ปัญหา <span style="color:#D93036;font-weight:600">8</span></a>
+      <a href="#" style="flex:none;padding:9px 10px;color:#5E6068">Follow-up</a>
+      <a href="#" style="flex:none;padding:9px 10px;color:#5E6068">บิล</a>
+    </nav>
+  </header>
+
+  <div style="flex:1;padding:20px 16px;display:flex;flex-direction:column;gap:18px;overflow:hidden">
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <span style="color:#6F727A;font-size:12px">อังคาร 15 ธ.ค. 2026</span>
+      <h1 style="margin:0;font:600 26px/1.15 Inter,'Noto Sans Thai',sans-serif;letter-spacing:-.5px">Overview</h1>
+      <p style="margin:2px 0 0;color:#5E6068;font-size:14px">คืบหน้ารวม 49% · ด่วน 2 เรื่อง</p>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#fff;border:1px solid #EDEDF0;border-radius:10px;overflow:hidden">
+      <div style="padding:12px 14px;border-right:1px solid #EDEDF0;border-bottom:1px solid #EDEDF0"><div style="color:#6F727A;font-size:12px">ความคืบหน้า</div><div style="font-size:20px;font-weight:600">49%</div></div>
+      <div style="padding:12px 14px;border-bottom:1px solid #EDEDF0"><div style="color:#6F727A;font-size:12px">ปัญหาที่เปิด</div><div style="font-size:20px;font-weight:600">8 <span style="font-size:12px;font-weight:500;color:#D93036">ด่วน 2</span></div></div>
+      <div style="padding:12px 14px;border-right:1px solid #EDEDF0"><div style="color:#6F727A;font-size:12px">Follow-up</div><div style="font-size:20px;font-weight:600">6</div></div>
+      <div style="padding:12px 14px"><div style="color:#6F727A;font-size:12px">บิลที่ต้องดู</div><div style="font-size:20px;font-weight:600">4</div></div>
+    </div>
+
+    <section style="display:flex;flex-direction:column;gap:8px">
+      <h2 style="margin:0;font-size:14px;font-weight:600">ต้องทำตอนนี้</h2>
+      <div style="background:#fff;border:1px solid #EDEDF0;border-radius:10px;overflow:hidden">
+        <div style="display:flex;gap:10px;padding:11px 14px;border-bottom:1px solid #F0F0F2"><svg width="14" height="14" viewBox="0 0 14 14" style="flex:none;margin-top:3px" aria-label="ด่วน" role="img"><rect x="1" y="1" width="12" height="12" rx="3" fill="#D93036"/><path d="M7 4v3.5M7 9.6v.1" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg><div><div style="font-weight:500">Contabo ตัดบัตรไม่ผ่าน</div><div style="color:#6F727A;font-size:12px">$8.60 · ครบกำหนด 18 ธ.ค.</div></div></div>
+        <div style="display:flex;gap:10px;padding:11px 14px;border-bottom:1px solid #F0F0F2"><svg width="14" height="14" viewBox="0 0 14 14" style="flex:none;margin-top:3px" aria-label="ด่วน" role="img"><rect x="1" y="1" width="12" height="12" rx="3" fill="#D93036"/><path d="M7 4v3.5M7 9.6v.1" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg><div><div style="font-weight:500">Contabo ออเดอร์ยังไม่ชำระ</div><div style="color:#6F727A;font-size:12px">$11 · #15704491</div></div></div>
+        <div style="display:flex;gap:10px;padding:11px 14px"><svg width="14" height="14" viewBox="0 0 14 14" style="flex:none;margin-top:3px" aria-label="เลยกำหนด" role="img"><circle cx="7" cy="7" r="5.5" fill="none" stroke="#B26A00" stroke-width="1.5"/><path d="M7 4.2V7l2 1.3" stroke="#B26A00" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg><div><div style="font-weight:500">Google OAuth</div><div style="color:#B26A00;font-size:12px">เลยกำหนด 18 วัน</div></div></div>
+      </div>
+    </section>
+
+    <section style="display:flex;flex-direction:column;gap:8px">
+      <h2 style="margin:0;font-size:14px;font-weight:600">ระบบ</h2>
+      <div style="background:#fff;border:1px solid #EDEDF0;border-radius:10px;overflow:hidden"><div style="display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid #F0F0F2"><span style="flex:none;width:36px;height:36px"><dc-import name="Mascot" app="siite" mood="sad" gear="clapper" play="loop" size="36px" radius="11px" hint-size="36px,36px"></dc-import></span><div style="flex:1"><div style="font-weight:500">Production</div><div style="color:#6F727A;font-size:12px">Pre · Pro · Post · 5 ระบบ</div></div><span style="width:56px;height:4px;border-radius:2px;background:#EEEEF2;overflow:hidden"><span style="display:block;width:48%;height:100%;background:#0000FF"></span></span><span style="width:30px;text-align:right;color:#5E6068">48%</span></div><div style="display:flex;align-items:center;gap:10px;padding:9px 14px;border-bottom:1px solid #F0F0F2"><span style="flex:none;width:36px;height:36px"><dc-import name="Mascot" app="train" mood="happy" gear="flask" play="loop" size="36px" radius="11px" hint-size="36px,36px"></dc-import></span><div style="flex:1"><div style="font-weight:500">R&amp;D</div><div style="color:#6F727A;font-size:12px">LABELABS · 1 ระบบ</div></div><span style="color:#5E6068">42 เทคนิค</span></div><div style="display:flex;align-items:center;gap:10px;padding:9px 14px;"><span style="flex:none;width:36px;height:36px"><dc-import name="Mascot" app="zemo" mood="sad" gear="headset" play="loop" size="36px" radius="11px" hint-size="36px,36px"></dc-import></span><div style="flex:1"><div style="font-weight:500">Assistance</div><div style="color:#6F727A;font-size:12px">LINE OA · 2 ระบบ</div></div><span style="width:56px;height:4px;border-radius:2px;background:#EEEEF2;overflow:hidden"><span style="display:block;width:50%;height:100%;background:#EC6E34"></span></span><span style="width:30px;text-align:right;color:#5E6068">50%</span></div></div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

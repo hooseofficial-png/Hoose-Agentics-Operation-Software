@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Ecosystem Dashboard · Starter</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mascot.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&family=Noto+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F6F6F8;-webkit-font-smoothing:antialiased;font-optical-sizing:auto}
+a{color:#6E56CF;text-decoration:none}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t th[scope=col]{font-size:12px;font-weight:500;color:#6F727A;text-align:left;padding:12px 20px;background:#FAFAFB;border-bottom:1px solid #ECECF0}
+.t td{padding:14px 20px;border-bottom:1px solid #F2F2F5;vertical-align:middle}
+.t tbody tr:last-child td{border-bottom:0}
+main{animation:pg-fade .36s cubic-bezier(.22,1,.36,1) both}main>*{animation:pg-rise .48s cubic-bezier(.22,1,.36,1) both}main>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3){animation-delay:.08s}main>*:nth-child(4){animation-delay:.12s}main>*:nth-child(n+5){animation-delay:.16s}@keyframes pg-fade{from{opacity:0}}@keyframes pg-rise{from{opacity:0;transform:translateY(8px)}}@media (prefers-reduced-motion:reduce){main,main>*{animation:none!important}}
+</style>
+</helmet>
+<div style="min-height:100vh;background:#F6F6F8;color:#18181B;font:13px/1.45 Inter,'Noto Sans Thai',system-ui,sans-serif">
+<dc-import name="Top" page="Main" width="1280" hint-size="100%,69px"></dc-import>
+<main style="max-width:1040px;margin:0 auto;padding:40px 32px 64px;display:flex;flex-direction:column;gap:24px">
+  <section style="display:flex;flex-direction:column;gap:6px">
+    <h1 style="margin:0;font-size:30px;font-weight:600;letter-spacing:-.7px;line-height:1.15">Overview</h1>
+    <p style="margin:0;color:#6F727A;font-size:14px">เชื่อมแล้ว 0 จาก 14</p>
+  </section>
+  <div style="display:flex;flex-wrap:wrap;gap:8px"><span style="height:34px;padding:0 14px;border-radius:999px;background:#18181B;color:#fff;font-weight:500;display:inline-flex;align-items:center">Modules</span><span style="height:34px;padding:0 14px;border-radius:999px;border:1px solid #E6E6EA;background:#fff;color:#A1A4AC;font-weight:500;display:inline-flex;align-items:center">Visual</span><span style="height:34px;padding:0 14px;border-radius:999px;border:1px solid #E6E6EA;background:#fff;color:#A1A4AC;font-weight:500;display:inline-flex;align-items:center">ปัญหา</span><span style="height:34px;padding:0 14px;border-radius:999px;border:1px solid #E6E6EA;background:#fff;color:#A1A4AC;font-weight:500;display:inline-flex;align-items:center">Integrations</span></div>
+
+  <section style="position:relative;padding:20px;border-radius:28px;background:#FAFAFB;border:1px solid #ECECF0;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;flex-wrap:wrap;gap:16px;opacity:.75">
+      <div style="flex:7 1 420px;min-width:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px"><div style="display:flex;flex-direction:column;gap:12px;padding:16px;min-height:120px;box-sizing:border-box;border:1px solid #ECECF0;border-radius:20px;background:#fff"><span style="display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:9px;background:#F1F1F4"></span><span style="background:#F1F1F4;border-radius:6px;display:block;width:55%;height:10px"></span></span><svg width="100%" height="28" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true" style="display:block"><path d="M0 20 H200" stroke="#E6E6EA" stroke-width="1.5" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/></svg><span style="background:#F1F1F4;border-radius:6px;display:block;width:30%;height:10px"></span></div><div style="display:flex;flex-direction:column;gap:12px;padding:16px;min-height:120px;box-sizing:border-box;border:1px solid #ECECF0;border-radius:20px;background:#fff"><span style="display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:9px;background:#F1F1F4"></span><span style="background:#F1F1F4;border-radius:6px;display:block;width:55%;height:10px"></span></span><svg width="100%" height="28" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true" style="display:block"><path d="M0 20 H200" stroke="#E6E6EA" stroke-width="1.5" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/></svg><span style="background:#F1F1F4;border-radius:6px;display:block;width:30%;height:10px"></span></div><div style="display:flex;flex-direction:column;gap:12px;padding:16px;min-height:120px;box-sizing:border-box;border:1px solid #ECECF0;border-radius:20px;background:#fff"><span style="display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:9px;background:#F1F1F4"></span><span style="background:#F1F1F4;border-radius:6px;display:block;width:55%;height:10px"></span></span><svg width="100%" height="28" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true" style="display:block"><path d="M0 20 H200" stroke="#E6E6EA" stroke-width="1.5" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/></svg><span style="background:#F1F1F4;border-radius:6px;display:block;width:30%;height:10px"></span></div></div>
+      <div style="flex:4 1 240px;min-width:0;padding:18px;border:1px solid #ECECF0;border-radius:20px;background:#fff;display:flex;align-items:center;gap:16px"><svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="34" fill="none" stroke="#EEEEF2" stroke-width="10" stroke-dasharray="5 5"/></svg><div style="flex:1;display:flex;flex-direction:column;gap:10px"><span style="background:#F1F1F4;border-radius:6px;display:block;height:8px"></span><span style="background:#F1F1F4;border-radius:6px;display:block;height:8px;width:75%"></span><span style="background:#F1F1F4;border-radius:6px;display:block;height:8px;width:50%"></span></div></div>
+    </div>
+    <div style="border:1px solid #ECECF0;border-radius:20px;background:#fff;overflow:hidden;opacity:.75">
+      <div style="display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid #F2F2F5"><span style="width:24px;height:24px;border-radius:8px;background:#F1F1F4;flex:none"></span><span style="background:#F1F1F4;border-radius:6px;display:block;width:90px;height:10px"></span><span style="background:#F1F1F4;border-radius:6px;display:block;flex:1;max-width:320px;height:10px"></span></div>
+      <div style="display:flex;align-items:center;gap:14px;padding:14px 18px"><span style="width:24px;height:24px;border-radius:8px;background:#F1F1F4;flex:none"></span><span style="background:#F1F1F4;border-radius:6px;display:block;width:70px;height:10px"></span><span style="background:#F1F1F4;border-radius:6px;display:block;flex:1;max-width:260px;height:10px"></span></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;opacity:.75"><div style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #ECECF0;border-radius:20px;background:#fff;border-radius:16px"><span style="width:28px;height:28px;flex:none;border-radius:9px;background:#F1F1F4"></span><span style="background:#F1F1F4;border-radius:6px;display:block;flex:1;height:10px"></span></div><div style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #ECECF0;border-radius:20px;background:#fff;border-radius:16px"><span style="width:28px;height:28px;flex:none;border-radius:9px;background:#F1F1F4"></span><span style="background:#F1F1F4;border-radius:6px;display:block;flex:1;height:10px"></span></div><div style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #ECECF0;border-radius:20px;background:#fff;border-radius:16px"><span style="width:28px;height:28px;flex:none;border-radius:9px;background:#F1F1F4"></span><span style="background:#F1F1F4;border-radius:6px;display:block;flex:1;height:10px"></span></div><div style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #ECECF0;border-radius:20px;background:#fff;border-radius:16px"><span style="width:28px;height:28px;flex:none;border-radius:9px;background:#F1F1F4"></span><span style="background:#F1F1F4;border-radius:6px;display:block;flex:1;height:10px"></span></div><div style="display:flex;align-items:center;gap:10px;padding:12px;border:1px solid #ECECF0;border-radius:20px;background:#fff;border-radius:16px"><span style="width:28px;height:28px;flex:none;border-radius:9px;background:#F1F1F4"></span><span style="background:#F1F1F4;border-radius:6px;display:block;flex:1;height:10px"></span></div></div>
+
+    <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:340px;box-sizing:border-box;padding:28px;border-radius:24px;background:#fff;border:1px solid #ECECF0;box-shadow:0 24px 60px -20px rgba(24,24,27,.25),0 2px 6px rgba(24,24,27,.06);display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center">
+      <span style="display:flex;gap:26px;margin:6px 0"><span class="enter" style="--e:.1s;display:block"><span style="flex:none;width:64px;height:64px"><dc-import name="Mascot" app="siite" mood="happy" gear="clapper" play="loop" size="64px" radius="18px" hint-size="64px,64px"></dc-import></span></span><span class="enter" style="--e:.25s;display:block"><span style="flex:none;width:64px;height:64px"><dc-import name="Mascot" app="train" mood="wink" gear="flask" play="loop" size="64px" radius="18px" hint-size="64px,64px"></dc-import></span></span><span class="enter" style="--e:.4s;display:block"><span style="flex:none;width:64px;height:64px"><dc-import name="Mascot" app="zemo" mood="happy" gear="headset" play="loop" size="64px" radius="18px" hint-size="64px,64px"></dc-import></span></span></span>
+      <h2 style="margin:0;font-size:18px;font-weight:600;letter-spacing:-.3px">เริ่มด้วยการเชื่อมแอปแรก</h2>
+      <a href="Connect.dc.html" style="display:inline-flex;align-items:center;justify-content:center;width:100%;height:44px;border-radius:999px;background:#18181B;color:#fff;font-weight:500;font-size:14px">+ Connect</a>
+      <a href="ApiKeys.dc.html" style="font-size:13px;color:#6F727A">มี API key แล้ว</a>
+    </div>
+  </section>
+</main>
+<dc-import name="Janitor" hint-size="0px,0px"></dc-import><dc-import name="Copilot" page="Main" hint-size="0px,0px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

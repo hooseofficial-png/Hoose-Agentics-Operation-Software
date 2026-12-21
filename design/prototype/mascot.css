@@ -1,0 +1,96 @@
+.mk{display:block;overflow:hidden;border-radius:inherit;width:100%;height:100%;shape-rendering:crispEdges}
+.mk g,.mk path{transform-box:fill-box;transform-origin:50% 50%;animation-delay:var(--d,0s)!important}
+.mk .oe{opacity:0}
+.mk .td{transform-origin:50% 0}
+.mk .t{transform-origin:50% 0}
+.mk-happy .eyes,.mk-tongue .eyes{animation:mk-blink 4s step-end infinite}
+.mk-happy .pu{animation:mk-look 8s step-end infinite}
+.mk-laugh .face{animation:mk-bounce .5s step-end infinite}
+.mk-laugh .m{transform-origin:50% 0;animation:mk-chomp .5s step-end infinite}
+.mk-wink .oe{animation:mk-show 3.2s step-end infinite}
+.mk-wink .rb{animation:mk-hide 3.2s step-end infinite}
+.mk-tongue .t{animation:mk-lick .8s step-end infinite}
+.mk-wow .eyes{animation:mk-wide 2.4s step-end infinite}
+.mk-wow .m{animation:mk-gasp 2.4s step-end infinite}
+.mk-angry .face{animation:mk-shake 1.8s step-end infinite}
+.mk-angry .br{animation:mk-frown 1.8s step-end infinite}
+.mk-bored .pu{animation:mk-drift 5s step-end infinite}
+.mk-smug .pu{animation:mk-side 3.6s step-end infinite}
+.mk-smug .m{animation:mk-smirk 3.6s step-end infinite}
+.mk-dizzy .le{animation:mk-up 1.2s step-end infinite}
+.mk-dizzy .re{animation:mk-down 1.2s step-end infinite}
+.mk-dizzy .m{animation:mk-smirk 1.2s step-end infinite}
+.mk-cry .td{animation:mk-drip 1.6s step-end infinite}
+.mk-cry .m{animation:mk-sob .8s step-end infinite}
+.mk-sad .face{animation:mk-sigh 3.2s step-end infinite}
+.mk-sad .pu{animation:mk-down2 3.2s step-end infinite}
+.mk-sad .m{animation:mk-sob 1.6s step-end infinite}
+.mk .st{transform-box:view-box;transform-origin:0 0}
+.mk .th{opacity:0}
+.mk-think .th{opacity:1}
+.mk-think .th rect{animation:mk-dots 1.8s step-end infinite}
+.mk-think .th rect:nth-child(2){animation-delay:.3s!important}
+.mk-think .th rect:nth-child(3){animation-delay:.6s!important}
+.mk-think .pu{animation:mk-ponder 4.8s step-end infinite}
+.mk-normal .eyes{animation:mk-blink 6s step-end infinite}
+.mk-normal .pu{animation:mk-calm 7s step-end infinite}
+.mk-anxious .pu{animation:mk-dart 1.4s step-end infinite}
+.mk-anxious .face{animation:mk-tremble .5s step-end infinite}
+.mk-anxious .sw{animation:mk-sweat 1.8s step-end infinite}
+.mk-excited .face{animation:mk-hop .6s step-end infinite}
+.mk-excited .bu{animation:mk-flash .6s step-end infinite}
+.mk .bob{animation:mk-bob 2.4s step-end infinite}
+.mk .prop{animation:mk-prop 2.4s step-end infinite}
+.mk-hover:not(:hover) *{animation:none!important}
+@keyframes mk-blink{0%{transform:none}46%{transform:scaleY(.12)}49%{transform:none}54%{transform:scaleY(.12)}57%{transform:none}}
+@keyframes mk-look{0%{transform:none}25%{transform:translateX(-4px)}38%{transform:translateX(3px)}52%{transform:none}75%{transform:translateY(-4px)}86%{transform:none}}
+@keyframes mk-bounce{0%{transform:none}50%{transform:translateY(-4px)}}
+@keyframes mk-chomp{0%{transform:none}50%{transform:scaleY(.72)}}
+@keyframes mk-show{0%{opacity:0}35%{opacity:1}80%{opacity:0}}
+@keyframes mk-hide{0%{opacity:1}35%{opacity:0}80%{opacity:1}}
+@keyframes mk-lick{0%{transform:none}50%{transform:scaleY(.65)}}
+@keyframes mk-wide{0%{transform:none}50%{transform:scale(1.04,1.14)}60%{transform:scale(1.04,1.2)}90%{transform:none}}
+@keyframes mk-gasp{0%{transform:none}50%{transform:scale(.8)}60%{transform:scale(1.1)}90%{transform:none}}
+@keyframes mk-shake{0%{transform:none}50%{transform:translateX(-3px)}56%{transform:translateX(3px)}62%{transform:translateX(-3px)}68%{transform:translateX(3px)}74%{transform:none}}
+@keyframes mk-frown{0%{transform:none}45%{transform:translateY(3px)}80%{transform:none}}
+@keyframes mk-drift{0%{transform:none}40%{transform:translateX(-5px)}65%{transform:translateX(4px)}85%{transform:none}}
+@keyframes mk-side{0%{transform:none}55%{transform:translateX(-10px)}85%{transform:none}}
+@keyframes mk-smirk{0%{transform:none}55%{transform:translateX(3px)}85%{transform:none}}
+@keyframes mk-up{0%{transform:none}25%{transform:translateY(-4px)}50%{transform:translateY(-8px)}75%{transform:translateY(-4px)}}
+@keyframes mk-down{0%{transform:none}25%{transform:translateY(4px)}50%{transform:translateY(8px)}75%{transform:translateY(4px)}}
+@keyframes mk-drip{0%{transform:none}30%{transform:scaleY(.2)}45%{transform:scaleY(.4)}60%{transform:scaleY(.6)}75%{transform:scaleY(.8)}88%{transform:none}}
+@keyframes mk-sigh{0%{transform:none}35%{transform:translateY(2px)}50%{transform:translateY(4px)}80%{transform:translateY(2px)}90%{transform:none}}
+@keyframes mk-down2{0%{transform:none}35%{transform:translateX(-3px)}60%{transform:translateX(3px)}80%{transform:none}}
+@keyframes mk-calm{0%{transform:none}40%{transform:translateX(4px)}65%{transform:none}}
+@keyframes mk-dart{0%{transform:translateX(-4px)}30%{transform:translateX(4px)}55%{transform:translateX(-2px)}80%{transform:translateX(5px)}}
+@keyframes mk-tremble{0%{transform:none}50%{transform:translateX(1.2px)}}
+@keyframes mk-sweat{0%{transform:none}30%{transform:translateY(5px)}55%{transform:translateY(11px)}80%{opacity:0}}
+@keyframes mk-hop{0%{transform:none}30%{transform:translateY(-4px)}60%{transform:translateY(1px)}}
+@keyframes mk-flash{0%{opacity:1}50%{opacity:.25}}
+@keyframes mk-dots{0%{transform:none}20%{transform:translateY(-4px)}45%{transform:none}}
+@keyframes mk-ponder{0%{transform:none}40%{transform:translateX(-9px)}75%{transform:none}}
+@keyframes mk-bob{0%{transform:none}50%{transform:translateY(-1.5px)}62%{transform:none}}
+@keyframes mk-prop{0%{transform:none}40%{transform:translateY(-4px)}50%{transform:none}60%{transform:translateY(-4px)}70%{transform:none}}
+@keyframes mk-sob{0%{transform:none}50%{transform:translateY(2px)}}
+/* role patterns */
+.rp{display:block;width:100%;height:100%;shape-rendering:crispEdges}
+.rp *{transform-box:fill-box}
+.rp .g{transform-origin:0 50%;animation:rp-fill 6s steps(8,end) infinite}
+.rp .b{transform-origin:50% 100%;animation:rp-learn 4.8s steps(7,end) infinite}
+.rp .c1{transform-origin:0 100%;animation:rp-c1 5s step-end infinite}
+.rp .c2{transform-origin:100% 100%;animation:rp-c2 5s step-end infinite}
+.rp .dt{animation:rp-dot .9s step-end infinite}
+@keyframes rp-fill{0%{transform:scaleX(0)}45%,85%{transform:scaleX(1)}100%{transform:scaleX(1)}}
+@keyframes rp-learn{0%{transform:scaleY(.2)}50%,80%{transform:none}100%{transform:scaleY(.2)}}
+@keyframes rp-c1{0%{transform:scale(1.1)}5%{transform:none}}
+@keyframes rp-c2{0%{opacity:0}40%{opacity:1;transform:scale(1.12)}44%{opacity:1;transform:none}96%{opacity:0}}
+@keyframes rp-dot{0%{transform:none}33%{transform:translateY(-2px)}66%{transform:none}}
+/* pop-up notification */
+.pop{animation:pop-in .56s cubic-bezier(.2,.9,.3,1) both}
+.pop.auto{animation:pop-in .56s cubic-bezier(.2,.9,.3,1) both,pop-out .3s ease-in 7.4s forwards}
+.pop .pf{animation:pop-face .6s steps(5,end) .3s 2}
+.enter{animation:pop-in .5s cubic-bezier(.2,.9,.3,1) both;animation-delay:var(--e,0s)}
+@keyframes pop-in{0%{opacity:0;transform:translateY(-28px) scale(.86)}55%{opacity:1;transform:translateY(6px) scale(1.03)}78%{transform:translateY(-2px) scale(.995)}100%{opacity:1;transform:none}}
+@keyframes pop-out{to{opacity:0;transform:translateX(40px)}}
+@keyframes pop-face{0%{transform:none}25%{transform:translateY(-6px) rotate(-6deg)}50%{transform:none}75%{transform:translateY(-3px) rotate(6deg)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.mk *,.rp *,.pop,.pop.auto,.pop .pf,.enter{animation:none!important}}

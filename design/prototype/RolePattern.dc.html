@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>RolePattern</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mascot.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>body{margin:0}</style>
+</helmet>
+<div style="width: 100%; height: 100%">
+<sc-if value="{{plan}}" hint-placeholder-val="{{ true }}"><svg class="rp" viewBox="0 0 96 32" preserveAspectRatio="xMaxYMid meet" aria-hidden="true"><rect x="0" y="1" width="40" height="6" fill="{{ink}}" opacity=".22"></rect><rect class="g" x="0" y="1" width="40" height="6" fill="{{ink}}" style="animation-delay: 0s"></rect><rect x="20" y="9" width="48" height="6" fill="{{ink}}" opacity=".22"></rect><rect class="g" x="20" y="9" width="48" height="6" fill="{{ink}}" style="animation-delay: 0.7s"></rect><rect x="48" y="17" width="28" height="6" fill="{{ink}}" opacity=".22"></rect><rect class="g" x="48" y="17" width="28" height="6" fill="{{ink}}" style="animation-delay: 1.4s"></rect><rect x="60" y="25" width="36" height="6" fill="{{ink}}" opacity=".22"></rect><rect class="g" x="60" y="25" width="36" height="6" fill="{{ink}}" style="animation-delay: 2s"></rect></svg></sc-if>
+<sc-if value="{{train}}" hint-placeholder-val="{{ false }}"><svg class="rp" viewBox="0 0 96 32" preserveAspectRatio="xMaxYMid meet" aria-hidden="true"><rect class="b" x="1" y="24" width="7" height="7" fill="{{ink}}" style="animation-delay: 0s"></rect><rect class="b" x="10.6" y="21" width="7" height="10" fill="{{ink}}" style="animation-delay: 0.13s"></rect><rect class="b" x="20.2" y="22" width="7" height="9" fill="{{ink}}" style="animation-delay: 0.26s"></rect><rect class="b" x="29.8" y="17" width="7" height="14" fill="{{ink}}" style="animation-delay: 0.39s"></rect><rect class="b" x="39.4" y="19" width="7" height="12" fill="{{ink}}" style="animation-delay: 0.52s"></rect><rect class="b" x="49" y="13" width="7" height="18" fill="{{ink}}" style="animation-delay: 0.65s"></rect><rect class="b" x="58.6" y="14" width="7" height="17" fill="{{ink}}" style="animation-delay: 0.78s"></rect><rect class="b" x="68.2" y="8" width="7" height="23" fill="{{ink}}" style="animation-delay: 0.91s"></rect><rect class="b" x="77.8" y="5" width="7" height="26" fill="{{ink}}" style="animation-delay: 1.04s"></rect><rect class="b" x="87.4" y="1" width="7" height="30" fill="{{ink}}" style="animation-delay: 1.17s"></rect></svg></sc-if>
+<sc-if value="{{chat}}" hint-placeholder-val="{{ false }}"><svg class="rp" viewBox="0 0 96 32" preserveAspectRatio="xMaxYMid meet" aria-hidden="true"><g class="c1"><rect x="0" y="1" width="44" height="14" fill="{{ink}}"></rect><rect x="4" y="15" width="6" height="4" fill="{{ink}}"></rect><rect class="dt" x="11" y="6" width="4" height="4" fill="{{paper}}" style="animation-delay: 0s"></rect><rect class="dt" x="19" y="6" width="4" height="4" fill="{{paper}}" style="animation-delay: 0.15s"></rect><rect class="dt" x="27" y="6" width="4" height="4" fill="{{paper}}" style="animation-delay: 0.3s"></rect></g><g class="c2"><rect x="52" y="12" width="44" height="14" fill="{{ink}}"></rect><rect x="86" y="26" width="6" height="4" fill="{{ink}}"></rect><rect x="58" y="16" width="30" height="2.5" fill="{{paper}}"></rect><rect x="58" y="20.5" width="20" height="2.5" fill="{{paper}}"></rect></g></svg></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"kind":{"editor":"enum","options":["plan","train","chat"],"default":"plan"},"ink":{"editor":"color","default":"#0000FF"},"paper":{"editor":"color","default":"#FFFFFF"},"$preview":{"width":320,"height":108}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const kind = this.props.kind ?? 'plan';
+    return { plan: kind === 'plan', train: kind === 'train', chat: kind === 'chat', ink: this.props.ink ?? '#0000FF', paper: this.props.paper ?? '#FFFFFF' };
+  }
+}
+</script>
+</body>
+</html>

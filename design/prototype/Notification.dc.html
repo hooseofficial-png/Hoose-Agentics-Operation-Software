@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Notification · Pop-up</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./mascot.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&family=Noto+Sans+Thai:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button:focus-visible{outline:2px solid #6E56CF;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:880px;height:620px;box-sizing:border-box;padding:48px;background:#F6F6F8;color:#18181B;font:13px/1.45 Inter,'Noto Sans Thai',system-ui,sans-serif;display:flex;flex-direction:column;gap:40px">
+<header style="display:flex;align-items:flex-end;gap:16px"><div style="flex:1"><h1 style="margin:0;font-size:30px;font-weight:600;letter-spacing:-.7px;line-height:1.15">Notification</h1><p style="margin:6px 0 0;color:#6F727A">หน้าบอกอารมณ์ ตัวเลขบอกรายละเอียด · ข้อมูลตัวอย่าง</p></div><button type="button" onClick="{{replay}}" style="min-height:44px;padding:0 20px;border:0;border-radius:999px;background:#18181B;color:#fff;font:500 13px Inter,'Noto Sans Thai',system-ui,sans-serif;cursor:pointer">เล่นอีกครั้ง</button></header>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 32px">
+<div style="display:flex;flex-direction:column;gap:12px"><span style="display:flex;align-items:baseline;gap:8px"><span style="font-size:14px;font-weight:600">พบปัญหา</span><span style="color:#6F727A">เศร้า → กังวล ถ้าไม่มีคนแก้</span></span><sc-for list="{{runs}}" as="n" hint-placeholder-count="1"><div style="min-height:80px"><dc-import name="Toast" kind="trouble" hint-size="100%,80px"></dc-import></div></sc-for></div>
+<div style="display:flex;flex-direction:column;gap:12px"><span style="display:flex;align-items:baseline;gap:8px"><span style="font-size:14px;font-weight:600">แก้แล้ว</span><span style="color:#6F727A">เศร้า → ตื่นเต้น → ยิ้ม</span></span><sc-for list="{{runs}}" as="n" hint-placeholder-count="1"><div style="min-height:80px"><dc-import name="Toast" kind="solved" hint-size="100%,80px"></dc-import></div></sc-for></div>
+<div style="display:flex;flex-direction:column;gap:12px"><span style="display:flex;align-items:baseline;gap:8px"><span style="font-size:14px;font-weight:600">ค้างเกินเวลา</span><span style="color:#6F727A">นิ่ง → กังวล</span></span><sc-for list="{{runs}}" as="n" hint-placeholder-count="1"><div style="min-height:80px"><dc-import name="Toast" kind="late" hint-size="100%,80px"></dc-import></div></sc-for></div>
+<div style="display:flex;flex-direction:column;gap:12px"><span style="display:flex;align-items:baseline;gap:8px"><span style="font-size:14px;font-weight:600">ใกล้มีเรื่อง</span><span style="color:#6F727A">นิ่ง</span></span><sc-for list="{{runs}}" as="n" hint-placeholder-count="1"><div style="min-height:80px"><dc-import name="Toast" kind="soon" hint-size="100%,80px"></dc-import></div></sc-for></div>
+<div style="display:flex;flex-direction:column;gap:12px"><span style="display:flex;align-items:baseline;gap:8px"><span style="font-size:14px;font-weight:600">Error</span><span style="color:#6F727A">ร้องไห้</span></span><sc-for list="{{runs}}" as="n" hint-placeholder-count="1"><div style="min-height:80px"><dc-import name="Toast" kind="error" hint-size="100%,80px"></dc-import></div></sc-for></div>
+<div style="display:flex;flex-direction:column;gap:12px"><span style="display:flex;align-items:baseline;gap:8px"><span style="font-size:14px;font-weight:600">งานเสร็จ</span><span style="color:#6F727A">ตื่นเต้น → ยิ้ม</span></span><sc-for list="{{runs}}" as="n" hint-placeholder-count="1"><div style="min-height:80px"><dc-import name="Toast" kind="done" hint-size="100%,80px"></dc-import></div></sc-for></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":620}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { on: true }; }
+  renderVals() {
+    return {
+      runs: (this.state?.on ?? true) ? [1] : [],
+      replay: () => { this.setState({ on: false }); setTimeout(() => this.setState({ on: true }), 120); }
+    };
+  }
+}
+</script>
+</body>
+</html>
