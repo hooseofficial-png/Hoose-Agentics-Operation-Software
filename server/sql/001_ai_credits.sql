@@ -36,7 +36,10 @@ insert into eco_ai_actions values
   ('think',  8,  false, 6000, 2000),
   ('create', 10, true,  6000, 2500),
   ('refine', 5,  true,  4000, 1200),
-  ('team',   15, false, 8000, 4000)
+  ('team',   15, false, 8000, 4000),
+  ('deliver',     10, true, 6000,  2500),  -- Presentation สัญญา เอกสาร จาก Pool
+  ('deliver_ref', 20, true, 20000, 4000),  -- เหมือนกัน แต่อ่านไฟล์อ้างอิงด้วย
+  ('fix',         5,  true, 5000,  1000)   -- ผู้ใช้บอกให้แก้ ตอบเฉพาะส่วนที่เปลี่ยน
 on conflict (id) do nothing;
 
 create table if not exists eco_ai_settings (
@@ -72,6 +75,32 @@ create table if not exists eco_agent_collection (
   look jsonb not null,                     -- app, tint, gear สุ่มตอนสร้าง
   version int not null default 1,
   created_at timestamptz not null default now()
+);
+-- ลูกค้าและผลงานที่ส่งมอบ แยกตาม Workspace
+create table if not exists eco_clients (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id text not null,
+  name text not null check (length(trim(name)) between 1 and 60)
+);
+create unique index if not exists eco_clients_name on eco_clients (workspace_id, lower(name));
+create table if not exists eco_outcomes (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id text not null,
+  client_id uuid references eco_clients on delete set null,
+  kind text not null check (kind in ('deck', 'contract', 'scope', 'template', 'flow')),
+  name text not null,
+  current_round int not null default 1,
+  created_by uuid not null references eco_accounts on delete cascade,
+  created_at timestamptz not null default now()
+);
+create table if not exists eco_outcome_rounds (
+  outcome_id uuid not null references eco_outcomes on delete cascade,
+  round int not null,
+  why text not null,                       -- รอบแรก หรือสิ่งที่ผู้ใช้บอกให้แก้
+  body jsonb not null,                     -- sections พร้อม who และ ref
+  sources jsonb not null default '[]',
+  at timestamptz not null default now(),
+  primary key (outcome_id, round)
 );
 create table if not exists eco_workspace_agents (
   workspace_id text not null,
@@ -137,7 +166,7 @@ $$;
 
 -- เบราว์เซอร์อ่านตรงไม่ได้ เข้าผ่าน server เท่านั้น
 do $$ declare t text; begin
-  foreach t in array array['eco_plans','eco_accounts','eco_ai_actions','eco_ai_settings','eco_ai_calls','eco_agent_collection','eco_workspace_agents','eco_notifications'] loop
+  foreach t in array array['eco_plans','eco_accounts','eco_ai_actions','eco_ai_settings','eco_ai_calls','eco_agent_collection','eco_workspace_agents','eco_notifications','eco_clients','eco_outcomes','eco_outcome_rounds'] loop
     execute format('alter table %I enable row level security', t);
   end loop;
 end $$;

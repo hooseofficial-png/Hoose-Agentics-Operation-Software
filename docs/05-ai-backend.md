@@ -15,8 +15,10 @@
 |---|---|
 | แชตผู้ช่วยกลาง แถบสั่งงาน และคำถามต่อของ Janitor | `ask` |
 | ลองคิดตาม Process | `think` |
-| สร้างใน Sandbox | `create` |
-| "แก้หรือเพิ่มเติม" ในการ์ดสร้างเสร็จ | `refine` |
+| สร้าง Agent ใน Sandbox | `create` |
+| Presentation สัญญา เอกสาร Workflow จาก Pool | `deliver` · มีไฟล์ REF ใช้ `deliver_ref` |
+| "แก้ใหม่" ใน Delivered outcome | `fix` ตอบเฉพาะหัวข้อที่เปลี่ยน · เพิ่มแหล่ง = `deliver_ref` อีกรอบ |
+| ปรับ Agent | `refine` |
 | ทีมประชุม และรายงาน Chief | `team` |
 
 ในต้นแบบทั้งหมดนี้ยังตอบด้วยกฎและการสุ่ม ต้องแทนด้วยการเรียก route เมื่อย้ายเข้าแอปจริง
@@ -31,8 +33,9 @@
 7. หน้าตั้งค่าเรียก `/api/brain/health` เพื่อแสดง เชื่อมแล้ว / ยังไม่เชื่อม
 
 ## ทดสอบแล้ว / ยัง
-- แล้ว: 11 เทสต์กับ Postgres จริงและ Claude จำลอง (แพ็กเกจ หัก/คืน credits กดพร้อมกัน 20 ครั้ง ส่งซ้ำ หมดอายุ งบรวม)
-- **ยัง:** เรียก Claude ด้วย key จริง · คุณภาพคำตอบภาษาไทย · route ในแอปจริง
+- แล้ว: 12 เทสต์กับ Postgres จริงและ Claude จำลอง (แพ็กเกจ หัก/คืน credits กดพร้อมกัน 20 ครั้ง ส่งซ้ำ หมดอายุ งบรวม)
+- **ความลับ:** ข้อความและโน้ตถูกปิดบังเลขก่อนส่ง แต่ **PDF ส่งทั้งไฟล์ ปิดบังข้างในไม่ได้** แอปต้องเตือนและให้ผู้ใช้กดยืนยันก่อนส่งครั้งแรก
+- **ยัง:** เรียก Claude ด้วย key จริง · ส่ง PDF คู่กับ Structured outputs กับ API จริง · คุณภาพคำตอบภาษาไทย · route ในแอปจริง
 - เปลี่ยน `max_in`, `max_out` หรือ credits ในตาราง ต้องรันเทสต์ต้นทุนใหม่
 
 อ้างอิง (ตรวจ 22 ธ.ค. 2026): [ราคา](https://platform.claude.com/docs/en/about-claude/pricing) · [เวอร์ชัน API](https://platform.claude.com/docs/en/api/versioning) · [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)

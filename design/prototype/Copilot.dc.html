@@ -55,7 +55,7 @@ const TRASH0 = [["บรีฟเก่า (ตัวอย่าง).pdf", 72],
 const OFF0 = { label: Date.now() - 9 * 86400000, sysreport: Date.now() - 21 * 86400000 };
 const MIND0 = {"creative": {"uses": 12, "good": 8, "belief": "", "short": []}, "art": {"uses": 9, "good": 5, "belief": "", "short": []}, "editor": {"uses": 21, "good": 16, "belief": "", "short": []}, "script": {"uses": 7, "good": 4, "belief": "", "short": []}, "econ": {"uses": 6, "good": 3, "belief": "", "short": []}, "planner": {"uses": 15, "good": 9, "belief": "", "short": []}, "team": {"uses": 10, "good": 6, "belief": "", "short": []}, "api": {"uses": 4, "good": 2, "belief": "", "short": []}, "label": {"uses": 14, "good": 6, "belief": "", "short": []}, "sysreport": {"uses": 6, "good": 2, "belief": "", "short": []}};
 const TINTS = ['#FFC800', '#00B39F', '#29B6FF', '#B79CFF', '#D8C29A', '#FFA3B5', '#A7ACB8'];
-const KIND = { agent: ['Agent', ''], flow: ['Workflow', ICO.flow], prompt: ['ชุด Prompt', ICO.prompt], contract: ['แม่แบบสัญญา', ICO.doc], scope: ['แม่แบบขอบเขตงาน', ICO.doc], template: ['แม่แบบอื่น', ICO.doc], report: ['รายงาน', ICO.chart], deck: ['แม่แบบ Presentation', ICO.film], video: ['วิดีโอ', ICO.film], plan: ['แผนงาน', ICO.doc], system: ['เว็บและระบบ', ICO.gear], chat: ['ข้อความ', ICO.chat], file: ['ไฟล์', ICO.doc], exec: ['Process', ICO.sub] };
+const KIND = { agent: ['Agent', ''], flow: ['Workflow', ICO.flow], prompt: ['ชุด Prompt', ICO.prompt], contract: ['สัญญา', ICO.doc], scope: ['ขอบเขตงาน', ICO.doc], template: ['เอกสาร', ICO.doc], report: ['รายงาน', ICO.chart], deck: ['Presentation', ICO.film], video: ['วิดีโอ', ICO.film], plan: ['แผนงาน', ICO.doc], system: ['เว็บและระบบ', ICO.gear], chat: ['ข้อความ', ICO.chat], file: ['ไฟล์', ICO.doc], exec: ['Process', ICO.sub] };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Names, prompts and layouts are kept in this browser only. File contents are never stored.
 // One workspace = one company. Each has its own agents, data, executions, people and chat.
@@ -112,7 +112,9 @@ function compile(a) {
   if (a.kind === 'agent') out.push('# บทบาท', 'คุณคือ “' + a.name + '”' + (a.duty ? ' หน้าที่: ' + a.duty : '')); else out.push('# ' + (KIND[a.kind] ?? KIND.file)[0] + ': ' + a.name);
   if (a.prompt) out.push('', a.kind === 'agent' ? '# คำสั่งหลัก' : '# เป้าหมาย', a.prompt);
   if (a.extra?.length) out.push('', '# ข้อกำหนดเพิ่มเติม', ...a.extra.map((x) => '- ' + x));
-  if (FORM[a.kind]) { out.push('', '# โครงเอกสาร'); FORM[a.kind].forEach((t, i) => out.push(t.startsWith('(') ? t : (i + 1) + '. ' + t + ': ______')); }
+  if (a.client) out.push('', '# ลูกค้า', a.client);
+  if (a.refs?.length) { out.push('', '# ใช้ร่วมกับ'); a.refs.forEach((x) => out.push('- ' + (x.n ? 'REF ' + x.n + ': ' : '') + x.name)); }
+  if (a.body?.length) { out.push('', a.kind === 'deck' ? '# สไลด์' : '# โครงเอกสาร'); a.body.forEach((x, i) => out.push((i + 1) + '. ' + x.t + (x.p ? ': ' + x.p : '') + (x.ref ? ' (' + x.ref + ')' : ''))); } else if (FORM[a.kind]) { out.push('', '# โครงเอกสาร'); FORM[a.kind].forEach((t, i) => out.push(t.startsWith('(') ? t : (i + 1) + '. ' + t + ': ______')); }
   if (parts.length) { out.push('', a.kind === 'flow' ? '# ขั้นตอน' : FORM[a.kind] ? '# เขียนแบบใคร' : '# ความสามารถที่ใช้'); parts.forEach((p, i) => { const w = who(p.key); out.push((i + 1) + '. ' + p.name + (w ? ' — ' + w.can.join(', ') : '')); (p.note || '').split('\n').filter((x) => x.trim()).forEach((x) => out.push('   ' + x.trim())); }); }
   if (refs.length) { out.push('', '# ข้อมูลอ้างอิง'); refs.forEach((d) => out.push('- ' + d.name + (d.text ? ': ' + d.text : ''))); }
   return out.join('\n');
@@ -374,7 +376,7 @@ const PLANS = {
   free: { id: 'free', name: 'เริ่มต้น', price: '0 บาท', per: '', credits: 100, make: false, jobs: false, ws: 1, has: ['1 Workspace', 'Agents เริ่มต้นที่มีให้', '100 credits ต่อบัญชี ใช้หมดแล้วหมดเลย'] },
   plus: { id: 'plus', name: 'Plus', price: '599 บาท', per: 'ต่อเดือน', credits: 2000, make: true, jobs: true, ws: 1e9, has: ['2,000 credits ทุกเดือน', 'สร้าง Agents ใหม่ได้', 'เปิดใช้ My jobs', 'Workspace ไม่จำกัด', 'Agents Collection ใช้ข้าม Workspace'] }
 };
-const COST = { ask: [2, 'ถามผู้ช่วยกลาง'], think: [8, 'คิดและวางแผน'], make: [10, 'สร้างของใหม่'], refine: [5, 'ปรับของที่สร้าง'], team: [15, 'ให้ทีมประชุม'] };
+const COST = { ask: [2, 'ถามผู้ช่วยกลาง'], think: [8, 'คิดและวางแผน'], make: [10, 'สร้างของใหม่'], ref: [20, 'สร้างโดยอ้างอิงไฟล์'], refine: [5, 'ปรับของที่สร้าง'], team: [15, 'ให้ทีมประชุม'] };
 const acct = () => { try { return { plan: 'owner', used: {}, log: [], pack: [], ...JSON.parse(localStorage.getItem('page:hoose-acct') ?? '{}') }; } catch (e) { return { plan: 'owner', used: {}, log: [], pack: [] }; } };
 const setAcct = (x) => { try { localStorage.setItem('page:hoose-acct', JSON.stringify({ ...acct(), ...x })); } catch (e) {} Store.set(() => ({})); };
 const plan = () => PLANS[acct().plan] ?? PLANS.owner;
