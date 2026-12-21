@@ -2,7 +2,7 @@
 create table if not exists eco_plans (
   id text primary key,
   name text not null,
-  price_thb int not null default 0,
+  price_thb int,                           -- null = ตกลงเป็นราย
   credits int not null default 0,          -- ได้เท่าไหร่ต่อรอบ
   renews boolean not null default false,   -- true = ได้ใหม่ทุกเดือน
   can_create boolean not null default false,
@@ -12,7 +12,8 @@ create table if not exists eco_plans (
 insert into eco_plans values
   ('owner', 'Full Option', 0,   0,    false, true,  true,  null),
   ('free',  'เริ่มต้น',      0,   100,  false, false, false, 1),
-  ('plus',  'Plus',        599, 2000, true,  true,  true,  null)
+  ('plus',  'Plus',        599, 1000, true,  true,  true,  null),
+  ('ent',   'Enterprise',  null, 2500, true, true,  true,  null)   -- ราคายังไม่กำหนด
 on conflict (id) do nothing;
 
 create table if not exists eco_accounts (
@@ -158,10 +159,10 @@ begin
   if not p_ok then update eco_accounts set credits_left = credits_left + c.credits where id = c.account_id; end if;
 end $$;
 
--- เริ่มหรือต่อ Plus · เรียกจาก webhook ของระบบรับเงินหลังตรวจลายเซ็นแล้วเท่านั้น
-create or replace function eco_plus_paid(p_account uuid, p_until timestamptz)
+-- เริ่มหรือต่อ Plus / Enterprise · เรียกจาก webhook ของระบบรับเงินหลังตรวจลายเซ็นแล้วเท่านั้น
+create or replace function eco_plan_paid(p_account uuid, p_plan text, p_until timestamptz)
 returns void language sql as $$
-  update eco_accounts set plan = 'plus', plan_until = p_until, credits_left = (select credits from eco_plans where id = 'plus') where id = p_account and plan <> 'owner';
+  update eco_accounts set plan = p.id, plan_until = p_until, credits_left = p.credits from eco_plans p where p.id = p_plan and p.renews and eco_accounts.id = p_account and eco_accounts.plan <> 'owner';
 $$;
 
 -- เบราว์เซอร์อ่านตรงไม่ได้ เข้าผ่าน server เท่านั้น

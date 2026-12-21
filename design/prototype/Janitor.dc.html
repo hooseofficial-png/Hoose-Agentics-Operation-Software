@@ -29,7 +29,7 @@ button,label,select{-webkit-tap-highlight-color:transparent}
 @media (prefers-reduced-motion:reduce){.jn-box{animation:none!important}}
 .jn{position:fixed;left:0;top:0;width:52px;height:48px;pointer-events:none}
 .jn canvas{position:absolute;left:4px;top:0;width:44px;height:48px;image-rendering:pixelated}
-.jn-lad{position:fixed;left:0;top:0;z-index:43;display:none;width:24px;height:0;pointer-events:none;background:linear-gradient(90deg,#1B2233 0 2px,#B9824A 2px 4px,transparent 4px 20px,#B9824A 20px 22px,#1B2233 22px 24px),repeating-linear-gradient(0deg,transparent 0 5px,#8A5E33 5px 6px,#D9A264 6px 8px)}
+.jn-lad{position:fixed;left:0;top:0;z-index:43;display:none;width:24px;height:0;pointer-events:none;background:linear-gradient(90deg,#1B2233 0 2px,#B9824A 2px 4px,transparent 4px 20px,#B9824A 20px 22px,#1B2233 22px 24px),linear-gradient(180deg,#D9A264 0 2px,#8A5E33 2px 3px,transparent 3px);background-size:100% 100%,100% var(--p,8px)}
 .jn button{position:absolute;left:8px;top:6px;width:36px;height:42px;padding:0;border:0;background:none;cursor:grab;pointer-events:auto;touch-action:none}
 </style>
 </helmet>
@@ -375,8 +375,9 @@ const askLink = (l, kind, what) => { if (!l.can?.[kind]) return 'ยังไม
 // ---- plan and credits: one per account, shared by every workspace. The real numbers live on the server.
 const PLANS = {
   owner: { id: 'owner', name: 'Full Option', price: 'ฟรี', per: 'เฉพาะบัญชีเจ้าของ', credits: 0, make: true, jobs: true, ws: 1e9, has: ['ทุกอย่างในระบบ', 'ใช้ Claude API ของคุณเอง', 'ไม่จำกัด Workspace และ Agents'] },
-  free: { id: 'free', name: 'เริ่มต้น', price: '0 บาท', per: '', credits: 100, make: false, jobs: false, ws: 1, has: ['1 Workspace', 'Agents เริ่มต้นที่มีให้', '100 credits ต่อบัญชี ใช้หมดแล้วหมดเลย'] },
-  plus: { id: 'plus', name: 'Plus', price: '599 บาท', per: 'ต่อเดือน', credits: 2000, make: true, jobs: true, ws: 1e9, has: ['2,000 credits ทุกเดือน', 'สร้าง Agents ใหม่ได้', 'เปิดใช้ My jobs', 'Workspace ไม่จำกัด', 'Agents Collection ใช้ข้าม Workspace'] }
+  free: { id: 'free', name: 'เริ่มต้น', price: '0 บาท', per: '', credits: 100, make: false, jobs: false, ws: 1, has: ['1 Workspace', 'Agents เริ่มต้นที่มีให้', '100 credits ครั้งเดียวต่อบัญชี'] },
+  plus: { id: 'plus', name: 'Plus', price: '599 บาท', per: 'ต่อเดือน', credits: 1000, make: true, jobs: true, ws: 1e9, has: ['1,000 credits ทุกเดือน', 'สร้าง Agents ใหม่ได้', 'เปิดใช้ My jobs', 'Workspace ไม่จำกัด', 'Agents Collection ใช้ข้าม Workspace'] },
+  ent: { id: 'ent', name: 'Enterprise', price: 'ติดต่อเรา', per: '', credits: 2500, make: true, jobs: true, ws: 1e9, has: ['2,500 credits ทุกเดือน', 'ทุกอย่างใน Plus'] }
 };
 const COST = { ask: [2, 'ถามผู้ช่วยกลาง'], think: [8, 'คิดและวางแผน'], make: [10, 'สร้างของใหม่'], ref: [20, 'สร้างโดยอ้างอิงไฟล์'], refine: [5, 'ปรับของที่สร้าง'], team: [15, 'ให้ทีมประชุม'] };
 const acct = () => { try { return { plan: 'owner', used: {}, log: [], pack: [], ...JSON.parse(localStorage.getItem('page:hoose-acct') ?? '{}') }; } catch (e) { return { plan: 'owner', used: {}, log: [], pack: [] }; } };
@@ -516,23 +517,25 @@ class Component extends DCLogic {
   // Ways to leave this ledge that a small body could really take: climb a side it can touch, hop a narrow gap, or step off the edge.
   ways(s) {
     const y = this.y, me = this.on.el, out = []; this.cards().forEach((c) => { if (c.el === me || c.t < 124) return; if (c.t < y - 30 && c.b > y - 34 && !(me && c.el.contains(me) && c.t > y - 30)) [[c.l, 1], [c.r, -1]].forEach(([w, side]) => { const x = w - 9 * side, at = w - 27 * side; if (x > Math.max(30, s.l) && x < Math.min(innerWidth - 100, s.r)) out.push({ lad: 1, goal: Math.max(s.l + 6, Math.min(s.r - 6, at)), go: () => this.rung(1, c, side, this.y) }); }); if (me && Math.abs(c.t - y) < 46 && c.t < this.floor - 4) { if (c.l >= s.r - 2 && c.l - s.r < 40) out.push({ goal: s.r - 16, go: () => this.leap(c, 1) }); if (c.r <= s.l + 2 && s.l - c.r < 40) out.push({ goal: s.l + 16, go: () => this.leap(c, -1) }); } });
-    if (me) [[s.r, -1], [s.l, 1]].forEach(([w, side]) => { const x = w - 9 * side; if (x < 30 || x > innerWidth - 100) return; const under = this.cards().filter((c) => c.el !== me && c.t > y + 20 && x > c.l && x < c.r).sort((a, b) => a.t - b.t)[0], g = under ? under.t : this.floor, d = g - y; if (d > 40) out.push({ lad: 1, goal: w + 14 * side, go: () => { this.rung(-1, { el: me }, side, g); this.up.land = under?.el ?? null; } }); else if (d > 0) out.push({ goal: w - 13 * side, edge: true, go: () => { this.dir = -side; this.skip = me; this.drop(); } }); }); return out.filter((w) => Math.abs(w.goal - this.x) < 700);
+    if (me) [[s.r, -1], [s.l, 1]].forEach(([w, side]) => { const x = w - 9 * side; if (x < 30 || x > innerWidth - 100) return; const under = this.cards().filter((c) => c.el !== me && c.t > y + 20 && x > c.l && x < c.r).sort((a, b) => a.t - b.t)[0], low = me.getBoundingClientRect().bottom, end = under ? under.t : this.floor, g = Math.min(end, low), d = g - y; if (d > 40) out.push({ lad: 1, goal: w + 14 * side, go: () => { this.rung(-1, { el: me }, side, g); this.up.land = g === end ? under?.el ?? null : 0; } }); else if (d > 0) out.push({ goal: w - 13 * side, edge: true, go: () => { this.dir = -side; this.skip = me; this.drop(); } }); }); return out.filter((w) => Math.abs(w.goal - this.x) < 700);
   }
   // ---- ladder: set it against the side, step on, climb rung by rung, step off, pull it up
   rung(dir, c, side, ground) { const r = c.el.getBoundingClientRect(); this.up = { el: c.el, side, dir, base: ground - r.top, ph: 'set', t: 0, p: 0 }; this.lad = { el: c.el, side, base: ground - r.top, t: 0, dir }; this.dir = side; this.on = null; this.was = null; this.show('plant'); }
   wall(u, r) { return (u.side > 0 ? r.left : r.right) - 9 * u.side; }
+  // Whole rungs only, so the first one meets the ground and the last one meets the top of the box.
+  pitch(h) { return h / Math.max(1, Math.round(h / 8)); }
   drawLad(dt) {
     const l = this.lad, d = this.ld; if (!d) return; const r = l?.el.getBoundingClientRect(); if (!l || !l.el.isConnected || r.width < 120) { this.lad = null; d.style.display = 'none'; return; }
-    l.t += dt; const full = l.base + 12, grow = Math.min(1, l.t / 480), q = l.out != null ? Math.min(1, (l.out += dt) / 420) : 0, h = Math.max(0, full * (q ? 1 - q : grow)), top = r.top - 12; if (q >= 1) { this.lad = null; d.style.display = 'none'; return; }
-    d.style.display = 'block'; d.style.height = Math.round(h) + 'px'; d.style.transform = 'translate(' + Math.round(this.wall(l, r) - 12) + 'px,' + Math.round(l.dir > 0 || q ? (l.dir > 0 && !q ? top + full - h : top) : top) + 'px)';
+    l.t += dt; const full = l.base, grow = Math.min(1, l.t / 480), q = l.out != null ? Math.min(1, (l.out += dt) / 420) : 0, h = Math.max(0, full * (q ? 1 - q : grow)), top = r.top; if (q >= 1) { this.lad = null; d.style.display = 'none'; return; }
+    d.style.display = 'block'; d.style.setProperty('--p', this.pitch(full) + 'px'); d.style.backgroundPosition = l.dir > 0 && !q ? '0 100%' : '0 0'; d.style.height = Math.round(h) + 'px'; d.style.transform = 'translate(' + Math.round(this.wall(l, r) - 12) + 'px,' + Math.round(l.dir > 0 || q ? (l.dir > 0 && !q ? top + full - h : top) : top) + 'px)';
   }
   climbing(t, dt) {
     const u = this.up, r = u.el.getBoundingClientRect(), x = this.wall(u, r), foot = r.top + u.base; if (!u.el.isConnected || r.width < 120 || r.top < 112 || foot < 130) { this.up = null; if (this.lad) this.lad.out ??= 0; this.drop(); return; }
     u.t += dt; this.dir = u.side; const slide = (to, ms) => { u.x0 ??= this.x; const k = Math.min(1, u.t / ms); this.x = u.x0 + (to - u.x0) * k; return k >= 1; }, turn = (ph, pose) => { u.ph = ph; u.t = 0; u.x0 = null; if (pose) this.show(pose); };
     if (u.ph === 'set') { this.y = u.dir > 0 ? foot : r.top; if (u.t > 560) turn('on', 'walk'); }
     else if (u.ph === 'on') { this.y = u.dir > 0 ? foot : r.top; if (slide(x, 300)) turn('go', 'climb'); }
-    else if (u.ph === 'go') { u.p += dt * .0034; const n = Math.floor(u.p), k = u.p - n, s = (n + (k < .45 ? 0 : (1 - Math.cos((k - .45) / .55 * Math.PI)) / 2)) * 8; u.f = n % 2; this.x = x; this.y = u.dir > 0 ? Math.max(r.top, foot - s) : Math.min(foot, r.top + s); if (u.dir > 0 ? this.y <= r.top : this.y >= foot) turn('off', 'walk'); }
-    else { this.y = u.dir > 0 ? r.top : foot; if (slide(x + (u.dir > 0 ? 26 : -20) * u.side, 420)) { const el = u.dir > 0 ? u.el : u.land?.isConnected ? u.land : null; this.up = null; if (this.lad) this.lad.out ??= 0; this.on = { el }; this.was = null; if (u.dir < 0 && el == null && Math.abs(this.y - this.floor) > 4) { this.drop(); return; } this.dir = u.dir > 0 ? u.side : -u.side; this.show('walk'); this.plan = null; this.until = t + 900 + Math.random() * 1500; } }
+    else if (u.ph === 'go') { u.p += dt * .0034; const n = Math.floor(u.p), k = u.p - n, s = (n + (k < .45 ? 0 : (1 - Math.cos((k - .45) / .55 * Math.PI)) / 2)) * this.pitch(u.base); u.f = n % 2; this.x = x; this.y = u.dir > 0 ? Math.max(r.top, foot - s) : Math.min(foot, r.top + s); if (u.dir > 0 ? this.y <= r.top : this.y >= foot) turn('off', 'walk'); }
+    else { this.y = u.dir > 0 ? r.top : foot; if (slide(x + (u.dir > 0 ? 26 : -20) * u.side, 420)) { if (u.dir < 0 && u.land === 0) { this.up = null; if (this.lad) this.lad.out ??= 0; this.drop(); return; } const el = u.dir > 0 ? u.el : u.land?.isConnected ? u.land : null; this.up = null; if (this.lad) this.lad.out ??= 0; this.on = { el }; this.was = null; if (u.dir < 0 && el == null && Math.abs(this.y - this.floor) > 4) { this.drop(); return; } this.dir = u.dir > 0 ? u.side : -u.side; this.show('walk'); this.plan = null; this.until = t + 900 + Math.random() * 1500; } }
   }
   leap(c, side) { const tx = side > 0 ? c.l + 20 : c.r - 20, d = Math.hypot(tx - this.x, c.t - this.y); this.air = { x: this.x, y: this.y, to: c, side, t: 0, ms: Math.max(340, d / .17) }; this.dir = side; this.on = null; this.show('jump'); }
   dust() { if (!this.b) return; const j = this.job, s = j && (this.on || j.at) && this.span(); this.b.style.display = s ? 'block' : 'none'; if (s) this.b.style.transform = 'translate(' + Math.round(s.l + j.dx - 8) + 'px,' + Math.round(s.t - 14) + 'px)'; }
