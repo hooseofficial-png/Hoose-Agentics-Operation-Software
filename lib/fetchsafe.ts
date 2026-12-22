@@ -13,7 +13,7 @@ export async function readUrl(raw: string, maxBytes = 2_000_000): Promise<{ titl
     if (url.username || url.password) throw new Error('ลิงก์มีรหัสผ่านติดมา');
     const ips = await lookup(url.hostname, { all: true }).catch(() => []); if (!ips.length) throw new Error('หาเว็บนี้ไม่เจอ');
     if (ips.some((x) => privateIp(x.address))) throw new Error('ลิงก์นี้ชี้ไปที่อยู่ภายใน อ่านไม่ได้');
-    const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(9000), headers: { 'user-agent': 'HOOSE-Ecosystem/1.0 (+source reader)', accept: 'text/html,text/plain,text/csv,application/json,*/*;q=0.5' } });
+    const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(9000), headers: { 'user-agent': 'QUARK/1.0 (+source reader)', accept: 'text/html,text/plain,text/csv,application/json,*/*;q=0.5' } });
     if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { url = new URL(r.headers.get('location')!, url); continue; }
     if (!r.ok) throw new Error('เว็บตอบกลับ ' + r.status);
     const reader = r.body?.getReader(); let size = 0; const parts: Uint8Array[] = [];

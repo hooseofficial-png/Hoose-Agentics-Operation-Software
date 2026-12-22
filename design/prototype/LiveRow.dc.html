@@ -402,8 +402,8 @@ function paintTheme() {
 const setTheme = (t) => { try { localStorage.setItem('page:hoose-theme', t); } catch (e) {} paintTheme(); Store.set(() => ({})); };
 if (!window.__ecoTheme) { window.__ecoTheme = 1; paintTheme(); try { addEventListener('storage', (e) => { if (e.key === 'page:hoose-theme') paintTheme(); }); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintTheme); } catch (e) {} }
 // ---- every Agent has an owner and a person who answers for it
-// owner: ค่าเริ่มต้น (comes with HOOSE) · สร้างเอง (made in this account) · คนนอก (imported Mod, someone else wrote it)
-const ownerOf = (key) => { const p = who(key); if (!p) return { kind: 'base', t: 'ค่าเริ่มต้น', by: 'HOOSE' }; if (p.mod) return { kind: 'out', t: 'คนนอก', by: (p.asset?.from ?? 'Import').replace(/^Mod · /, '') }; if (p.own) return { kind: 'own', t: 'สร้างเอง', by: mate(p.asset?.by ?? 'me').name }; return { kind: 'base', t: 'ค่าเริ่มต้น', by: 'HOOSE' }; };
+// owner: ค่าเริ่มต้น (comes with QUARK) · สร้างเอง (made in this account) · คนนอก (imported Mod, someone else wrote it)
+const ownerOf = (key) => { const p = who(key); if (!p) return { kind: 'base', t: 'ค่าเริ่มต้น', by: 'QUARK' }; if (p.mod) return { kind: 'out', t: 'คนนอก', by: (p.asset?.from ?? 'Import').replace(/^Mod · /, '') }; if (p.own) return { kind: 'own', t: 'สร้างเอง', by: mate(p.asset?.by ?? 'me').name }; return { kind: 'base', t: 'ค่าเริ่มต้น', by: 'QUARK' }; };
 const careOf = (key) => { const c = Store.get().care?.[key]; if (c?.out) return { id: 'out', name: c.out, out: true }; const m = c?.who && Store.get().members.find((x) => x.id === c.who); if (m) return { id: m.id, name: m.name }; const f = boundTo(key); return { id: f?.owner ?? 'me', name: mate(f?.owner ?? 'me').name, auto: true }; };
 const setCare = (key, x) => Store.set((v) => ({ care: { ...(v.care ?? {}), [key]: x } }));
 // ---- Agents read the structure in use: who goes first, and who hands work to whom

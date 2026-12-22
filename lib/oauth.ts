@@ -6,7 +6,7 @@ export type Prov = { name: string; console: string; auth: string; token: string;
 const up = (p: string) => p.toUpperCase();
 export const creds = (p: string) => ({ id: process.env['OAUTH_' + up(p) + '_ID'] ?? '', secret: process.env['OAUTH_' + up(p) + '_SECRET'] ?? '' });
 export const ready = (p: string) => { const c = creds(p); return !!(PROV[p] && c.id && c.secret && (p !== 'vercel' || process.env.OAUTH_VERCEL_SLUG)); };
-const get = async (url: string, h: Record<string, string>, init: RequestInit = {}) => { const r = await fetch(url, { ...init, headers: { accept: 'application/json', 'user-agent': 'HOOSE-Ecosystem/1.0', ...h, ...(init.headers as any) }, signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(url.split('/')[2] + ' ตอบ ' + r.status); return r.json(); };
+const get = async (url: string, h: Record<string, string>, init: RequestInit = {}) => { const r = await fetch(url, { ...init, headers: { accept: 'application/json', 'user-agent': 'QUARK/1.0', ...h, ...(init.headers as any) }, signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(url.split('/')[2] + ' ตอบ ' + r.status); return r.json(); };
 const bearer = (t: Tok) => ({ authorization: 'Bearer ' + t.access });
 const lines = (title: string, rows: string[]) => ({ title, text: (rows.length ? rows : ['(ยังไม่มีข้อมูล)']).join('\n').slice(0, 20000) });
 const d = (s?: string) => s ? new Date(s).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' }) : '';

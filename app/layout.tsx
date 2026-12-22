@@ -1,4 +1,4 @@
-export const metadata = { title: 'HOOSE Ecosystem', description: 'Agentics ทำงานร่วมกัน โดยคนเป็นผู้ควบคุม' };
+export const metadata = { title: 'QUARK', description: 'Agentics ทำงานร่วมกัน โดยคนเป็นผู้ควบคุม' };
 export const viewport = { width: 'device-width', initialScale: 1 };
 export default function Root({ children }: { children: React.ReactNode }) {
   return (<html lang="th"><head>

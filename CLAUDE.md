@@ -1,4 +1,4 @@
-# HOOSE Ecosystem · คู่มือสำหรับ Claude Code และทีม
+# QUARK · คู่มือสำหรับ Claude Code และทีม
 
 อ่านไฟล์นี้ก่อนแก้ทุกครั้ง · ตอบเจ้าของเป็นภาษาไทย สั้น ตรง · เจ้าของ: HOOSE Official (zhoujirapat@gmail.com)
 
