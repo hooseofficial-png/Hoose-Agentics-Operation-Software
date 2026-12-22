@@ -48,7 +48,7 @@ const FRESH = [
   ["return { off: on ? off : { ...off, [key]: Date.now() } }; });", "return { off: on ? off : { ...off, [key]: Date.now() }, hired: { ...(v.hired ?? {}), [key]: on } }; });"],
 ];
 const hook = (name, js) => { if (js.includes('const inside = (el, e)')) for (const [a, b] of FRESH) { if (!js.includes(a)) throw new Error('fresh hook not found in ' + name + ': ' + a.slice(0, 50)); js = js.split(a).join(b); } for (const [a, b] of HOOKS[name] ?? []) { const n = js.split(a).length - 1; if (n < 1) throw new Error('hook not found in ' + name + ': ' + a.slice(0, 60)); js = js.split(a).join(b); } for (const [a, b] of SHARED) if (js.includes(a)) { seenHook.add(a); js = js.split(a).join(b); } return js; };
-HOOKS.Top = [["wide: (Number(", "av: window.__ecoMe ?? '', wide: (Number("], [' · อุปกรณ์อื่นเป็นตัวอย่างในต้นแบบ', '']];
+HOOKS.Top = [["wide: this.props.full", "av: window.__ecoMe ?? '', wide: this.props.full"], [' · อุปกรณ์อื่นเป็นตัวอย่างในต้นแบบ', '']];
 HOOKS.Copilot.push(['แต่ต้นแบบนี้ยังไม่ได้เชื่อมของจริง', 'แต่ยังไม่ได้เชื่อมแอปจริง']);
 HOOKS.Structure = [["(next ? ' กำลังประชุม'", "(next || m.wait ? ' กำลังประชุม'"]];
 for (const f of readdirSync(SRC).filter((f) => f.endsWith('.dc.html'))) {
