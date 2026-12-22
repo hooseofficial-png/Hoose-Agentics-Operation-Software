@@ -41,6 +41,8 @@ function LiveSlot() {
 export function Proto({ name, user }: { name: string; user: { id: string; owner: boolean } }) {
   const [ready, setReady] = useState(false), [err, setErr] = useState('');
   const own = name === 'Connect';
+  // บอก Quasar ว่ายังใช้งานอยู่ (บัญชีเดียวกัน) จะได้ไม่ถูกออกจากระบบระหว่างทำงานในแอปนี้
+  useEffect(() => { let at = 0; const on = () => { if (Date.now() - at > 5000) { at = Date.now(); try { localStorage.setItem('eco-active', String(at)); } catch {} } }; on(); const ev = ['pointerdown', 'keydown', 'wheel'] as const; ev.forEach((e) => addEventListener(e, on, { passive: true })); return () => ev.forEach((e) => removeEventListener(e, on)); }, []);
   useEffect(() => { let live = true; (setOwner(user.owner), installReal(), bootSync(user.id)).then(() => own ? Promise.all([prepare('Top'), prepare('Copilot')]).then(() => undefined) : prepare(name)).then(() => { watch(); guardReset(); (window as any).__ecoReal.resume(); if (live) setReady(true); (window as any).__ecoReal?.qsSync(); setTimeout(() => hello(user.id), 300); }, (e) => live && setErr(String(e))); return () => { live = false; }; }, [name, user.id, user.owner, own]);
   if (err) return <p style={{ padding: 24, font: '14px Inter, sans-serif' }}>เปิดหน้านี้ไม่ได้: {err}</p>;
   if (!ready) return <div aria-busy="true" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F6F6F8', color: '#5E6068', font: '14px Inter, sans-serif' }}>กำลังเปิด…</div>;

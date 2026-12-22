@@ -57,7 +57,9 @@ const chunks = id => [...(S.know[id] || []).flatMap(chunk), ...setChunks(agentOf
 function finder(id) { const k = S.know[id] || [], key = k.map(x => x.id).join() + setsOf(agentOf(id)).map(x => x + (setBy(x).at || '')).join(); if (idx[id]?.key !== key) idx[id] = { key, f: AG.makeIndex(chunks(id)) }; return idx[id].f; }
 
 function logout() { location.href = '/logout?next=quasar'; }
-let idleT; const idleReset = () => { clearTimeout(idleT); const m = S.profile?.idle ?? 30; if (S.open && m) idleT = setTimeout(() => S.train?.on ? idleReset() : logout(), m * 6e4); };
+// บัญชีเดียวกับ QUARK: นับการใช้งานจากทุกแท็บของทั้งสองแอป (eco-active) ไม่งั้นแท็บนี้ที่เปิดทิ้งไว้จะพาอีกแอปหลุดไปด้วย
+const activeAt = t => { try { if (t) localStorage.setItem('eco-active', t); return +localStorage.getItem('eco-active') || 0; } catch { return 0; } };
+let idleT; const idleWait = ms => { clearTimeout(idleT); const m = S.profile?.idle ?? 30; if (S.open && m) idleT = setTimeout(() => { const left = activeAt() + m * 6e4 - Date.now(); S.train?.on ? idleReset() : left > 1000 ? idleWait(left) : logout(); }, ms ?? m * 6e4); }, idleReset = () => { activeAt(Date.now()); idleWait(); };
 ['pointerdown', 'keydown'].forEach(e => addEventListener(e, idleReset, { passive: true }));
 
 /* ---------- Community ---------- */

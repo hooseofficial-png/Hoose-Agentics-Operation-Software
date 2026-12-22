@@ -88,6 +88,9 @@ const APPLY: Record<string, (x: any, d: any) => any> = {
     return round(x, out.length ? out : x.body, clip(x.ask, 40), { extra, job: 'make' });
   },
 };
+// คำตอบว่า "ไม่มีข้อมูล" ไม่ใช่ข้อมูล: ตัดออก ไม่ให้ถูกเติมลงโฟลเดอร์แล้วนับว่าครบ
+const none = (t: any) => typeof t !== 'string' || !t.trim() || /^(ไม่มี|ไม่พบ|ไม่ได้ระบุ|ไม่ระบุ|ยังไม่มี|ยังไม่ระบุ)(ข้อมูล|ใน|ระบุ|\s|$)/.test(t.trim()) || /^(n\/a|none|-)$/i.test(t.trim());
+const tidy = (d: any) => ({ ...d, ...Object.fromEntries(['company', 'brand', 'audience', 'framework'].map((k) => [k, none(d[k]) ? '' : d[k]])), past: (d.past ?? []).filter((t: any) => !none(t)) });
 const LISTS = ['assets', 'data', 'folders'];
 // ทุกครั้งที่ข้อมูลเปลี่ยน: งานไหนได้คำตอบแล้วก็ใส่ให้ งานไหนค้างจากหน้าก่อนก็ไปถามผลต่อ
 let busyS = false;
@@ -102,7 +105,7 @@ function settle() {
       const d = r.data;
       if (l === 'assets') { patchIn(l, x.id, (y) => APPLY[y.job === 'fix' ? 'fix' : 'make'](y, d)); toast(x.job === 'fix' ? 'แก้เป็นรอบใหม่แล้ว' : 'Claude เขียน “' + clip(nm, 40) + '” เสร็จแล้ว'); if (x.job === 'fix') celebrate(); }
       else if (l === 'data') { patchIn(l, x.id, (y) => ({ ...y, ai: 'done', err: '', rq: '', say: d.say, learned: (d.learned ?? []).slice(0, 8), avoid: (d.avoid ?? []).slice(0, 8), readAt: Date.now() })); toast('อ่าน “' + clip(nm, 40) + '” แล้ว · จำได้ ' + (d.learned ?? []).length + ' ข้อ'); }
-      else { patchIn(l, x.id, (y) => ({ ...y, ai: 'done', err: '', rq: '', sum: { ...d, at: Date.now() } })); toast('สรุปลูกค้า ' + clip(nm, 40) + ' แล้ว'); }
+      else { patchIn(l, x.id, (y) => ({ ...y, ai: 'done', err: '', rq: '', sum: { ...tidy(d), at: Date.now() } })); toast('สรุปลูกค้า ' + clip(nm, 40) + ' แล้ว'); }
     }
   } finally { busyS = false; }
 }
