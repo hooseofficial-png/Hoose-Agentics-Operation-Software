@@ -13,7 +13,7 @@ insert into eco_plans values
   ('owner', 'Full Option', 0,   0,    false, true,  true,  null),
   ('free',  'เริ่มต้น',      0,   100,  false, false, false, 1),
   ('plus',  'Plus',        599, 1000, true,  true,  true,  null),
-  ('ent',   'Enterprise',  null, 2500, true, true,  true,  null)   -- ราคายังไม่กำหนด
+  ('ent',   'Enterprise',  1490, 2500, true, true,  true,  null)
 on conflict (id) do nothing;
 
 create table if not exists eco_accounts (

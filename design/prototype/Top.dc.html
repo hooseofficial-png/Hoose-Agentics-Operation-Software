@@ -374,7 +374,7 @@ const PLANS = {
   owner: { id: 'owner', name: 'Full Option', price: 'ฟรี', per: 'เฉพาะบัญชีเจ้าของ', credits: 0, make: true, jobs: true, ws: 1e9, has: ['ทุกอย่างในระบบ', 'ใช้ Claude API ของคุณเอง', 'ไม่จำกัด Workspace และ Agents'] },
   free: { id: 'free', name: 'เริ่มต้น', price: '0 บาท', per: '', credits: 100, make: false, jobs: false, ws: 1, has: ['1 Workspace', 'Agents เริ่มต้นที่มีให้', '100 credits ครั้งเดียวต่อบัญชี'] },
   plus: { id: 'plus', name: 'Plus', price: '599 บาท', per: 'ต่อเดือน', credits: 1000, make: true, jobs: true, ws: 1e9, has: ['1,000 credits ทุกเดือน', 'สร้าง Agents ใหม่ได้', 'เปิดใช้ My jobs', 'Workspace ไม่จำกัด', 'Agents Collection ใช้ข้าม Workspace'] },
-  ent: { id: 'ent', name: 'Enterprise', price: 'ติดต่อเรา', per: '', credits: 2500, make: true, jobs: true, ws: 1e9, has: ['2,500 credits ทุกเดือน', 'ทุกอย่างใน Plus'] }
+  ent: { id: 'ent', name: 'Enterprise', price: '1,490 บาท', per: 'ต่อเดือน', credits: 2500, make: true, jobs: true, ws: 1e9, has: ['2,500 credits ทุกเดือน', 'ทุกอย่างใน Plus'] }
 };
 const COST = { ask: [2, 'ถามผู้ช่วยกลาง'], think: [8, 'คิดและวางแผน'], make: [10, 'สร้างของใหม่'], ref: [20, 'สร้างโดยอ้างอิงไฟล์'], refine: [5, 'ปรับของที่สร้าง'], team: [15, 'ให้ทีมประชุม'] };
 const acct = () => { try { return { plan: 'owner', used: {}, log: [], pack: [], ...JSON.parse(localStorage.getItem('page:hoose-acct') ?? '{}') }; } catch (e) { return { plan: 'owner', used: {}, log: [], pack: [] }; } };
