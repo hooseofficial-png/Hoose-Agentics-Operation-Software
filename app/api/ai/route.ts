@@ -1,3 +1,4 @@
+export const maxDuration = 60;
 // สั่ง AI จริง: ตรวจผู้ใช้ → สร้างบริบทจาก Pool ฝั่ง server → brain หัก credits และเรียก Claude
 import { json, guard, body } from '@/lib/http';
 import { db, all, one } from '@/lib/db';

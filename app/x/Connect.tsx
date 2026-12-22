@@ -1,0 +1,86 @@
+'use client';
+// หน้า Connect ของจริง: เชื่อม Claude, รับ Webhook (LINE OA, n8n, ระบบอื่น) และอ่านลิงก์ข้อมูล · ข้อมูลที่เข้ามาใช้ใน Pool ได้ทันที
+import { useCallback, useEffect, useState } from 'react';
+import { celebrate, toast } from './fx';
+const B = (id: string) => '/_blob/' + id + '.png';
+type App = { id: string; name: string; sub: string; how: 'oauth' | 'key' | 'webhook' | 'claude'; logo?: string };
+const GROUPS: [string, App[]][] = [
+  ['Hosting & Data', [
+    { id: 'vercel', name: 'Vercel', sub: 'Deploy · เครดิต AI', how: 'oauth', logo: '44c46d91f0a597841f86a9814f916d68' },
+    { id: 'supabase', name: 'Supabase', sub: 'ฐานข้อมูล · สถานะโปรเจกต์', how: 'oauth', logo: '20aabc03c70975ab37604c6a4c287f07' },
+    { id: 'github', name: 'GitHub', sub: 'Repo · PR', how: 'webhook', logo: '89c211fcaa5fe257b45b32e684ffab92' },
+    { id: 'contabo', name: 'Contabo', sub: 'VPS · บิล', how: 'key', logo: 'b643f0cdf90453c755c7244d8e012fb7' },
+    { id: 'godaddy', name: 'GoDaddy', sub: 'โดเมน · วันหมดอายุ', how: 'key', logo: 'efb4a80ba396976944d0102439a92594' }]],
+  ['Work', [
+    { id: 'clickup', name: 'ClickUp', sub: 'งาน · กำหนดส่ง', how: 'webhook', logo: '1fdc828e496dd93c23923c8436cffca1' },
+    { id: 'notion', name: 'Notion', sub: 'เอกสาร', how: 'oauth' },
+    { id: 'google', name: 'Google Workspace', sub: 'Gmail · Calendar · Drive', how: 'oauth', logo: '497653ca12f4af7afdb73de23f6c4430' },
+    { id: 'calendly', name: 'Calendly', sub: 'นัดหมาย', how: 'webhook', logo: 'c77aa83911974a833fef1e3ab110531e' }]],
+  ['Communication', [{ id: 'line', name: 'LINE OA', sub: 'ข้อความ · โควตา', how: 'webhook', logo: '345824bfee6085691be586760c0c5811' }]],
+  ['AI & Creative', [
+    { id: 'claude', name: 'Claude', sub: 'สมองของ Agents ทั้งหมด', how: 'claude', logo: 'dcae39ec2ed9ad162448c91dc351eb1c' },
+    { id: 'higgsfield', name: 'Higgsfield', sub: 'วิดีโอ AI', how: 'key', logo: '0c91ca2766a10b2d10af25b9808fddb9' },
+    { id: 'canva', name: 'Canva', sub: 'ดีไซน์', how: 'oauth', logo: '5fba21e88ced316567079fa98dc86934' },
+    { id: 'n8n', name: 'n8n', sub: 'Automation', how: 'webhook', logo: 'f589c9f62d1e8bcd9dc62c8014da8885' }]],
+];
+const F = "Inter,'Noto Sans Thai',system-ui,sans-serif";
+const card: React.CSSProperties = { border: '1px solid #ECECF0', borderRadius: 20, background: '#fff', boxShadow: '0 1px 2px rgba(16,16,24,.04)' };
+const btn: React.CSSProperties = { minHeight: 36, padding: '0 14px', borderRadius: 999, border: 0, background: '#18181B', color: '#fff', font: `500 13px ${F}`, cursor: 'pointer' };
+const btn2: React.CSSProperties = { ...btn, background: '#fff', color: '#18181B', border: '1px solid #E1E1E6' };
+const ago = (t?: string) => { if (!t) return 'ยังไม่มีข้อมูลเข้า'; const m = Math.round((Date.now() - new Date(t).getTime()) / 60000); return m < 1 ? 'เมื่อกี้' : m < 60 ? m + ' นาทีก่อน' : m < 1440 ? Math.round(m / 60) + ' ชม.ก่อน' : Math.round(m / 1440) + ' วันก่อน'; };
+const store = () => (window as any).__hooseEco4;
+// ใส่ข้อมูลที่เชื่อมไว้ลงใน "ไฟล์และข้อมูล" ของ Workspace ให้ลากเข้า Pool ได้
+function toPool(list: any[]) {
+  const st = store(); if (!st) return;
+  st.set((v: any) => { const keep = (v.sources ?? []).filter((x: any) => !String(x.id).startsWith('cx')); const add = list.filter((s) => s.latest).map((s) => ({ id: 'cx' + s.id.slice(0, 8), kind: 'link', name: s.name, info: (s.kind === 'webhook' ? 'Webhook' : 'ลิงก์') + ' · ' + ago(s.last_at), text: String(s.latest.body ?? '').slice(0, 20000), at: Date.now() })); return { sources: [...add, ...keep] }; });
+}
+export function Connect() {
+  const [ws, setWs] = useState(''), [list, setList] = useState<any[] | null>(null), [ai, setAi] = useState<any>(null), [url, setUrl] = useState(''), [busy, setBusy] = useState(''), [open, setOpen] = useState('');
+  const load = useCallback(async (w: string) => { const r = await fetch('/api/sources?ws=' + encodeURIComponent(w), { cache: 'no-store' }); if (r.ok) { const l = await r.json(); setList(l); toPool(l); } }, []);
+  useEffect(() => { const w = store()?.cur?.() ?? 'home'; setWs(w); load(w); fetch('/api/admin/ai', { cache: 'no-store' }).then((r) => r.ok ? r.json() : { notOwner: r.status === 403 }).then(setAi); const t = setInterval(() => load(w), 15000); return () => clearInterval(t); }, [load]);
+  const post = async (u: string, b?: unknown, method = 'POST') => { const r = await fetch(u, { method, headers: { 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { ok: r.ok, b: await r.json().catch(() => ({})) }; };
+  const hook = async (a: App) => { setBusy(a.id); const { ok, b } = await post('/api/sources', { ws, kind: 'webhook', app: a.id, name: a.name }); setBusy(''); if (!ok) return toast(b.error ?? 'เชื่อมไม่สำเร็จ', 'bad'); setOpen(b.id); await load(ws); toast('สร้างปลายทาง ' + a.name + ' แล้ว · คัดลอก URL ไปวางในระบบนั้น'); };
+  const link = async (e: React.FormEvent) => { e.preventDefault(); if (!url.trim()) return; setBusy('link'); const { ok, b } = await post('/api/sources', { ws, kind: 'link', url: url.trim() }); setBusy(''); if (!ok) return toast(b.error ?? 'อ่านลิงก์ไม่ได้', 'bad'); setUrl(''); await load(ws); celebrate(); toast('เชื่อม “' + b.title + '” แล้ว · อ่านได้ ' + b.chars.toLocaleString('th-TH') + ' ตัวอักษร ใช้ใน Pool ได้เลย'); };
+  const again = async (s: any) => { setBusy(s.id); const { ok, b } = await post('/api/sources/' + s.id); setBusy(''); if (!ok) return toast(b.error ?? 'อ่านไม่ได้', 'bad'); await load(ws); toast('อัปเดต ' + s.name + ' แล้ว'); };
+  const drop = async (s: any) => { if (!confirm('ยกเลิกการเชื่อม ' + s.name + '? ข้อมูลที่รับมาจะหายด้วย')) return; await post('/api/sources/' + s.id, undefined, 'DELETE'); await load(ws); };
+  const aiToggle = async (on: boolean) => { await post('/api/admin/ai', { enabled: on }); const r = await fetch('/api/admin/ai', { cache: 'no-store' }); setAi(await r.json()); if (on) { celebrate(); toast('เปิด AI แล้ว Agents ใช้ Claude จริง'); } };
+  const of = (id: string) => (list ?? []).filter((s) => s.app === id);
+  const claudeOk = ai?.health?.key && ai?.settings?.enabled, n = (list ?? []).length + (claudeOk ? 1 : 0);
+  const base = location.origin;
+  return (<main style={{ maxWidth: 1280, margin: '0 auto', padding: '36px 32px 132px', display: 'flex', flexDirection: 'column', gap: 28, color: '#18181B', font: `13px/1.45 ${F}` }}>
+    <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 }}><div style={{ flex: '1 1 300px' }}><h1 style={{ margin: 0, fontSize: 30, fontWeight: 600, letterSpacing: '-.7px' }}>Connect</h1><p style={{ margin: '6px 0 0', color: '#6F727A' }}>เชื่อมแล้ว {n} แหล่ง · ข้อมูลที่เข้ามาไปอยู่ใน Sandbox › ไฟล์และข้อมูล ลากเข้า Pool ได้ทันที</p></div></section>
+    <section aria-label="เชื่อมด้วยลิงก์" style={{ ...card, padding: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>เชื่อมด้วยลิงก์</h2><p style={{ margin: 0, color: '#6F727A' }}>หน้าเว็บ, Google Sheets ที่เผยแพร่เป็น CSV, เอกสารสาธารณะ หรือ JSON · ระบบอ่านให้และกดอัปเดตได้ทุกเมื่อ</p>
+      <form onSubmit={link} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><input value={url} onChange={(e) => setUrl(e.target.value)} type="url" placeholder="https://..." aria-label="ลิงก์ข้อมูล" style={{ flex: '1 1 320px', minHeight: 44, padding: '0 14px', border: '1px solid #E1E1E6', borderRadius: 12, font: `16px ${F}` }} /><button style={{ ...btn, minHeight: 44 }} disabled={busy === 'link'}>{busy === 'link' ? 'กำลังอ่าน…' : 'เชื่อม'}</button></form>
+      {of('link').map((s) => <Row key={s.id} s={s} busy={busy === s.id} onAgain={() => again(s)} onDrop={() => drop(s)} />)}
+    </section>
+    {GROUPS.map(([g, apps]) => <section key={g} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{g} <span style={{ color: '#8A8D96', fontWeight: 400 }}>{apps.length}</span></h2>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))', gap: 12 }}>
+        {apps.map((a) => { const mine = of(a.id), on = a.how === 'claude' ? claudeOk : mine.length > 0; return (
+          <div key={a.id} style={{ ...card, padding: 16, display: 'flex', flexDirection: 'column', gap: 10, borderColor: on ? '#BFE6D1' : '#ECECF0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>{a.logo ? <img src={B(a.logo)} alt="" width={32} height={32} style={{ objectFit: 'contain', borderRadius: 8 }} /> : <span style={{ width: 32, height: 32, borderRadius: 8, background: '#18181B', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>{a.name[0]}</span>}
+              <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontWeight: 600 }}>{a.name}</span><span style={{ fontSize: 12, color: '#6F727A' }}>{a.sub}</span></span>
+              <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 999, background: on ? '#E9F7F0' : '#F4F4F6', color: on ? '#1B7F51' : '#5E6068', fontWeight: 500, whiteSpace: 'nowrap' }}>{on ? 'เชื่อมแล้ว' : a.how === 'webhook' ? 'Webhook' : a.how === 'claude' ? 'API key' : a.how === 'key' ? 'API key' : 'OAuth'}</span></div>
+            {a.how === 'claude' && (ai?.notOwner ? <span style={{ fontSize: 12, color: '#6F727A' }}>ใช้ Claude ผ่านระบบของ HOOSE · หัก credits ตามงาน</span> : ai ? <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <span style={{ fontSize: 12, color: ai.health?.key ? '#1B7F51' : '#D93036' }}>{ai.health?.key ? 'API key ใช้ได้ · ใช้ไปเดือนนี้ $' + Number(ai.spentUsd).toFixed(3) + ' จากเพดาน $' + ai.settings?.month_cap_usd : 'ยังไม่พบ API key ที่ใช้ได้ · ใส่ ANTHROPIC_API_KEY ใน Vercel'}</span>
+              <div style={{ display: 'flex', gap: 8 }}>{ai.settings?.enabled ? <button style={btn2} onClick={() => aiToggle(false)}>ปิด AI</button> : <button style={btn} disabled={!ai.health?.key} onClick={() => aiToggle(true)}>เปิด AI</button>}</div></div> : <span style={{ fontSize: 12, color: '#6F727A' }}>กำลังตรวจ…</span>)}
+            {a.how === 'webhook' && <>{mine.map((s) => <Hook key={s.id} s={s} base={base} open={open === s.id} onOpen={() => setOpen(open === s.id ? '' : s.id)} onDrop={() => drop(s)} />)}<button style={mine.length ? btn2 : btn} disabled={busy === a.id} onClick={() => hook(a)}>{mine.length ? '+ เพิ่มอีกปลายทาง' : 'Connect'}</button></>}
+            {(a.how === 'oauth' || a.how === 'key') && <span style={{ fontSize: 12, color: '#6F727A' }}>{a.how === 'oauth' ? 'ต้องลงทะเบียนแอป OAuth กับ ' + a.name + ' ก่อน · ตอนนี้ใช้ “เชื่อมด้วยลิงก์” แทนได้' : 'การเก็บ API key ของลูกค้าเปิดในรอบถัดไป · ตอนนี้ใช้ “เชื่อมด้วยลิงก์” แทนได้'}</span>}
+          </div>); })}
+      </div></section>)}
+  </main>);
+}
+function Row({ s, busy, onAgain, onDrop }: { s: any; busy: boolean; onAgain: () => void; onDrop: () => void }) {
+  return <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: '1px solid #F0F0F3', flexWrap: 'wrap' }}><span style={{ width: 8, height: 8, borderRadius: 4, background: s.status === 'error' ? '#D93036' : '#1F9D63', flex: 'none' }} /><span style={{ flex: '1 1 240px', minWidth: 0 }}><span style={{ display: 'block', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span><span style={{ fontSize: 12, color: '#6F727A', overflowWrap: 'anywhere' }}>{s.url} · {s.status === 'error' ? s.last_error : 'อัปเดต ' + ago(s.last_at)}</span></span><button style={btn2} disabled={busy} onClick={onAgain}>{busy ? 'กำลังอ่าน…' : 'อัปเดต'}</button><button style={{ ...btn2, color: '#D93036' }} onClick={onDrop}>ยกเลิก</button></div>;
+}
+function Hook({ s, base, open, onOpen, onDrop }: { s: any; base: string; open: boolean; onOpen: () => void; onDrop: () => void }) {
+  const url = base + '/api/hook/' + s.token, [copied, setCopied] = useState(false);
+  return <div style={{ padding: 10, borderRadius: 12, background: '#FAFAFB', display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <button onClick={onOpen} style={{ all: 'unset', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}><span style={{ width: 8, height: 8, borderRadius: 4, background: s.last_at ? '#1F9D63' : '#E8890C' }} /><span style={{ flex: 1, fontWeight: 500 }}>{s.name}</span><span style={{ fontSize: 12, color: '#6F727A' }}>{s.items ? s.items + ' รายการ · ' : ''}{ago(s.last_at)}</span></button>
+    {open && <><div style={{ display: 'flex', gap: 6 }}><input readOnly value={url} aria-label="URL Webhook" style={{ flex: 1, minWidth: 0, minHeight: 34, padding: '0 10px', border: '1px solid #E1E1E6', borderRadius: 10, font: `12px ui-monospace,Menlo,monospace`, color: '#5E6068' }} /><button style={btn2} onClick={() => { navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? 'คัดลอกแล้ว' : 'คัดลอก'}</button></div>
+      <span style={{ fontSize: 12, color: '#6F727A' }}>วาง URL นี้ในช่อง Webhook ของระบบนั้น แล้วส่งข้อมูลด้วย POST (JSON หรือข้อความ) · URL นี้คือกุญแจ อย่าแชร์ต่อ</span>
+      {s.latest && <details><summary style={{ cursor: 'pointer', fontSize: 12 }}>ข้อมูลล่าสุด: {s.latest.title}</summary><pre style={{ margin: '6px 0 0', maxHeight: 160, overflow: 'auto', fontSize: 11, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{String(s.latest.body).slice(0, 2000)}</pre></details>}
+      <button style={{ ...btn2, color: '#D93036', alignSelf: 'flex-start' }} onClick={onDrop}>ยกเลิกการเชื่อม</button></>}
+  </div>;
+}

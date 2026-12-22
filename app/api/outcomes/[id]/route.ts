@@ -1,3 +1,4 @@
+export const maxDuration = 60;
 import { json, guard, body } from '@/lib/http';
 import { db, all, one } from '@/lib/db';
 import { think } from '@/server/src/brain';

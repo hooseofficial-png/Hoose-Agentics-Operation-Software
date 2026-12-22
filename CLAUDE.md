@@ -36,7 +36,8 @@ server/
   sql/001_ai_credits.sql แพ็กเกจ credits การเรียก AI ลูกค้า ผลงาน
   sql/002_rnd_draft.sql  ร่าง R&D (ยังไม่ใช้จริง)
   sql/003_app.sql        ผู้ใช้ session workspace สมาชิก eco_app_state
-  sql/004_ai_result.sql  ช่องเก็บคำตอบประชุมทีมใน eco_ai_calls
+  sql/004_sources.sql    แหล่งข้อมูลที่เชื่อมจริง (ลิงก์, Webhook)
+  sql/005_ai_result.sql  ช่องเก็บคำตอบประชุมทีมใน eco_ai_calls
   test/*.test.ts         18 เทสต์ (Postgres ในเครื่อง)
 scripts/build-proto.mjs  ตอน build: design/prototype/*.dc.html → public/proto/*.json + จุดต่อ AI จริง (HOOKS, TPL)
 design/prototype/        **ต้นฉบับหน้าตาทั้งหมด** แก้หน้าตาที่นี่ แล้ว build
@@ -82,7 +83,7 @@ asset = { id, kind: deck|contract|scope|template|flow|agent, name, prompt, parts
 - Janitor และยามเป็น pixel ห้ามวาร์ป · เฉพาะ Chief อยู่หน้า Overview · ทุก Process ต้องมีคนรับผิดชอบ
 - ข้อมูลต้องลับ: ปิดบังก่อนส่ง AI · Workspace แยกกัน · **ห้ามขอ/พิมพ์/เก็บ API key หรือรหัสผ่านในแชตหรือในหน้า** · key อยู่ใน Vercel env เท่านั้น
 - ห้าม push ไป `hooseofficial-png/Hooseofficialtech` (public และ deploy แอปหลักอัตโนมัติ)
-- แพ็กเกจ: เริ่มต้น 0 บาท 100 credits ครั้งเดียว (จำกัดฟังก์ชัน) · Plus 599 บาท/เดือน 1,000 · Enterprise 1,490 บาท/เดือน 2,500 · Full Option = เจ้าของ ใช้ API ตัวเอง
+- แพ็กเกจ: เริ่มต้น 0 บาท 100 credits ครั้งเดียว (จำกัดฟังก์ชัน) · Plus 599 บาท/เดือน 1,000 · Enterprise 1,490 บาท/เดือน 2,500 · Unlock Premium = เจ้าของ ใช้ API ตัวเอง
 
 ## ทำงานในเครื่อง
 ```bash
@@ -91,12 +92,16 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` และ `004` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` และ `005` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 ## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
-**ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/agent/think) · แก้ใหม่ (fix) · ตัวชมพูตอบคำถาม (ask) · ประชุมทีม (team)
+**ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/agent/think) · แก้ใหม่ (fix) · ตัวชมพูตอบคำถาม (ask) · ประชุมทีม (team) · AI เปิดแล้ว (เพดาน $50/เดือน)
+**Connect (ของจริง, `app/x/Connect.tsx`):** เชื่อมด้วยลิงก์ (server อ่าน https สาธารณะ กัน SSRF, `lib/fetchsafe.ts`) · Webhook ต่อแอป (`/api/hook/<token>`, เก็บ 200 รายการล่าสุด, จำกัด 60/นาที) · การ์ด Claude: สถานะ key + เปิด/ปิด AI (เจ้าของ) · ข้อมูลที่เข้าไปอยู่ใน `sources` ของ Workspace ลากเข้า Pool ได้ · OAuth และ API key ของลูกค้ายังไม่เปิด
+**Workspace ใหม่ / บัญชีใหม่:** ว่างเปล่า (`fresh: true`) · Agents เริ่มต้นซ่อนในแท็บ Inactive จนกว่าจะเปิดเพิ่ม (`hired`) · Janitor มีเสมอ
+**ฉลองเล็กๆ:** `app/x/fx.ts` (confetti pixel + toast) เมื่อมีของใหม่ใน Library หรือ Claude เขียนเสร็จ · ปิดเองเมื่อผู้ใช้ตั้งลดการเคลื่อนไหว
+**แพ็กเกจเจ้าของ:** ชื่อ Unlock Premium (เดิม Full Option)
 **ยังเป็นกฎจากต้นแบบ:** Janitor แก้ปัญหา, เทรน Agent (train), สรุปลูกค้า (client_sum), ตัวชมพูลงมือทำ (act)
-**ข้อมูลตั้งต้นเป็นตัวอย่าง (เฉพาะบัญชีเจ้าของ):** Overview ปัญหา My jobs Integrations · บัญชีใหม่เริ่มจาก Workspace ว่าง
+**ข้อมูลตั้งต้นเป็นตัวอย่าง (เฉพาะบัญชีเจ้าของ):** Overview ปัญหา My jobs Integrations
 **ยังไม่มี:** ชำระเงิน (Plus/Enterprise), เชิญสมาชิกเข้า Workspace จริง (ตอนนี้ข้อมูลอยู่ต่อบัญชี), Passcode ฝั่ง server, อัปโหลดไฟล์ลงที่เก็บจริง, เชื่อม Claude Code ของลูกค้าผ่าน MCP, โดเมนจริง, Vercel Pro ก่อนเก็บเงิน
 
 **แผน: ฟีเจอร์ตามที่ผู้ใช้เลือก** — เปิดทีละโมดูลต่อ Workspace (ตาราง `eco_features(workspace_id, key, on, at)`) · หน้าตาที่ยังไม่เปิดแสดงเป็นกล่องเส้นประ "เปิดใช้" แทนข้อมูลตัวอย่าง · ลำดับแนะนำ: 1 เทรน/สรุปลูกค้าด้วย Claude 2 เชิญสมาชิก + Workspace ร่วม 3 ชำระเงิน 4 เชื่อมแอปภายนอก

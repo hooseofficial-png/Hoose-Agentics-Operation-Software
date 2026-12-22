@@ -4,7 +4,7 @@ export type Action = 'ask' | 'think' | 'create' | 'refine' | 'team' | 'deliver' 
 // ไฟล์อ้างอิง: PDF ส่งทั้งไฟล์ ปิดบังเลขข้างในไม่ได้ แอปต้องบอกผู้ใช้ก่อนส่ง · ข้อความปิดบังให้เอง
 export type File = { ref: number; name: string; pdf?: string; text?: string };
 export type Db = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> };
-export type Env = { ANTHROPIC_API_KEY?: string; ANTHROPIC_BASE_URL?: string };
+export type Env = { ANTHROPIC_API_KEY?: string; ANTHROPIC_BASE_URL?: string; AI_BUDGET_MS?: string };
 export type Ask = { requestId: string; accountId: string; workspaceId?: string; action: Action; text: string; context?: unknown; files?: File[] };
 export type Reason = 'off' | 'plan' | 'credits' | 'budget' | 'duplicate' | 'no_account' | 'unknown_action' | 'empty' | 'too_long' | 'refused' | 'cut' | 'claude' | 'timeout' | 'bad_answer' | 'bad_file';
 export type Answer = { ok: true; data: any; creditsLeft: number | null } | { ok: false; reason: Reason; status?: number };
@@ -79,21 +79,26 @@ export async function think(db: Db, env: Env, q: Ask): Promise<Answer> {
   const fail = async (reason: Reason, cost: number | null = 0, i = 0, o = 0, status?: number): Promise<Answer> => { await end(false, cost, i, o, reason); return { ok: false, reason, ...(status ? { status } : {}) }; };
   // ส่วนที่ซ้ำทุกครั้ง (กฎ บริบท Workspace ไฟล์ลูกค้า) อยู่หน้าสุดและติด cache · อ่าน cache ซ้ำถูกลง 90-95%
   const ask = { model, system: [{ type: 'text', text: RULES }, { type: 'text', text: 'งานนี้: ' + JOB[q.action], cache_control: { type: 'ephemeral' } }], messages: [{ role: 'user', content: [{ type: 'text', text: `<context>${context}</context>`, ...(docs.length ? {} : { cache_control: { type: 'ephemeral' } }) }, ...docs.map((d, k) => k === docs.length - 1 ? { ...d, cache_control: { type: 'ephemeral' } } : d), { type: 'text', text }] }], output_config: { effort: 'low', format: { type: 'json_schema', schema: SHAPE[q.action] } } };
+  // ฟังก์ชันบน Vercel ถูกตัดที่ 60 วินาที (maxDuration) ต้องจบก่อนนั้นเสมอ ไม่งั้น credits ถูกหักแล้วไม่มีใครคืน
+  const until = Date.now() + (env.AI_BUDGET_MS ? Number(env.AI_BUDGET_MS) : 54_000), left = () => Math.max(1, until - Date.now());
   let sent = false;
   try {
     // นับ token ก่อน (ไม่คิดเงิน) เพื่อให้ต้นทุนไม่เกินที่จองไว้แน่นอน
-    const count = await api(env, '/v1/messages/count_tokens', { body: ask, ms: 15_000 });
+    let count = await api(env, '/v1/messages/count_tokens', { body: ask, ms: 15_000 });
+    if ([429, 500, 502, 503, 529].includes(count.status)) { await new Promise((r) => setTimeout(r, 1200)); count = await api(env, '/v1/messages/count_tokens', { body: ask, ms: 15_000 }); }
     if (!count.ok) return fail('claude', 0, 0, 0, count.status);
     if ((await count.json()).input_tokens > act.max_in) return fail('too_long');
     sent = true;
-    const res = await api(env, '/v1/messages', { body: { ...ask, max_tokens: act.max_out } });
+    // Claude ยุ่งหรือขัดข้องชั่วคราว: ลองซ้ำหนึ่งครั้ง (คำขอเดิมยังไม่ถูกคิดเงิน)
+    let res = await api(env, '/v1/messages', { body: { ...ask, max_tokens: act.max_out }, ms: left() });
+    if ([429, 500, 502, 503, 529].includes(res.status) && left() > 20_000) { await new Promise((r) => setTimeout(r, 1500 + Math.random() * 1000)); res = await api(env, '/v1/messages', { body: { ...ask, max_tokens: act.max_out }, ms: left() }); }
     if (!res.ok) return fail('claude', 0, 0, 0, res.status);
     const out = await res.json(), u = out.usage, w = u.cache_creation_input_tokens ?? 0, rc = u.cache_read_input_tokens ?? 0, i = u.input_tokens + w + rc, o = u.output_tokens, cost = usd(model, u.input_tokens, o, w, rc);
     if (out.stop_reason !== 'end_turn') return fail(out.stop_reason === 'max_tokens' ? 'cut' : 'refused', cost, i, o);
     let data; try { data = JSON.parse(out.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')); } catch { return fail('bad_answer', cost, i, o); }
     await end(true, cost, i, o);
-    const left = (await db.query('select plan, credits_left from eco_accounts where id = $1', [q.accountId])).rows[0];
-    return { ok: true, data, creditsLeft: left.plan === 'owner' ? null : left.credits_left };
+    const acc = (await db.query('select plan, credits_left from eco_accounts where id = $1', [q.accountId])).rows[0];
+    return { ok: true, data, creditsLeft: acc.plan === 'owner' ? null : acc.credits_left };
   } catch (e) {
     // ส่งไปแล้วแต่ไม่รู้ผล: คืน credits ให้ผู้ใช้ แต่คงงบที่จองไว้ เพราะ Claude อาจคิดเงินแล้ว
     return fail('timeout', sent ? null : 0);
