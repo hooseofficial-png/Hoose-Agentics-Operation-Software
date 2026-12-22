@@ -37,7 +37,8 @@ server/
   sql/002_rnd_draft.sql  ร่าง R&D (ยังไม่ใช้จริง)
   sql/003_app.sql        ผู้ใช้ session workspace สมาชิก eco_app_state
   sql/004_sources.sql    แหล่งข้อมูลที่เชื่อมจริง (ลิงก์, Webhook)
-  sql/005_ai_result.sql  ช่องเก็บคำตอบประชุมทีมใน eco_ai_calls
+  sql/005_oauth.sql      token OAuth ที่เข้ารหัสแล้ว
+  sql/006_ai_result.sql  ช่องเก็บคำตอบประชุมทีมใน eco_ai_calls
   test/*.test.ts         18 เทสต์ (Postgres ในเครื่อง)
 scripts/build-proto.mjs  ตอน build: design/prototype/*.dc.html → public/proto/*.json + จุดต่อ AI จริง (HOOKS, TPL)
 design/prototype/        **ต้นฉบับหน้าตาทั้งหมด** แก้หน้าตาที่นี่ แล้ว build
@@ -92,7 +93,7 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` `004` และ `005` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` `005` และ `006` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 ## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
 **ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/agent/think) · แก้ใหม่ (fix) · ตัวชมพูตอบคำถาม (ask) · ประชุมทีม (team) · AI เปิดแล้ว (เพดาน $50/เดือน)
@@ -105,3 +106,17 @@ migration: รัน `server/sql/001` `003` `004` และ `005` (ทุกค�
 **ยังไม่มี:** ชำระเงิน (Plus/Enterprise), เชิญสมาชิกเข้า Workspace จริง (ตอนนี้ข้อมูลอยู่ต่อบัญชี), Passcode ฝั่ง server, อัปโหลดไฟล์ลงที่เก็บจริง, เชื่อม Claude Code ของลูกค้าผ่าน MCP, โดเมนจริง, Vercel Pro ก่อนเก็บเงิน
 
 **แผน: ฟีเจอร์ตามที่ผู้ใช้เลือก** — เปิดทีละโมดูลต่อ Workspace (ตาราง `eco_features(workspace_id, key, on, at)`) · หน้าตาที่ยังไม่เปิดแสดงเป็นกล่องเส้นประ "เปิดใช้" แทนข้อมูลตัวอย่าง · ลำดับแนะนำ: 1 เทรน/สรุปลูกค้าด้วย Claude 2 เชิญสมาชิก + Workspace ร่วม 3 ชำระเงิน 4 เชื่อมแอปภายนอก
+
+## Round 22 Dec 2026 (afternoon)
+- Base Agents start Inactive in every Workspace (build SHARED: isOff unless `hired[key]`). Turning one on adds it to `hired`.
+- `title()` in every prototype strips polite filler words such as "ให้ฉัน" and title-cases English. The Claude `agent` job is told to give a short role name, never the user's command.
+- Sandbox: the save button now says "บันทึกลง Library". Command guides only appear after typing `/`. The three columns stretch to equal height.
+- Structure: org boxes only need name + `text` (details), like a mind map. Agents get the `structure` (boxes and links) in the context of every `make` (app/x/real.ts). RULES tells Claude to follow it.
+- Client folder: every part has an editable text note (a source with `memo: true`), plus a completeness line "ครบ x/6 ส่วน".
+- Guard passcode: 4 faces (was 6).
+- OAuth "Authorize" (lib/oauth.ts, lib/connect.ts, lib/seal.ts, app/api/oauth/*, sql 005):
+  - Providers: github, google, notion, clickup, calendly, canva, supabase, vercel.
+  - Each provider needs env `OAUTH_<P>_ID` / `OAUTH_<P>_SECRET` (Vercel also needs `OAUTH_VERCEL_SLUG`).
+  - Tokens are AES-256-GCM encrypted with `TOKEN_KEY` (set in Vercel; never change it).
+  - Refresh is automatic. The Connect page pulls data again when it is older than 1 hour.
+  - The owner sees the callback URL to register on each provider's card.
