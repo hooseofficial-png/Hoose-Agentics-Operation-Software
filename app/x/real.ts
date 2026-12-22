@@ -1,10 +1,14 @@
 // สะพานจากหน้าตาต้นแบบไปหา AI จริง: Sandbox สร้างร่างทันที แล้ว Claude เขียนเนื้อหาจริงทับ · credits หักที่ server
 const rid = () => crypto.randomUUID().replace(/-/g, '');
 const store = () => (window as any).__hooseEco4;
-const post = async (url: string, body: unknown) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { ok: r.ok, b: await r.json().catch(() => ({})) }; };
+// ออกจากหน้าระหว่างรอ Claude งานจะหายทั้งที่หัก credits แล้ว จึงให้เบราว์เซอร์ถามก่อน
+let busy = 0;
+const asked = new Set<string>();
+const post = async (url: string, body: unknown) => { busy++; try { return await send(url, body); } catch { return { ok: false, b: { say: 'ต่ออินเทอร์เน็ตไม่ได้' } as any }; } finally { busy--; } };
+const send = async (url: string, body: unknown) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { ok: r.ok, b: await r.json().catch(() => ({})) }; };
 const clip = (s: string, n: number) => (s ?? '').slice(0, n);
 const patch = (id: string, f: (a: any) => any) => store()?.set((v: any) => ({ assets: v.assets.map((x: any) => x.id === id ? f(x) : x) }));
-const note = (text: string, st = 'warn') => store()?.set((v: any) => ({ notes: [{ id: rid().slice(0, 12), text, page: 'Sandbox', st, at: Date.now() }, ...(v.notes ?? [])].slice(0, 30) }));
+const note = (text: string, st = 'warn', page = 'Sandbox') => store()?.set((v: any) => ({ notes: [{ id: rid().slice(0, 12), text, page, st, at: Date.now() }, ...(v.notes ?? [])].slice(0, 30) }));
 // ตัวเลข credits ในหน้าตาให้ตรงกับ server ทุกครั้งหลังใช้ AI
 async function refresh() {
   const r = await fetch('/api/state?lite=1', { cache: 'no-store' }); if (!r.ok) return; const s = await r.json();
@@ -19,6 +23,7 @@ function context(a: any, its: any[]) {
 const SAY: Record<string, string> = { off: 'AI ยังปิดอยู่ เจ้าของเปิดได้ที่หน้าบัญชี', credits: 'credits ไม่พอ', plan: 'แพ็กเกจนี้ยังสร้างของใหม่ไม่ได้', budget: 'งบ AI เดือนนี้เต็มแล้ว', too_long: 'ข้อมูลยาวเกิน ลองลดไฟล์ใน Pool' };
 export function installReal() {
   const w = window as any; if (w.__ecoReal) return;
+  addEventListener('beforeunload', (e) => { if (busy) e.preventDefault(); });
   w.__ecoReal = {
     async make(a: any, its: any[]) {
       const action = a.kind === 'agent' ? 'agent' : a.kind === 'flow' ? 'think' : 'deliver';
@@ -38,6 +43,32 @@ export function installReal() {
       if (!ok) { reply({ me: false, text: b.say ?? SAY[b.error] ?? 'ตอนนี้ถาม Claude ไม่ได้' }); refresh(); return; }
       const acts = (b.data.actions ?? []).filter((x: any) => x.do === 'open_page' && PAGES.includes(x.target)).slice(0, 2).map((x: any) => ({ t: 'เปิด ' + x.target, do: 'go', page: x.target }));
       reply({ me: false, text: b.data.say, ...(acts.length ? { acts } : {}) }); refresh();
+    },
+    // ทีมประชุม: Claude คิดแทนทุก Agent จากบทบาท ข้อมูล และ Process ของแต่ละคน · ไม่สำเร็จก็ไม่แต่งบทสนทนาขึ้นมาแทน
+    // คำขอเก็บไว้ใน meet.req พร้อม id เดียว เปลี่ยนหน้าระหว่างรอแล้วหน้าใหม่รับคำตอบต่อได้โดยไม่หัก credits ซ้ำ
+    plan(q: any) {
+      const agents = q.agents.map((a: any) => ({ ...a, lead: a.key === q.head, learned: clip(a.learned, 1500), steps: a.steps.slice(0, 12).map((t: string) => clip(t, 160)), data: a.data.slice(0, 6).map((t: string) => clip(t, 600)) }));
+      return { action: 'team', text: q.prompt, requestId: rid(), proto: { team: q.team.name, goal: q.team.goal, ...(q.before ? { before: { team: q.before.by, name: q.before.name, result: q.before.lines } } : {}), agents } };
+    },
+    async meet(m: any) {
+      const id = m.req?.requestId; if (!id || asked.has(id)) return; asked.add(id);
+      const mine = () => { const x = store().get().meet; return x?.wait && x.req?.requestId === id; };
+      const fail = (say: string) => { if (mine()) { store().set(() => ({ meet: null })); note('AI: ' + say, 'warn', 'Structure'); } refresh(); };
+      let r: any; try { r = await send('/api/ai', m.req); } catch { setTimeout(() => asked.delete(id), 3000); return; }
+      while (!r.ok && r.b.error === 'duplicate' && mine()) {
+        await new Promise((f) => setTimeout(f, 2000));
+        try { const g = await fetch('/api/ai?id=' + id, { cache: 'no-store' }), b = await g.json(); if (b.status === 'done' && b.data) r = { ok: true, b }; else if (b.status === 'refunded') r = { ok: false, b: { say: b.say } }; } catch {}
+      }
+      if (!mine()) return;
+      if (!r.ok) return fail(r.b.say ?? SAY[r.b.error] ?? 'ทีมประชุมไม่สำเร็จ');
+      const d = r.b.data, agents: any[] = m.req.proto.agents, by = (k: string) => agents.find((a) => a.key === k), at = (k: string) => m.out.mix.find((x: any) => x.key === k)?.attr ?? 'c';
+      const said = (d.turns ?? []).filter((t: any) => by(t.agent)), pct = (k: string) => (d.mix ?? []).filter((x: any) => x.agent === k).reduce((n: number, x: any) => n + Math.max(0, x.pct), 0);
+      const keys: string[] = [...new Set<string>(said.map((t: any) => t.agent))], total = keys.reduce((n, k) => n + pct(k), 0);
+      if (!keys.length || !d.result?.length) return fail('ทีมประชุมแล้วแต่ไม่ได้ข้อสรุป ลองบอกโจทย์ให้ละเอียดขึ้น');
+      const mix = keys.map((k) => ({ key: k, name: by(k).name, attr: at(k), text: said.find((t: any) => t.agent === k).idea, pct: Math.round(total ? pct(k) / total * 100 : 100 / keys.length) }));
+      const turns = said.map((t: any) => ({ key: t.agent, attr: at(t.agent), text: t.idea + (t.from ? ' (จาก ' + t.from + ')' : '') }));
+      store().set((v: any) => { const { req, ...x } = v.meet; return { meet: { ...x, wait: false, t: Date.now(), i: 0, turns, out: { ...x.out, name: d.title || x.out.name, mix, lines: d.result, report: d.report, ai: true } } }; });
+      refresh();
     },
     async fix(id: string, text: string) {
       const a = store()?.get().assets.find((x: any) => x.id === id); if (!a?.body) return;

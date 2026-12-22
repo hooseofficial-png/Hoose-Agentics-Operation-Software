@@ -14,6 +14,9 @@ export async function bootSync(userId: string) {
   const r = await fetch('/api/state', { cache: 'no-store' }); if (r.status === 401) { location.href = '/login'; return new Promise(() => {}); }
   const s = await r.json();
   if (s.data) { const d = JSON.stringify(s.data); localStorage.setItem(KEY, d); last = d; }
+  // บัญชีใหม่เริ่มจาก Workspace ว่างของตัวเอง ไม่ใช่ข้อมูลตัวอย่างของ HOOSE
+  else if (s.plan !== 'owner' && !localStorage.getItem(KEY)) localStorage.setItem(KEY, JSON.stringify({ cur: s.workspace.id, list: [{ ...s.workspace, kind: 'บริษัท' }], spaces: { [s.workspace.id]: {} } }));
+  (window as any).__ecoMe = [...String(s.name || s.email || '').trim()].slice(0, 2).join('').toUpperCase();
   // แพ็กเกจและ credits จริงจาก server
   let acct: any = {}; try { acct = JSON.parse(localStorage.getItem('page:hoose-acct') ?? '{}'); } catch {}
   localStorage.setItem('page:hoose-acct', JSON.stringify({ ...acct, plan: s.plan, used: { ...(acct.used ?? {}), [s.plan]: Math.max(0, (s.planCredits ?? 0) - (s.creditsLeft ?? 0)) }, real: true }));

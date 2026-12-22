@@ -105,7 +105,10 @@ export class DCLogic<P = any, S = any> extends React.Component<P, S> {
 
 // ---------- โหลดและสร้างคอมโพเนนต์
 const cache: Record<string, Promise<Def>> = {}, reg: Reg = {}, helmets = new Set<string>();
-const load = (n: string) => cache[n] ??= fetch('/proto/' + n + '.json', { cache: 'force-cache' }).then((r) => { if (!r.ok) throw new Error('missing ' + n); return r.json(); });
+// บัญชีเจ้าของได้ฉบับเต็มของบางหน้าจาก /api/proto (ต้องล็อกอิน) · คนอื่นได้ฉบับที่ไม่มีข้อมูลของ HOOSE
+let index: Promise<{ v: string; owner: string[] }> | null = null, owner = false;
+export const setOwner = (on: boolean) => { owner = on; };
+const load = (n: string) => cache[n] ??= (index ??= fetch('/proto/index.json', { cache: 'no-cache' }).then((r) => r.json())).then((ix) => fetch(owner && ix.owner.includes(n) ? '/api/proto/' + n : '/proto/' + n + '.json?v=' + ix.v, { cache: 'default' })).then((r) => { if (!r.ok) throw new Error('missing ' + n); return r.json(); });
 function helmet(h: string) {
   if (!h || helmets.has(h)) return; helmets.add(h);
   for (const n of parse(h)) { if (typeof n === 'string') continue; const t = n.tag.toLowerCase(), A = Object.fromEntries(n.attrs);

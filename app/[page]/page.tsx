@@ -7,5 +7,5 @@ export default async function Page({ params }: { params: Promise<{ page: string 
   const { page } = await params, name = decodeURIComponent(page).replace(/\.dc\.html$/, '');
   if (!PAGES.has(name)) notFound();
   const u = await currentUser(); if (!u) redirect('/login');
-  return <Proto name={name} user={{ id: u.id }} />;
+  return <Proto name={name} user={{ id: u.id, owner: u.plan === 'owner' }} />;
 }

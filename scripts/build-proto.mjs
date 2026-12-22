@@ -1,8 +1,12 @@
 // แปลงต้นแบบ design/prototype/*.dc.html เป็น public/proto/<ชื่อ>.json ให้แอปจริงโหลดไปแสดงผลแบบเดียวกับต้นแบบทุกจุด
-import { readFileSync, writeFileSync, readdirSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
-const SRC = 'design/prototype', OUT = 'public/proto';
-mkdirSync(OUT, { recursive: true });
-const names = [];
+// public/proto = ใครก็เปิดได้ ห้ามมีข้อมูลของ HOOSE · private/proto = หน้าเดียวกันแบบเต็ม ส่งให้เฉพาะบัญชีเจ้าของผ่าน /api/proto/<ชื่อ>
+import { readFileSync, writeFileSync, readdirSync, mkdirSync, copyFileSync, existsSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+const SRC = 'design/prototype', OUT = 'public/proto', PRIV = 'private/proto';
+for (const d of [OUT, PRIV]) { rmSync(d, { recursive: true, force: true }); mkdirSync(d, { recursive: true }); }
+// หน้าที่เปิดได้ในแอป (ตรงกับ PAGES ใน app/[page]/page.tsx) · ส่งออกเฉพาะหน้าเหล่านี้กับชิ้นส่วนที่ใช้
+const PAGES = ['Main', 'Sandbox', 'Structure', 'Data', 'Library', 'Problems', 'Jobs', 'Account', 'ApiKeys', 'Connect', 'Collection', 'ClaudeLink'];
+const names = [], defs = {}, seenHook = new Set();
 // จุดต่อ AI จริง: ต้นแบบสร้างร่างจากกฎทันที แล้วแอปจริงส่งให้ Claude เขียนทับ
 const HOOKS = {
   Sandbox: [
@@ -14,12 +18,36 @@ const HOOKS = {
     ["this.push({ me: false, text: (safe.n ? 'ปิดบังข้อมูลลับให้ ' + safe.n + ' จุดแล้ว\\n' : '') + a.say, acts: a.acts }); this.setState({ busy: false });", "this.push({ me: false, text: (safe.n ? 'ปิดบังข้อมูลลับให้ ' + safe.n + ' จุดแล้ว\\n' : '') + a.say, acts: a.acts }); this.setState({ busy: !!a.ai }); if (a.ai) window.__ecoReal.ask(safe.out, this.page, (m) => { this.push(m); this.setState({ busy: false }); });"],
   ],
 };
+// โค้ดร่วมที่ซ้ำอยู่ในหลายหน้า: แก้ทุกหน้าที่มี และต้องเจออย่างน้อยหนึ่งหน้า
+const SHARED = [
+  // ประชุมทีม: รอ Claude คิดจริง ไม่โชว์บทสนทนาที่สุ่มจากกฎ
+  ["const m = Store.get().meet; if (!m || m.s !== 'go' ||", "const m = Store.get().meet; if (m?.wait) { if (Date.now() - m.t > 180000) { Store.set(() => ({ meet: null })); note('ทีมประชุมไม่จบ ลองสั่งใหม่', 'Structure', 'warn'); } else window.__ecoReal?.meet(m); return; } if (!m || m.s !== 'go' ||"],
+  ["i: 0, t: Date.now(), s: 'go', rest } })); return id;", "i: 0, t: Date.now(), s: 'go', rest, ...(window.__ecoReal ? { wait: true, turns: [], req: window.__ecoReal.plan({ team: t, prompt: part || prompt, before, head: headKey(t) || own[0], agents: own.map((k) => ({ key: k, name: who(k).name, duty: who(k).th, learned: taught(k), process: procOf(k)?.name ?? '', steps: procOf(k) ? procSteps(procOf(k).id).map((x) => x.name + ': ' + x.text) : [], data: dataOf(k).map((d) => d.text || d.name) })) }) } : {}) } })); return id;"],
+  // อุปกรณ์ตัวอย่างทำให้ยามเตือนว่ามีเครื่องแปลกปลอม ทั้งที่ไม่มีจริง
+  [", { id: 's1', dev: 'iPhone · Safari', where: 'เชียงใหม่', at: Date.now() - 7.2e6, sample: true }", ''],
+  ["dev: 'เบราว์เซอร์นี้', where: 'กรุงเทพฯ'", "dev: 'เบราว์เซอร์นี้', where: 'เครื่องนี้'"],
+];
 // จุดแก้แม่แบบสำหรับแอปจริง
+const SAVED = 'เก็บไว้ในบัญชีของคุณ';
 const TPL = {
-  Top: [['ตั้งค่าบัญชี</a>', 'ตั้งค่าบัญชี</a><a href="/logout" class="row8" style="min-height:44px;padding:0 12px;border-radius:12px;color:#D93036;font-weight:500;display:flex;align-items:center">ออกจากระบบ</a>']],
+  Account: [['ต้นแบบ ยังไม่เก็บเงินจริง · จำนวน credits ต่อครั้งเป็นค่าที่เสนอ', 'ยังไม่เปิดรับชำระเงิน'], ['ต้นแบบนี้จำค่าไว้เท่านั้น', 'ตอนนี้จำค่าไว้เท่านั้น'], ['ต้นแบบ · จำไว้ในเบราว์เซอร์นี้', SAVED]],
+  Collection: [['ต้นแบบ จำไว้ในเบราว์เซอร์นี้', 'จำไว้ในเบราว์เซอร์นี้']],
+  Data: [['ต้นแบบนี้ไม่เก็บ key', 'ตอนนี้ไม่เก็บ key'], ['ต้นแบบ · ไฟล์ไม่ถูกอัปโหลด จำเฉพาะชื่อ · ข้อความจำไว้ในเบราว์เซอร์นี้', 'ไฟล์ไม่ถูกอัปโหลด จำเฉพาะชื่อ · ข้อความ' + SAVED]],
+  Jobs: [['ต้นแบบ · คำถามชุดแรกเป็นตัวอย่าง · คำตอบจำไว้ในเบราว์เซอร์นี้', 'คำตอบ' + SAVED]],
+  Library: [['ต้นแบบ · “ใช้จริง” แสดงใน Overview แต่ยังไม่สั่งงาน AI · จำไว้ในเบราว์เซอร์นี้', '“ใช้จริง” แสดงใน Overview แต่ยังไม่สั่งงาน AI · ' + SAVED]],
+  Sandbox: [['ต้นแบบ · ผลงานเป็นโครงร่าง เนื้อหาจริงและการอ่าน PDF เริ่มเมื่อต่อ Claude', 'Claude เขียนเนื้อหา · ยังอ่าน PDF ไม่ได้']],
+  Structure: [['แบบจำลอง · การประชุมและคะแนนคิดจากค่าพลัง ความเชื่อ และข้อมูลที่เทรน ยังไม่ใช่ AI จริง · จำไว้ในเบราว์เซอร์นี้', 'ทีมประชุมด้วย Claude · คะแนนพลังเป็นค่าประมาณของระบบ · ' + SAVED], ['ต้นแบบจัดด้วยกฎ ในแอปจริง Claude ออกแบบผังจากงานของคุณ', 'ตอนนี้จัดผังด้วยกฎ ยังไม่ใช้ Claude']],
+  Problems: [
+    ['<p style="margin:4px 0 0;color:#6F727A;font-size:14px">8 เรื่อง', '<p style="margin:4px 0 0;color:#6F727A;font-size:14px"><sc-if value="{{isHome}}">8 เรื่อง'], ['· ด่วน 2</p>', '· ด่วน 2</sc-if></p>'],
+    ['<div role="group" aria-label="กรอง"', '<sc-if value="{{isHome}}"><div role="group" aria-label="กรอง"'], ['ต่ำ 3</button>\n    </div>', 'ต่ำ 3</button>\n    </div></sc-if>'],
+  ],
+  Top: [['>JZ<', '>{{av}}<'], ['ต้นแบบ ยังไม่ส่งอีเมลจริง', 'ยังไม่ส่งอีเมลจริง'], ['ต้นแบบ ยังไม่เก็บเงินจริง', 'ยังไม่เปิดรับชำระเงิน'], ['ตั้งค่าบัญชี</a>', 'ตั้งค่าบัญชี</a><a href="/logout" class="row8" style="min-height:44px;padding:0 12px;border-radius:12px;color:#D93036;font-weight:500;display:flex;align-items:center">ออกจากระบบ</a>']],
 };
 const tpl = (name, t) => { for (const [a, b] of TPL[name] ?? []) { if (!t.includes(a)) throw new Error('template hook not found in ' + name); t = t.split(a).join(b); } return t; };
-const hook = (name, js) => { for (const [a, b] of HOOKS[name] ?? []) { const n = js.split(a).length - 1; if (n < 1) throw new Error('hook not found in ' + name + ': ' + a.slice(0, 60)); js = js.split(a).join(b); } return js; };
+const hook = (name, js) => { for (const [a, b] of HOOKS[name] ?? []) { const n = js.split(a).length - 1; if (n < 1) throw new Error('hook not found in ' + name + ': ' + a.slice(0, 60)); js = js.split(a).join(b); } for (const [a, b] of SHARED) if (js.includes(a)) { seenHook.add(a); js = js.split(a).join(b); } return js; };
+HOOKS.Top = [["wide: (Number(", "av: window.__ecoMe ?? '', wide: (Number("], [' · อุปกรณ์อื่นเป็นตัวอย่างในต้นแบบ', '']];
+HOOKS.Copilot.push(['แต่ต้นแบบนี้ยังไม่ได้เชื่อมของจริง', 'แต่ยังไม่ได้เชื่อมแอปจริง']);
+HOOKS.Structure = [["(next ? ' กำลังประชุม'", "(next || m.wait ? ' กำลังประชุม'"]];
 for (const f of readdirSync(SRC).filter((f) => f.endsWith('.dc.html'))) {
   const s = readFileSync(`${SRC}/${f}`, 'utf8'), name = f.replace('.dc.html', '');
   const a = s.indexOf('<x-dc>'), b = s.lastIndexOf('</x-dc>'); if (a < 0 || b < 0) continue;
@@ -29,9 +57,38 @@ for (const f of readdirSync(SRC).filter((f) => f.endsWith('.dc.html'))) {
   let defaults = {};
   const dp = sc?.[1].match(/data-props='([^']*)'/);
   if (dp) { try { for (const [k, v] of Object.entries(JSON.parse(dp[1]))) if (!k.startsWith('$') && v && 'default' in v) defaults[k] = v.default; } catch {} }
-  writeFileSync(`${OUT}/${name}.json`, JSON.stringify({ name, helmet: helmet.trim(), template: tpl(name, body.trim()), script: hook(name, sc?.[2] ?? ''), defaults }));
+  defs[name] = { name, helmet: helmet.trim(), template: tpl(name, body.trim()), script: hook(name, sc?.[2] ?? ''), defaults };
+}
+for (const [a] of SHARED) if (!seenHook.has(a)) throw new Error('shared hook not found: ' + a.slice(0, 60));
+
+// ตัดข้อมูลของ HOOSE ออกจากฉบับที่ใครก็เปิดได้
+function stripHome(t) {
+  const open = '<sc-if value="{{isHome}}"';
+  for (let i; (i = t.indexOf(open)) >= 0;) {
+    const re = /<sc-if\b|<\/sc-if>/g; re.lastIndex = i; let depth = 0, end = -1, m;
+    while ((m = re.exec(t))) { depth += m[0] === '</sc-if>' ? -1 : 1; if (!depth) { end = re.lastIndex; break; } }
+    if (end < 0) throw new Error('unclosed isHome block'); t = t.slice(0, i) + t.slice(end);
+  }
+  return t;
+}
+const PUBLIC = {
+  Main: [[/const REPORT = \[.*\];/, 'const REPORT = [];']],
+  Toast: [["text: 'Contabo', num: '$8.60', unit: 'ค้างจ่าย'", "text: 'บิล', num: '1', unit: 'ค้างจ่าย'"]],
+};
+const SECRET = /15704491|Ching|\$8\.60|\$19\.60|HooseAgenticAssistance|REF-0002|Jirapat/;
+const used = new Set(), walk = (n) => { if (used.has(n) || !defs[n]) return; used.add(n); for (const m of defs[n].template.matchAll(/<(?:dc|x)-import[^>]*\sname="([^"]+)"/g)) walk(m[1]); };
+PAGES.forEach(walk);
+const sum = createHash('sha256');
+for (const name of used) {
+  const full = JSON.stringify(defs[name]); let script = defs[name].script;
+  for (const [a, b] of PUBLIC[name] ?? []) { const n = script.replace(a, () => b); if (n === script) throw new Error('public hook not found in ' + name); script = n; }
+  const pub = JSON.stringify({ ...defs[name], template: stripHome(defs[name].template), script });
+  if (SECRET.test(pub)) throw new Error('ข้อมูลของเจ้าของหลุดในไฟล์สาธารณะ: ' + name);
+  writeFileSync(`${OUT}/${name}.json`, pub); sum.update(name + full + pub);
+  if (pub !== full) writeFileSync(`${PRIV}/${name}.json`, full);
   names.push(name);
 }
 if (existsSync(`${SRC}/mascot.css`)) copyFileSync(`${SRC}/mascot.css`, `${OUT}/mascot.css`);
-writeFileSync(`${OUT}/index.json`, JSON.stringify(names.sort()));
+// v = รุ่นของไฟล์ ใช้ต่อท้าย URL เพื่อไม่ให้เบราว์เซอร์ใช้ไฟล์เก่าหลัง deploy
+writeFileSync(`${OUT}/index.json`, JSON.stringify({ v: sum.digest('hex').slice(0, 12), names: names.sort(), owner: readdirSync(PRIV).map((f) => f.replace('.json', '')) }));
 console.log('proto:', names.length, 'components');

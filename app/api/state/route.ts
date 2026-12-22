@@ -6,7 +6,8 @@ export async function GET(req: Request) {
   const lite = new URL(req.url).searchParams.has('lite');
   const s = lite ? null : await one('select data from eco_app_state where account_id = $1', [u.id]);
   const p = await one('select credits from eco_plans where id = $1', [u.plan]);
-  return json({ data: s?.data ?? null, plan: u.plan, creditsLeft: u.credits_left, planCredits: p?.credits ?? 0, email: u.email, name: u.name });
+  const w = lite ? null : await one('select id, name from eco_workspaces where id = $1', [u.workspace]);
+  return json({ data: s?.data ?? null, workspace: w, plan: u.plan, creditsLeft: u.credits_left, planCredits: p?.credits ?? 0, email: u.email, name: u.name });
 }
 async function save(req: Request) {
   const g = await guard(req, true); if (g.res) return g.res;

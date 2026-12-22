@@ -2,6 +2,7 @@
 export default {
   poweredByHeader: false,
   serverExternalPackages: ['pg'],
+  outputFileTracingIncludes: { '/api/proto/[name]': ['./private/proto/*.json'] },
   async headers() {
     return [{ source: '/(.*)', headers: [
       { key: 'X-Frame-Options', value: 'DENY' },

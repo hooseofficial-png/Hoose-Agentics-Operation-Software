@@ -20,12 +20,13 @@ app/
   [page]/page.tsx        หน้าแอปทุกหน้า: /Main.dc.html /Sandbox.dc.html ... (ต้องล็อกอิน)
   x/runtime.tsx          ตัวแสดงผลต้นแบบ: อ่าน .dc.html → React (ของเราเอง ไม่ใช้ runtime ของ Anthropic)
   x/sync.ts              ซิงก์ข้อมูลหน้าจอกับ server (/api/state) และ credits จริง
-  x/real.ts              สะพานไป AI จริง (window.__ecoReal: make / fix / ask)
+  x/real.ts              สะพานไป AI จริง (window.__ecoReal: make / fix / ask / plan + meet)
   x/Proto.tsx            โหลดหน้า: sync → real → prepare → render
   login/page.tsx         สมัคร / เข้าสู่ระบบ (หน้าเดียวที่ไม่ได้มาจากต้นแบบ)
   logout/route.ts
   api/state              GET ข้อมูลบัญชี + credits · PUT/POST เก็บ (sendBeacon ใช้ POST)
-  api/ai                 ทุกงาน AI → server/src/brain.ts
+  api/ai                 ทุกงาน AI → server/src/brain.ts · GET ?id= รับคำตอบประชุมทีมที่ค้างไว้
+  api/proto/[name]       หน้าฉบับเต็มที่มีข้อมูลของ HOOSE เฉพาะบัญชีเจ้าของ
   api/admin/ai           เฉพาะเจ้าของ: ตรวจการเชื่อม Claude, เปิด/ปิด AI, เพดานงบ
   api/auth/*, api/usage, api/clients, api/outcomes   (ชุดระยะ 1 ยังใช้ได้)
 lib/        db.ts (pg Pool) · auth.ts (scrypt, session cookie) · http.ts (guard, same-origin) · agents.ts
@@ -35,6 +36,7 @@ server/
   sql/001_ai_credits.sql แพ็กเกจ credits การเรียก AI ลูกค้า ผลงาน
   sql/002_rnd_draft.sql  ร่าง R&D (ยังไม่ใช้จริง)
   sql/003_app.sql        ผู้ใช้ session workspace สมาชิก eco_app_state
+  sql/004_ai_result.sql  ช่องเก็บคำตอบประชุมทีมใน eco_ai_calls
   test/*.test.ts         18 เทสต์ (Postgres ในเครื่อง)
 scripts/build-proto.mjs  ตอน build: design/prototype/*.dc.html → public/proto/*.json + จุดต่อ AI จริง (HOOKS, TPL)
 design/prototype/        **ต้นฉบับหน้าตาทั้งหมด** แก้หน้าตาที่นี่ แล้ว build
@@ -46,6 +48,7 @@ docs/ research/          เอกสารทีม และ R&D
 - **ต้นแบบคือแหล่งจริง** ห้ามเขียนหน้าใหม่แยก ถ้าจะเปลี่ยนหน้าตาให้แก้ `design/prototype/*.dc.html` แล้ว `npm run build`
 - แม่แบบ: `<x-dc>` มี `<helmet>` (style/link) + HTML ที่มีช่อง `{{a.b}}` (อ่านทีละจุดเท่านั้น), `<sc-for list as>`, `<sc-if value>`, `<dc-import name="X" kebab-props>` · สคริปต์ `<script type="text/x-dc">` มีโค้ดร่วม + `class Component extends DCLogic { renderVals() }`
 - ค่าใน `{{}}` เป็นค่าดิบเมื่ออยู่เดี่ยวๆ (ฟังก์ชัน, boolean), ถ้าปนข้อความจะต่อเป็นสตริง · `style` แปลงเป็น object · input ที่ไม่มี onChange ใช้ defaultValue
+- **ข้อมูลของ HOOSE ห้ามอยู่ใน `public/proto`** (ใครก็เปิดได้): ใส่ไว้ใน `<sc-if value="{{isHome}}">` แล้ว build จะตัดออก และเก็บฉบับเต็มไว้ใน `private/proto` · ข้อมูลในสคริปต์ใช้ `PUBLIC` · เพิ่มคำต้องห้ามใน `SECRET`
 - เชื่อมของจริงด้วย **hook ตอน build** (`scripts/build-proto.mjs`): หาข้อความในสคริปต์ต้นแบบแล้วต่อท้ายด้วย `window.__ecoReal?.xxx(...)` · หาไม่เจอ build ต้องล้ม (ตั้งใจ) เพื่อไม่ให้หลุดเงียบ
 
 ## โครงข้อมูล (data structures)
@@ -88,12 +91,12 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` และ `003` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` และ `004` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 ## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
-**ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/agent/think) · แก้ใหม่ (fix) · ตัวชมพูตอบคำถาม (ask)
-**ยังเป็นกฎจากต้นแบบ:** ประชุมทีม (team), Janitor แก้ปัญหา, เทรน Agent (train), สรุปลูกค้า (client_sum), ตัวชมพูลงมือทำ (act)
-**ข้อมูลตั้งต้นเป็นตัวอย่าง:** Overview ปัญหา My jobs Integrations
+**ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/agent/think) · แก้ใหม่ (fix) · ตัวชมพูตอบคำถาม (ask) · ประชุมทีม (team)
+**ยังเป็นกฎจากต้นแบบ:** Janitor แก้ปัญหา, เทรน Agent (train), สรุปลูกค้า (client_sum), ตัวชมพูลงมือทำ (act)
+**ข้อมูลตั้งต้นเป็นตัวอย่าง (เฉพาะบัญชีเจ้าของ):** Overview ปัญหา My jobs Integrations · บัญชีใหม่เริ่มจาก Workspace ว่าง
 **ยังไม่มี:** ชำระเงิน (Plus/Enterprise), เชิญสมาชิกเข้า Workspace จริง (ตอนนี้ข้อมูลอยู่ต่อบัญชี), Passcode ฝั่ง server, อัปโหลดไฟล์ลงที่เก็บจริง, เชื่อม Claude Code ของลูกค้าผ่าน MCP, โดเมนจริง, Vercel Pro ก่อนเก็บเงิน
 
-**แผน: ฟีเจอร์ตามที่ผู้ใช้เลือก** — เปิดทีละโมดูลต่อ Workspace (ตาราง `eco_features(workspace_id, key, on, at)`) · หน้าตาที่ยังไม่เปิดแสดงเป็นกล่องเส้นประ "เปิดใช้" แทนข้อมูลตัวอย่าง · ลำดับแนะนำ: 1 ล้างข้อมูลตัวอย่างสำหรับผู้ใช้ใหม่ 2 ประชุมทีม/เทรน/สรุปลูกค้าด้วย Claude 3 เชิญสมาชิก + Workspace ร่วม 4 ชำระเงิน 5 เชื่อมแอปภายนอก
+**แผน: ฟีเจอร์ตามที่ผู้ใช้เลือก** — เปิดทีละโมดูลต่อ Workspace (ตาราง `eco_features(workspace_id, key, on, at)`) · หน้าตาที่ยังไม่เปิดแสดงเป็นกล่องเส้นประ "เปิดใช้" แทนข้อมูลตัวอย่าง · ลำดับแนะนำ: 1 เทรน/สรุปลูกค้าด้วย Claude 2 เชิญสมาชิก + Workspace ร่วม 3 ชำระเงิน 4 เชื่อมแอปภายนอก

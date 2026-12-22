@@ -18,5 +18,14 @@ export async function POST(req: Request) {
   const proto = b.proto && typeof b.proto === 'object' ? b.proto : null;
   const context = proto ? { workspace: ws?.name, ...proto } : { workspace: ws?.name, agents: AGENTS.filter((a) => keys.includes(a.key)).map(({ key, name, role, duty }) => ({ key, name, role, duty })), clients: clients.map((c) => c.name) };
   const r: any = await think(db, process.env as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: u.workspace, action: action as Action, text, context });
+  // ประชุมทีมใช้เวลานาน เก็บคำตอบไว้ให้หน้าเว็บมารับต่อผ่าน GET ได้
+  if (r.ok && action === 'team') await db.query('update eco_ai_calls set result = $2 where id = $1', [u.id + ':' + rid, JSON.stringify(r.data)]).catch((e) => console.error('[ai] เก็บคำตอบไม่ได้', e.message));
   return r.ok ? json(r) : json({ error: r.reason, say: SAY[r.reason] ?? 'ทำไม่สำเร็จ' }, HTTP[r.reason] ?? 502);
+}
+
+export async function GET(req: Request) {
+  const g = await guard(req); if (g.res) return g.res;
+  const id = new URL(req.url).searchParams.get('id') ?? ''; if (!/^[\w-]{8,64}$/.test(id)) return json({ error: 'bad_request' }, 400);
+  const c = await one('select status, reason, result from eco_ai_calls where id = $1 and account_id = $2', [g.user.id + ':' + id, g.user.id]);
+  return c ? json({ status: c.status, data: c.result, ...(c.status === 'refunded' ? { say: SAY[c.reason] ?? 'ทำไม่สำเร็จ' } : {}) }) : json({ error: 'not_found' }, 404);
 }
