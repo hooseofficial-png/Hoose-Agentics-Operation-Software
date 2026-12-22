@@ -17,7 +17,22 @@ export function celebrate(x?: number, y?: number) {
     if (k < 1) requestAnimationFrame(step); else cv.remove();
   };
   requestAnimationFrame(step);
+  party(ox, oy);
 }
+// 🎉 ลอยขึ้นจากจุดที่เสร็จ แล้วจางหาย
+const EMO = ['🎉', '✨', '🎊', '🥳', '⭐'];
+function party(x: number, y: number) {
+  for (let i = 0; i < 9; i++) {
+    const s = document.createElement('span'), dx = (Math.random() - 0.5) * 360, dy = -140 - Math.random() * 200, r = (Math.random() - 0.5) * 80;
+    s.textContent = i === 0 ? '🎉' : EMO[Math.floor(Math.random() * EMO.length)]; s.setAttribute('aria-hidden', 'true');
+    s.style.cssText = `position:fixed;left:${x}px;top:${y}px;z-index:2147483000;pointer-events:none;font-size:${i === 0 ? 44 : 22 + Math.random() * 14}px;transform:translate(-50%,-50%) scale(.4);opacity:0;transition:transform 1.1s cubic-bezier(.2,.8,.3,1),opacity 1.1s ease-out`;
+    document.body.appendChild(s);
+    requestAnimationFrame(() => requestAnimationFrame(() => { s.style.transform = `translate(calc(-50% + ${i === 0 ? 0 : dx}px), calc(-50% + ${i === 0 ? -60 : dy}px)) rotate(${r}deg) scale(1)`; s.style.opacity = '1'; setTimeout(() => { s.style.opacity = '0'; }, 650); }));
+    setTimeout(() => s.remove(), 1300);
+  }
+}
+// เรียกจากต้นแบบได้: window.dispatchEvent(new CustomEvent('eco-yay', { detail: { t: 'ข้อความ' } }))
+if (typeof window !== 'undefined') addEventListener('eco-yay', (e: any) => { celebrate(); if (e.detail?.t) toast('🎉 ' + e.detail.t); });
 export function toast(text: string, kind: 'ok' | 'bad' = 'ok') {
   const d = document.createElement('div'); d.setAttribute('role', kind === 'bad' ? 'alert' : 'status'); d.textContent = text;
   d.style.cssText = `position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483001;max-width:min(520px,calc(100vw - 32px));padding:12px 18px;border-radius:14px;background:${kind === 'bad' ? '#D93036' : '#18181B'};color:#fff;font:500 13px/1.45 Inter,'Noto Sans Thai',system-ui,sans-serif;box-shadow:0 20px 40px -16px rgba(16,16,24,.45);animation:pop8 .22s ease-out both`;

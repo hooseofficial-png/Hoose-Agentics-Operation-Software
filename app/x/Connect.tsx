@@ -24,6 +24,8 @@ const GROUPS: [string, App[]][] = [
     { id: 'n8n', name: 'n8n', sub: 'Automation', how: 'webhook', logo: 'f589c9f62d1e8bcd9dc62c8014da8885' }]],
 ];
 const F = "Inter,'Noto Sans Thai',system-ui,sans-serif";
+export const LOGO: Record<string, string> = Object.fromEntries(GROUPS.flatMap(([, l]) => l.filter((a) => a.logo).map((a) => [a.id, a.logo!])));
+export const NAME: Record<string, string> = Object.fromEntries(GROUPS.flatMap(([, l]) => l.map((a) => [a.id, a.name])));
 const card: React.CSSProperties = { border: '1px solid #ECECF0', borderRadius: 20, background: '#fff', boxShadow: '0 1px 2px rgba(16,16,24,.04)' };
 const btn: React.CSSProperties = { minHeight: 36, padding: '0 14px', borderRadius: 999, border: 0, background: '#18181B', color: '#fff', font: `500 13px ${F}`, cursor: 'pointer' };
 const btn2: React.CSSProperties = { ...btn, background: '#fff', color: '#18181B', border: '1px solid #E1E1E6' };
@@ -61,7 +63,7 @@ export function Connect() {
           <div key={a.id} style={{ ...card, padding: 16, display: 'flex', flexDirection: 'column', gap: 10, borderColor: on ? '#BFE6D1' : '#ECECF0' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>{a.logo ? <img src={B(a.logo)} alt="" width={32} height={32} style={{ objectFit: 'contain', borderRadius: 8 }} /> : <span style={{ width: 32, height: 32, borderRadius: 8, background: '#18181B', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>{a.name[0]}</span>}
               <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontWeight: 600 }}>{a.name}</span><span style={{ fontSize: 12, color: '#6F727A' }}>{a.sub}</span></span>
-              <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 999, background: on ? '#E9F7F0' : '#F4F4F6', color: on ? '#1B7F51' : '#5E6068', fontWeight: 500, whiteSpace: 'nowrap' }}>{on ? 'เชื่อมแล้ว' : a.how === 'webhook' ? 'Webhook' : a.how === 'claude' ? 'API key' : a.how === 'key' ? 'API key' : 'Authorize'}</span></div>
+              <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 999, background: on ? '#E9F7F0' : '#F4F4F6', color: on ? '#1B7F51' : '#5E6068', fontWeight: 500, whiteSpace: 'nowrap' }}>{on ? 'เชื่อมแล้ว' : a.how === 'webhook' ? 'Webhook' : a.how === 'claude' ? 'API key' : a.how === 'key' ? 'API key' : oa?.apps?.[a.id]?.ready ? 'กดเชื่อมได้' : 'เร็วๆ นี้'}</span></div>
             {a.how === 'claude' && (ai?.notOwner ? <span style={{ fontSize: 12, color: '#6F727A' }}>ใช้ Claude ผ่านระบบของ HOOSE · หัก credits ตามงาน</span> : ai ? <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <span style={{ fontSize: 12, color: ai.health?.key ? '#1B7F51' : '#D93036' }}>{ai.health?.key ? 'API key ใช้ได้ · ใช้ไปเดือนนี้ $' + Number(ai.spentUsd).toFixed(3) + ' จากเพดาน $' + ai.settings?.month_cap_usd : 'ยังไม่พบ API key ที่ใช้ได้ · ใส่ ANTHROPIC_API_KEY ใน Vercel'}</span>
               <div style={{ display: 'flex', gap: 8 }}>{ai.settings?.enabled ? <button style={btn2} onClick={() => aiToggle(false)}>ปิด AI</button> : <button style={btn} disabled={!ai.health?.key} onClick={() => aiToggle(true)}>เปิด AI</button>}</div></div> : <span style={{ fontSize: 12, color: '#6F727A' }}>กำลังตรวจ…</span>)}
@@ -71,6 +73,7 @@ export function Connect() {
             {a.how === 'key' && <span style={{ fontSize: 12, color: '#6F727A' }}>ระบบนี้ไม่มีปุ่ม Authorize ต้องใช้ API key · การเก็บ key แบบเข้ารหัสเปิดในรอบถัดไป ตอนนี้ใช้ “เชื่อมด้วยลิงก์” แทนได้</span>}
           </div>); })}
       </div></section>)}
+    {oa && Object.values(oa.apps ?? {}).some((x: any) => x.callback && !x.ready) && <Setup apps={oa.apps} />}
   </main>);
 }
 function Row({ s, busy, onAgain, onDrop }: { s: any; busy: boolean; onAgain: () => void; onDrop: () => void }) {
@@ -87,14 +90,21 @@ function Hook({ s, base, open, onOpen, onDrop }: { s: any; base: string; open: b
   </div>;
 }
 function Auth({ a, cfg, mine, ws, busy, onAgain, onDrop }: { a: App; cfg: any; mine: any[]; ws: string; busy: string; onAgain: (s: any) => void; onDrop: (s: any) => void }) {
-  const [copied, setCopied] = useState(false), go = () => { location.href = '/api/oauth/' + a.id + '?ws=' + encodeURIComponent(ws); };
+  const go = () => { location.href = '/api/oauth/' + a.id + '?ws=' + encodeURIComponent(ws); };
   return <>
     {mine.map((s) => <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: 10, borderRadius: 12, background: '#FAFAFB' }}><span style={{ width: 8, height: 8, borderRadius: 4, background: s.status === 'error' ? '#D93036' : '#1F9D63', flex: 'none' }} /><span style={{ flex: '1 1 140px', minWidth: 0 }}><span style={{ display: 'block', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span><span style={{ fontSize: 12, color: s.status === 'error' ? '#D93036' : '#6F727A' }}>{s.status === 'error' ? s.last_error : 'อัปเดต ' + ago(s.last_at)}</span></span><button style={btn2} disabled={busy === s.id} onClick={() => onAgain(s)}>{busy === s.id ? 'กำลังดึง…' : 'อัปเดต'}</button><button style={{ ...btn2, color: '#D93036' }} onClick={() => onDrop(s)}>ยกเลิก</button></div>)}
     {cfg?.ready ? <button style={mine.length ? btn2 : btn} onClick={go}>{mine.length ? '+ Authorize อีกบัญชี' : 'Authorize ' + a.name}</button>
-      : cfg?.callback ? <details style={{ fontSize: 12, color: '#5E6068' }}><summary style={{ cursor: 'pointer', color: '#B26A00' }}>เจ้าของต้องตั้งค่าครั้งเดียวก่อน ลูกค้าถึงกด Authorize ได้</summary>
-        <ol style={{ margin: '8px 0 0', paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6 }}><li>สร้างแอปที่ <a href={cfg.console} target="_blank" rel="noreferrer" style={{ color: '#6E56CF' }}>{a.name} Developer</a></li>
-          <li>ใส่ Callback URL นี้<div style={{ display: 'flex', gap: 6, marginTop: 4 }}><input readOnly value={cfg.callback} aria-label="Callback URL" style={{ flex: 1, minWidth: 0, minHeight: 30, padding: '0 8px', border: '1px solid #E1E1E6', borderRadius: 8, font: '11px ui-monospace,Menlo,monospace' }} /><button style={{ ...btn2, minHeight: 30 }} onClick={() => { navigator.clipboard.writeText(cfg.callback); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? 'คัดลอกแล้ว' : 'คัดลอก'}</button></div></li>
-          <li>ใส่ค่าที่ได้ใน Vercel ชื่อ <code>{cfg.env}</code> แล้ว Redeploy</li></ol></details>
-      : <span style={{ fontSize: 12, color: '#6F727A' }}>{cfg ? 'ยังไม่เปิดให้เชื่อม ' + a.name : 'กำลังตรวจ…'}</span>}
+      : !mine.length && <button style={{ ...btn, background: '#F4F4F6', color: '#8A8D96', cursor: 'default' }} disabled>{cfg ? 'เร็วๆ นี้' : 'กำลังตรวจ…'}</button>}
   </>;
+}
+// เห็นเฉพาะเจ้าของ: เปิดปุ่ม Authorize ให้ลูกค้ากดได้ ทำครั้งเดียวต่อแอป
+function Setup({ apps }: { apps: Record<string, any> }) {
+  const [copied, setCopied] = useState(''), list = Object.entries(apps).filter(([, x]) => x.callback && !x.ready);
+  return <details style={{ ...card, padding: 20 }}><summary style={{ cursor: 'pointer', fontWeight: 600 }}>สำหรับเจ้าของระบบ: เปิดปุ่ม Authorize ({list.length} แอปยังไม่เปิด)</summary>
+    <p style={{ margin: '10px 0', color: '#5E6068' }}>ปุ่มเชื่อมใน Claude กดได้ทันที เพราะ Anthropic ลงทะเบียนแอปกับแต่ละเจ้าไว้แล้ว HOOSE ก็ต้องลงทะเบียนแบบนั้นครั้งเดียวต่อแอป หลังจากนั้นลูกค้าทุกคนแค่กด Authorize โดยไม่ต้องตั้งค่าอะไร · ส่วนนี้ลูกค้าไม่เห็น</p>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{list.map(([k, x]) => <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: 10, borderRadius: 12, background: '#FAFAFB' }}>
+      <span style={{ width: 110, fontWeight: 600 }}>{NAME[k] ?? k}</span><a href={x.console} target="_blank" rel="noreferrer" style={{ color: '#6E56CF' }}>สร้างแอป</a>
+      <input readOnly value={x.callback} aria-label={'Callback URL ' + k} style={{ flex: '1 1 260px', minWidth: 0, minHeight: 30, padding: '0 8px', border: '1px solid #E1E1E6', borderRadius: 8, font: '11px ui-monospace,Menlo,monospace' }} />
+      <button style={{ ...btn2, minHeight: 30 }} onClick={() => { navigator.clipboard.writeText(x.callback); setCopied(k); setTimeout(() => setCopied(''), 1500); }}>{copied === k ? 'คัดลอกแล้ว' : 'คัดลอก Callback'}</button>
+      <code style={{ fontSize: 11, color: '#5E6068' }}>{x.env}</code>{x.login && <span style={{ flexBasis: '100%', fontSize: 12, color: '#5E6068' }}>ใส่ Redirect URI เพิ่มอีกอัน (ใช้ Login ด้วย Google): <code>{x.login}</code></span>}</div>)}</div></details>;
 }
