@@ -5,7 +5,7 @@ import { db, all, one } from '@/lib/db';
 import { think, type Action } from '@/server/src/brain';
 import { AGENTS, ACTIONS } from '@/lib/agents';
 import { forAi } from '@/server/src/files';
-import { brainFor } from '@/server/src/quasar/api';
+import { brainFor } from '@/server/src/ghola/api';
 // งานที่หน้าแอปสั่งได้เพิ่มจากรายการคำสั่ง: แก้ผลงาน และงานที่อ่านไฟล์จริง
 const MORE = ['fix', 'refine', 'deliver_ref', 'train', 'client_sum'], READS = ['deliver_ref', 'train', 'client_sum'];
 

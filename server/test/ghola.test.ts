@@ -5,10 +5,10 @@ import { readFileSync } from 'node:fs';
 import { randomUUID, createHash } from 'node:crypto';
 import pg from 'pg';
 import { usd } from '../src/brain.ts';
-import { MODEL } from '../src/quasar/claude.ts';
-import { handle, handleKey, secret, brainFor } from '../src/quasar/api.ts';
-import { better } from '../src/quasar/train.ts';
-import { norm, buildPrompt, clean, hide, rowExam, rowChunks } from '../src/quasar/core.ts';
+import { MODEL } from '../src/ghola/claude.ts';
+import { handle, handleKey, secret, brainFor } from '../src/ghola/api.ts';
+import { better } from '../src/ghola/train.ts';
+import { norm, buildPrompt, clean, hide, rowExam, rowChunks } from '../src/ghola/core.ts';
 
 // Postgres จริง (ฐานแยกของไฟล์นี้) · ฝั่ง Claude เป็นเซิร์ฟเวอร์จำลองเฉพาะในเทสต์ เพื่อบังคับกรณีดี/แย่/ล่มได้
 const base = process.env.TEST_DATABASE_URL ?? '', name = 'quasar_test_' + process.pid; let root: pg.Pool, db: pg.Pool, srv: http.Server;
@@ -80,7 +80,7 @@ test('ชุดข้อมูล: บันทึก อ่านกลับ �
 });
 test('Community: แบ่งปันโดยไม่หลุดของลับ ถูกใจนับจริง และถอนได้', async () => {
   const u = await person(), x = await person('free'), id = await mk(u, { voice: 'วิธีคิดลับ', role: 'ติดต่อ 081-234-5678', }); await call(u, 'POST', `agents/${id}/knowledge`, { id: 'k' + id, file: 'f' + id, name: 'n', text: 'ความรู้ลับ' });
-  assert.equal((await call(u, 'PUT', `agents/${id}/public`, { desc: 'ลองใช้' })).status, 200); const c = (await call(x, 'GET', 'community')).body, p = c.agents.find((z: any) => z.key === id); assert.doesNotMatch(JSON.stringify(c), /วิธีคิดลับ|ความรู้ลับ|081-234/); assert.equal(p.mine, false); assert.doesNotMatch(JSON.stringify(c), new RegExp(u.id)); assert.equal(c.agents.filter((z: any) => z.uid === 'quasar').length, 6);
+  assert.equal((await call(u, 'PUT', `agents/${id}/public`, { desc: 'ลองใช้' })).status, 200); const c = (await call(x, 'GET', 'community')).body, p = c.agents.find((z: any) => z.key === id); assert.doesNotMatch(JSON.stringify(c), /วิธีคิดลับ|ความรู้ลับ|081-234/); assert.equal(p.mine, false); assert.doesNotMatch(JSON.stringify(c), new RegExp(u.id)); assert.equal(c.agents.filter((z: any) => z.uid === 'ghola').length, 6);
   await call(x, 'PUT', 'community/react', { id, kind: 'like', on: true }); assert.equal((await call(x, 'PUT', 'community/react', { id, kind: 'like', on: true })).body.likes, 1); assert.equal((await call(x, 'PUT', 'community/react', { id, kind: 'like', on: false })).body.likes, 0); assert.equal((await call(x, 'PUT', 'community/react', { id: 'none', kind: 'like' })).status, 404);
   assert.equal((await call(u, 'DELETE', `agents/${id}/public`)).status, 200); assert.ok(!(await call(x, 'GET', 'community')).body.agents.some((z: any) => z.key === id));
   const s = nid(); await call(u, 'PUT', 'sets/' + s, { name: 'สาธารณะ', rows: [['ก', 'ข', 1], ['ยังไม่ตรวจ', 'ค', 0]] }); assert.equal((await call(u, 'PUT', `sets/${s}/public`)).status, 200); assert.deepEqual((await call(x, 'GET', 'community/sets/' + s)).body.rows, [['ก', 'ข', 1]]);

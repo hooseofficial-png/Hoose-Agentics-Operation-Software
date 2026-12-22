@@ -3,9 +3,9 @@ export default {
   poweredByHeader: false,
   serverExternalPackages: ['pg'],
   outputFileTracingIncludes: { '/api/proto/[name]': ['./private/proto/*.json'] },
-  // GHOLA (ชื่อเดิม Quasar): คนใช้เห็น /ghola และ /api/ghola · โฟลเดอร์ภายในยังชื่อ quasar · ลิงก์เดิมยังใช้ได้
+  // ลิงก์ชื่อเดิม (Quasar) ยังใช้ได้
   async redirects() { return [{ source: '/quasar', destination: '/ghola', permanent: false }]; },
-  async rewrites() { return [{ source: '/ghola/:file', destination: '/quasar/:file' }, { source: '/api/ghola/:path*', destination: '/api/quasar/:path*' }]; },
+  async rewrites() { return [{ source: '/quasar/:file', destination: '/ghola/:file' }, { source: '/api/quasar/:path*', destination: '/api/ghola/:path*' }]; },
   async headers() {
     return [{ source: '/(.*)', headers: [
       { key: 'X-Frame-Options', value: 'DENY' },

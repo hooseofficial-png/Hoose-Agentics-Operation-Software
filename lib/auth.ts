@@ -14,15 +14,15 @@ export const okPass = (p: string) => typeof p === 'string' && p.length >= 8 && p
 
 export type User = { id: string; email: string; name: string; plan: string; credits_left: number; workspace: string };
 
-export async function startSession(userId: string) {
+export async function startSession(userId: string, cookie = COOKIE) {
   const token = randomBytes(32).toString('base64url'), h = await headers();
   await db.query("insert into eco_user_sessions (token_hash, user_id, device, expires_at) values ($1,$2,$3, now() + interval '" + DAYS + " days')", [sha(token), userId, (h.get('user-agent') ?? '').slice(0, 160)]);
-  (await cookies()).set(COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: DAYS * 86400 });
+  (await cookies()).set(cookie, token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: DAYS * 86400 });
 }
-export async function endSession() { const c = await cookies(), t = c.get(COOKIE)?.value; if (t) await db.query('delete from eco_user_sessions where token_hash = $1', [sha(t)]); c.delete(COOKIE); }
+export async function endSession(cookie = COOKIE) { const c = await cookies(), t = c.get(cookie)?.value; if (t) await db.query('delete from eco_user_sessions where token_hash = $1', [sha(t)]); c.delete(cookie); }
 
-export async function currentUser(): Promise<User | null> {
-  const t = (await cookies()).get(COOKIE)?.value; if (!t) return null;
+export async function currentUser(cookie = COOKIE): Promise<User | null> {
+  const t = (await cookies()).get(cookie)?.value; if (!t) return null;
   const u = await one<User>(`update eco_user_sessions s set seen_at = now() from eco_users u join eco_accounts a on a.id = u.id
     where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id
     returning u.id, u.email, u.name, a.plan, a.credits_left, (select w.id from eco_workspaces w where w.owner_id = u.id order by created_at limit 1) as workspace`, [sha(t)]);
@@ -48,12 +48,12 @@ export async function signUp(email: string, name: string, pw: string) {
 }
 
 // ล็อกอิน: ผิด 5 ครั้งล็อก 15 นาที
-export async function logIn(email: string, pw: string): Promise<'ok' | 'bad' | 'locked'> {
+export async function logIn(email: string, pw: string, start: (id: string) => Promise<void> = startSession): Promise<'ok' | 'bad' | 'locked'> {
   const u = await one<{ id: string; pass_hash: string; locked: boolean }>('select id, pass_hash, coalesce(locked_until > now(), false) as locked from eco_users where lower(email) = lower($1)', [email]);
   if (!u) { await hashPass(pw); return 'bad'; }
   if (u.locked) return 'locked';
   if (!(await checkPass(pw, u.pass_hash))) { await db.query("update eco_users set fails = fails + 1, locked_until = case when fails + 1 >= 5 then now() + interval '15 minutes' end where id = $1", [u.id]); return 'bad'; }
-  await db.query('update eco_users set fails = 0, locked_until = null where id = $1', [u.id]); await startSession(u.id); return 'ok';
+  await db.query('update eco_users set fails = 0, locked_until = null where id = $1', [u.id]); await start(u.id); return 'ok';
 }
 
 // คำขอที่เปลี่ยนข้อมูลต้องมาจากเว็บเราเอง

@@ -22,11 +22,12 @@ function party(from) { // ไม่ใส่ from = งานใหญ่สำ�
 function countUp(el, a, b) { if (!el || calm() || a === b) return; const n = el.firstChild, t0 = performance.now(), f = t => { const k = Math.max(0, Math.min(1, (t - t0) / 900)); n.data = Math.round(a + (b - a) * (1 - (1 - k) ** 3)); if (k < 1 && el.isConnected) requestAnimationFrame(f); }; n.data = a; requestAnimationFrame(f); }
 const aiErr = e => e?.name === 'AbortError' ? 'หยุดแล้ว' : e?.say || 'เชื่อมต่อระบบไม่สำเร็จ ลองใหม่อีกครั้ง';
 
-/* ---------- เรียก API จริง (/api/quasar) ---------- */
+/* ---------- เรียก API จริง (/api/ghola) ---------- */
 class ApiErr extends Error { constructor(status, d) { super(d?.say || d?.error || 'ระบบขัดข้อง'); this.status = status; this.code = d?.error; this.say = d?.say || (status >= 500 ? 'ระบบขัดข้อง ลองใหม่อีกครั้ง' : 'ทำไม่สำเร็จ'); } }
 async function api(method, path, body, signal) {
-  let r; try { r = await fetch('/api/quasar/' + path, { method, signal, headers: body ? { 'content-type': 'application/json' } : {}, body: body && JSON.stringify(body) }); } catch (e) { if (e.name === 'AbortError') throw e; throw new ApiErr(0, { error: 'network', say: 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง' }); }
-  if (r.status === 401) { location.href = '/login?next=/ghola'; throw new ApiErr(401, { say: 'ต้องเข้าสู่ระบบใหม่' }); }
+  if (S.guest && path !== 'boot') { signIn(); throw new ApiErr(401, { error: 'signin', say: 'เข้าสู่ระบบก่อน' }); }
+  let r; try { r = await fetch('/api/ghola/' + path, { method, signal, headers: body ? { 'content-type': 'application/json' } : {}, body: body && JSON.stringify(body) }); } catch (e) { if (e.name === 'AbortError') throw e; throw new ApiErr(0, { error: 'network', say: 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง' }); }
+  if (r.status === 401) { if (path !== 'boot') { S.guest = true; signIn('หมดเวลาเข้าสู่ระบบ เข้าใหม่แล้วทำต่อได้เลย'); } throw new ApiErr(401, { error: 'signin', say: 'เข้าสู่ระบบก่อน' }); }
   const d = await r.json().catch(() => null); if (!r.ok) throw new ApiErr(r.status, d); if (!d) throw new ApiErr(502); return d;
 }
 const askAi = (job, b, signal) => api('POST', 'ai/' + job, { rid: crypto.randomUUID(), ...b }, signal);
@@ -37,7 +38,7 @@ function setBg(v) { document.body.dataset.bg = v; LS.set('bg', v); $$('[data-a=b
 /* ---------- ที่เก็บข้อมูล: เขียนทีละครั้งต่อเอกสาร ถ้าพลาดขึ้นแถบให้ลองบันทึกใหม่ ---------- */
 const chain = {}, failed = new Map();
 const note = () => { const n = $('#note'); n.hidden = !failed.size; n.innerHTML = failed.size ? `ยังไม่ได้บันทึก ${failed.size} รายการ: ${esc([...failed.values()].at(-1).why)} <button class="link" data-a="retry">ลองบันทึกใหม่</button>` : ''; };
-function push(key, fn) { return chain[key] = (chain[key] || Promise.resolve()).then(async () => { try { const d = await fn(); failed.delete(key); note(); return d || true; } catch (e) { if (e.code === 'stale') { failed.delete(key); note(); toast(e.say); await reload(); return false; } failed.set(key, { fn, why: aiErr(e) }); note(); return false; } }); }
+function push(key, fn) { if (S.guest && !S.profile?.id) { signIn(); return Promise.resolve(false); } return chain[key] = (chain[key] || Promise.resolve()).then(async () => { try { const d = await fn(); failed.delete(key); note(); return d || true; } catch (e) { if (e.code === 'stale') { failed.delete(key); note(); toast(e.say); await reload(); return false; } failed.set(key, { fn, why: aiErr(e) }); note(); return false; } }); }
 const load = r => Object.assign(norm(r), { ver: r.ver, running: r.running, active: r.active !== false, uses: r.uses || 0, level: r.level || 1, next: r.next || 30, codes: r.codes || [] });
 const wire = a => { const { keys, brief, draft, ver, running, train, at, active, uses, level, next, codes, ...x } = a; return { ...x, train: { lessons: train.lessons, mine: train.mine } }; };
 const putAgent = a => push('a' + a.id, async () => { const d = await api('PUT', 'agents/' + a.id, { agent: wire(a), ver: a.ver || 0 }); a.ver = d.ver; return d; });
@@ -56,18 +57,31 @@ const idx = {}; // ดัชนีค้นความรู้ สร้าง
 const chunks = id => [...(S.know[id] || []).flatMap(chunk), ...setChunks(agentOf(id))];
 function finder(id) { const k = S.know[id] || [], key = k.map(x => x.id).join() + setsOf(agentOf(id)).map(x => x + (setBy(x).at || '')).join(); if (idx[id]?.key !== key) idx[id] = { key, f: AG.makeIndex(chunks(id)) }; return idx[id].f; }
 
-function logout() { location.href = '/logout?next=ghola'; }
-// บัญชีเดียวกับ QUARK: นับการใช้งานจากทุกแท็บของทั้งสองแอป (eco-active) ไม่งั้นแท็บนี้ที่เปิดทิ้งไว้จะพาอีกแอปหลุดไปด้วย
-const activeAt = t => { try { if (t) localStorage.setItem('eco-active', t); return +localStorage.getItem('eco-active') || 0; } catch { return 0; } };
-let idleT; const idleWait = ms => { clearTimeout(idleT); const m = S.profile?.idle ?? 30; if (S.open && m) idleT = setTimeout(() => { const left = activeAt() + m * 6e4 - Date.now(); S.train?.on ? idleReset() : left > 1000 ? idleWait(left) : logout(); }, ms ?? m * 6e4); }, idleReset = () => { activeAt(Date.now()); idleWait(); };
+async function logout() { try { const r = await fetch('/api/ghola/auth', { method: 'DELETE' }); if (!r.ok) throw 0; } catch { return toast('ออกจากระบบไม่สำเร็จ ลองใหม่'); } Object.keys(pend).forEach(k => { clearTimeout(pend[k]); delete pend[k]; }); failed.clear(); location.replace('/ghola'); }
+/* ---------- เข้าสู่ระบบ: เปิด GHOLA ได้เลย ถามเมื่อต้องบันทึกหรือใช้ AI เท่านั้น ---------- */
+const GERR = { google_off: 'เข้าด้วย Google ยังไม่เปิดใช้', google_cancel: 'ยกเลิกการเข้าด้วย Google', google_email: 'บัญชี Google นี้ยังไม่ยืนยันอีเมล', google_state: 'คำขอหมดอายุ ลองกดใหม่' };
+function signIn(why = '', up = false, err = '') {
+  const d = $('#inDlg'), old = $('#inMail')?.value || ''; if (d.open && !why && !err && (up ? '1' : '') === d.dataset.up) return; d.dataset.up = up ? '1' : '';
+  d.innerHTML = `<form id="fIn" class="stack"><h2>${up ? 'สมัคร' : 'เข้าสู่ระบบ'} GHOLA</h2>${why ? `<p class="mut">${esc(why)}</p>` : ''}<a class="btn" href="/api/auth/google?next=ghola">ใช้บัญชี Google</a>${up ? '<label class="f" for="inName">ชื่อ<input id="inName" maxlength="60" autocomplete="name"></label>' : ''}<label class="f" for="inMail">อีเมล<input id="inMail" type="email" required autocomplete="email" value="${esc(old)}"></label><label class="f" for="inPw">รหัสผ่าน<input id="inPw" type="password" required minlength="8" autocomplete="${up ? 'new' : 'current'}-password"></label><p class="warn" id="inErr" role="alert" ${err ? '' : 'hidden'}>${esc(err)}</p><button class="go wide">${up ? 'สมัคร' : 'เข้าสู่ระบบ'}</button><div class="row"><button type="button" class="link" data-a="inUp" data-v="${up ? '' : '1'}">${up ? 'มีบัญชีแล้ว' : 'สมัครใหม่'}</button><span class="grow"></span><button type="button" class="link" data-a="inNo">ไว้ทีหลัง</button></div></form>`;
+  if (!d.open) d.showModal(); $('#inMail').focus();
+}
+async function signGo(f) {
+  const b = $('button.go', f), e = $('#inErr'), up = !!$('#inDlg').dataset.up; b.disabled = true; e.hidden = true; let r, d;
+  try { r = await fetch('/api/ghola/auth', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ do: up ? 'up' : 'in', email: $('#inMail').value, password: $('#inPw').value, name: $('#inName')?.value }) }); d = await r.json(); if (!r.ok) throw 0; const was = S.profile?.id, me = await api('GET', 'boot'); if (was && was !== me.me.id) return location.reload(); S.guest = false; take(me); } catch { e.textContent = d?.say || 'ต่อระบบไม่ได้ ลองใหม่'; e.hidden = false; b.disabled = false; return; }
+  $('#inDlg').close(); render(); idleReset(); subLib(); if (failed.size) A.retry(); toast('เข้าสู่ระบบแล้ว');
+}
+const gate = (M, t) => { M.innerHTML = `<section class="stack gate"><h1>${t}</h1><p class="mut">เข้าสู่ระบบเพื่อดูของคุณ</p><div><button class="go" data-a="signIn">เข้าสู่ระบบ</button></div></section>`; };
+const activeAt = t => { try { if (t) localStorage.setItem('ghola-active', t); return +localStorage.getItem('ghola-active') || 0; } catch { return 0; } };
+let idleT; const idleWait = ms => { clearTimeout(idleT); const m = S.profile?.idle ?? 30; if (S.open && m && !S.guest) idleT = setTimeout(() => { const left = activeAt() + m * 6e4 - Date.now(); S.train?.on ? idleReset() : left > 1000 ? idleWait(left) : logout(); }, ms ?? m * 6e4); }, idleReset = () => { activeAt(Date.now()); idleWait(); };
 ['pointerdown', 'keydown'].forEach(e => addEventListener(e, idleReset, { passive: true }));
 
 /* ---------- Community ---------- */
 async function subLib() {
+  if (S.guest) { S.libOn = true; return; }
   try { const d = await api('GET', 'community'); S.lib = d.agents.map(x => ({ ...x, a: { ...norm(x.a), at: x.a.at } })); S.pubSets = d.sets.map(x => ({ ...nset(x), key: x.key, mine: x.mine, by: x.by })); S.libErr = ''; } catch (e) { S.libErr = aiErr(e); }
   S.libOn = true; if (!S.open) return; if (S.view === 'labs') { sec('ai'); profile(); } else if (!document.activeElement?.matches('input,textarea')) render();
 }
-const items = () => S.lib, starters = () => S.lib.filter(x => x.uid === 'quasar'), count = (k, key) => { const x = S.lib.find(i => i.key === key); return x ? (k === 'like' ? x.likes : x.copies) : 0; };
+const items = () => S.lib, starters = () => S.lib.filter(x => x.uid === 'ghola'), count = (k, key) => { const x = S.lib.find(i => i.key === key); return x ? (k === 'like' ? x.likes : x.copies) : 0; };
 async function mark(kind, key, on) { try { const d = await api('PUT', 'community/react', { id: key, kind, on }), x = S.lib.find(i => i.key === key); if (x) { x.likes = d.likes; x.copies = d.copies; if (kind === 'like') x.liked = on; } likeUi(); return true; } catch (e) { toast(aiErr(e)); return false; } }
 const mineShared = () => S.lib.filter(x => x.mine);
 const unshare = async id => { try { await api('DELETE', `agents/${id}/public`); await subLib(); return true; } catch (e) { toast(aiErr(e)); return false; } };
@@ -106,6 +120,7 @@ function skeleton(a) { const on = !!(a.name.trim() && a.role.trim()), now = on &
 let mod;
 function render() {
   $$('header nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === S.view)); who(); mod?.destroy(); mod = null; const M = $('#main'), h = '#' + S.view, at = S.view + (S.item || '') + (S.view === 'library' ? S.set || '' : ''); if (S.at !== at) { S.at = at; M.classList.remove('enter'); void M.offsetWidth; M.classList.add('enter'); setTimeout(() => M.classList.remove('enter'), 700); } if (location.hash !== h) try { history.replaceState(null, '', h); } catch { }
+  if (S.guest && S.view !== 'labs') return gate(M, { account: 'บัญชี', community: 'Community', collection: 'Collection', library: 'Library' }[S.view]);
   if (S.view === 'account') return account(M); if (S.view === 'community') return community(M); if (S.view === 'collection') return collection(M); if (S.view === 'library') return library(M);
   M.innerHTML = `<div class="lab"><section class="left" id="left" aria-label="Agent"></section><section class="cmd" id="right" aria-label="คำสั่ง"></section></div>`;
   left(); right(); const a = cur(); if (!S.know[a.id]) know(a.id).then(() => { if (cur() === a) ['files', 'train', 'api', 'export'].forEach(sec); }).catch(e => { S.kErr = a.id; if (cur() === a) sec('files'); toast(aiErr(e)); });
@@ -138,7 +153,7 @@ const ready2 = () => { const a = cur(), ok = !!(a.name.trim() && a.role.trim());
 const shelf = () => { if (S.view === 'collection') dash(); };
 
 /* ฝั่งขวา: 3 ขั้น บอก → ใส่ข้อมูล → เทรน ที่เหลืออยู่ในตั้งค่าเพิ่มเติม */
-const SECS = [['who', 'ชนิด ต้นแบบ และข้อห้าม'], ['look', 'หน้าตา'], ['mind', 'นิสัยและวิธีคิด'], ['job', 'ฟังก์ชัน'], ['pol', 'สิทธิ์ใน Workspace'], ['api', 'API Keys'], ['export', 'Export']];
+const SECS = [['who', 'ชนิด ต้นแบบ และข้อห้าม'], ['look', 'หน้าตา'], ['mind', 'นิสัยและวิธีคิด'], ['job', 'ฟังก์ชัน'], ['pol', 'สิทธิ์'], ['api', 'API Keys'], ['export', 'Export']];
 function right() {
   const a = cur(), step = (n, t, k) => `<section class="step" id="st-${n}"><div class="sn">${n}</div><div><h2>${t}</h2>${k.map(x => `<div id="s-${x}"></div>`).join('')}</div></section>`;
   $('#right').innerHTML = `<div class="top"><select id="pickA" aria-label="agent ที่กำลังทำ"><option value="">สร้างตัวใหม่</option>${S.agents.map(x => `<option value="${x.id}" ${x.id === a.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><button data-a="pickImport">นำเข้าไฟล์</button><input type="file" id="imp" accept=".json" hidden></div>
@@ -276,19 +291,19 @@ const live = k => !k.off && (!k.exp || k.exp > Date.now());
 const scN = x => x === '*' ? 'ทุกความสามารถ' : scopeName(x), snippet = k => `<script type="module" src="${location.origin}/ghola/embed.js" data-key="${k}"></` + 'script>';
 async function makeKey(a, name, o) { // o = { scopes, days } หรือ { origins, cap, days } สำหรับหน้าเว็บ
   let r; try { if (await flush(a) === false) return; r = await api('POST', `agents/${a.id}/keys`, { name, ...o }); } catch (e) { return toast(aiErr(e)); } const k = r.secret, page = !!o.origins; a.keys = r.keys; if (S.view === 'labs') sec('api');
-  const d = $('#keyDlg'); d.innerHTML = `<div class="look">${pic(a)}<div><h2>${esc(a.name)}</h2><p class="mut">${esc(name)}${page ? ' · ' + esc(o.origins.join(', ')) : ''}</p></div></div>${page ? `<textarea id="secret" readonly aria-label="โค้ดฝังหน้าเว็บ" class="code sm">${esc(snippet(k))}</textarea>` : `<input id="secret" readonly aria-label="API Key" value="${k}">`}<p>แสดงครั้งเดียว ${page ? 'วางก่อน &lt;/body&gt;' : 'วางใน QUARK › Agents › Import › API key หรือใน server ของคุณ'}</p><div class="row"><button class="go" data-a="keyCopy">คัดลอก</button><button data-a="keyDone">เก็บแล้ว</button></div>`; paint(d); if (!d.open) d.showModal(); if (name === 'หลัก') { party(); d.classList.add('hop'); } else { d.classList.remove('hop'); party($('#secret')); }
+  const d = $('#keyDlg'); d.innerHTML = `<div class="look">${pic(a)}<div><h2>${esc(a.name)}</h2><p class="mut">${esc(name)}${page ? ' · ' + esc(o.origins.join(', ')) : ''}</p></div></div>${page ? `<textarea id="secret" readonly aria-label="โค้ดฝังหน้าเว็บ" class="code sm">${esc(snippet(k))}</textarea>` : `<input id="secret" readonly aria-label="API Key" value="${k}">`}<p>แสดงครั้งเดียว ${page ? 'วางก่อน &lt;/body&gt;' : 'วางในแอปที่จะใช้ตัวนี้ · QUARK: Agents › Import › API key'}</p><div class="row"><button class="go" data-a="keyCopy">คัดลอก</button><button data-a="keyDone">เก็บแล้ว</button></div>`; paint(d); if (!d.open) d.showModal(); if (name === 'หลัก') { party(); d.classList.add('hop'); } else { d.classList.remove('hop'); party($('#secret')); }
 }
 function pApi(a) {
   const page = S.keyT === 'page', fns = [['', 'ตามหน้าที่'], ...a.skills.filter(k => WORK[k]).map(k => [k, SKILLS[k][0]]), ...a.codes.filter(c => c.side === 'server').map(c => ['code:' + c.name, c.name])];
   return `${a.keys.map(k => `<div class="file"><span>${esc(k.name)} <span class="mut">••••${esc(k.last4)}</span><small>${k.off ? 'ยกเลิกแล้ว' : !live(k) ? 'หมดอายุแล้ว' : [k.origins.length ? k.origins.map(o => esc(o.replace('https://', ''))).join(', ') : k.scopes.includes('*') ? 'อัปเดตตาม Lab' : k.scopes.length + ' สิทธิ์ คงที่', k.exp ? 'ถึง ' + day(k.exp) : ''].filter(Boolean).join(' · ')}</small></span><button class="link" data-a="keyOff" data-v="${esc(k.id)}">${k.off ? 'ลบ' : 'ยกเลิก'}</button></div>`).join('')}
-  <h3>สร้าง key</h3><div class="seg2" role="group" aria-label="ใช้ที่ไหน">${[['server', 'QUARK / server'], ['page', 'หน้าเว็บ']].map(([k, n]) => `<button data-a="keyT" data-v="${k}" aria-pressed="${page === (k === 'page')}">${n}</button>`).join('')}</div>
-  <div class="two2"><label class="f" for="kname">ชื่อ<input id="kname" maxlength="40" placeholder="${page ? 'เว็บหลัก' : 'QUARK'}"></label><label class="f" for="kexp">หมดอายุ<select id="kexp"><option value="0">ไม่หมดอายุ</option><option value="30">30 วัน</option><option value="90">90 วัน</option><option value="365">1 ปี</option></select></label></div>
-  ${page ? `<div class="two2"><label class="f" for="korg">เว็บที่อนุญาต<input id="korg" inputmode="url" autocapitalize="off" placeholder="hooseofficial.site"></label><label class="f" for="kcap">ครั้งต่อวัน<input id="kcap" type="number" min="1" max="100000" value="200"></label></div><p class="warn">คนที่เข้าเว็บถามข้อมูลที่สอนไว้ และทำให้ agent รันโค้ดของคุณได้</p>` : `<details class="mini"><summary>เลือกสิทธิ์เอง</summary><div class="sc">${SCOPES(a).map(x => `<label><input type="checkbox" data-sc="${x}">${x.startsWith('ws:') ? 'Workspace: ' : ''}${scopeName(x)}</label>`).join('')}</div></details>`}<div><button data-a="keyNew">สร้าง</button></div>
+  <h3>สร้าง key</h3><div class="seg2" role="group" aria-label="ใช้ที่ไหน">${[['server', 'แอปอื่น'], ['page', 'หน้าเว็บ']].map(([k, n]) => `<button data-a="keyT" data-v="${k}" aria-pressed="${page === (k === 'page')}">${n}</button>`).join('')}</div>
+  <div class="two2"><label class="f" for="kname">ชื่อ<input id="kname" maxlength="40" placeholder="${page ? 'เว็บหลัก' : 'แอปของฉัน'}"></label><label class="f" for="kexp">หมดอายุ<select id="kexp"><option value="0">ไม่หมดอายุ</option><option value="30">30 วัน</option><option value="90">90 วัน</option><option value="365">1 ปี</option></select></label></div>
+  ${page ? `<div class="two2"><label class="f" for="korg">เว็บที่อนุญาต<input id="korg" inputmode="url" autocapitalize="off" placeholder="hooseofficial.site"></label><label class="f" for="kcap">ครั้งต่อวัน<input id="kcap" type="number" min="1" max="100000" value="200"></label></div><p class="warn">คนที่เข้าเว็บถามข้อมูลที่สอนไว้ และทำให้ agent รันโค้ดของคุณได้</p>` : `<details class="mini"><summary>เลือกสิทธิ์เอง</summary><div class="sc">${SCOPES(a).map(x => `<label><input type="checkbox" data-sc="${x}">${x.startsWith('ws:') ? 'สิทธิ์: ' : ''}${scopeName(x)}</label>`).join('')}</div></details>`}<div><button data-a="keyNew">สร้าง</button></div>
   <details class="mini"><summary>ลองเรียก</summary><div><input id="tkey" type="password" autocomplete="off" aria-label="API Key" placeholder="hoose_ag_…"><div class="two2"><select id="tfn" aria-label="ฟังก์ชัน">${fns.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</select><button data-a="apiTry" ${S.sample ? '' : 'disabled'}>เรียก</button></div><textarea id="tin" class="sm" aria-label="ข้อความที่ส่ง"></textarea><pre id="tout" hidden></pre></div></details>`;
 }
 async function apiTry(b) { // เรียก API จริงเหมือนแอปอื่น
   const o = $('#tout'), fn = $('#tfn').value, q = $('#tin').value.trim(), key = $('#tkey').value.trim(); if (!q || !key) return toast('ใส่ key และข้อความก่อน'); b.disabled = true; o.hidden = false; o.textContent = 'กำลังเรียก…'; await flush(cur());
-  try { const r = await fetch('/api/quasar/v1/agent', { method: 'POST', credentials: 'omit', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify({ ...(fn ? { fn } : {}), input: q }) }); o.textContent = r.status + '\n' + JSON.stringify(await r.json(), null, 2); } catch { o.textContent = 'ต่อระบบไม่ได้ ลองใหม่อีกครั้ง'; } finally { b.disabled = false; }
+  try { const r = await fetch('/api/ghola/v1/agent', { method: 'POST', credentials: 'omit', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify({ ...(fn ? { fn } : {}), input: q }) }); o.textContent = r.status + '\n' + JSON.stringify(await r.json(), null, 2); } catch { o.textContent = 'ต่อระบบไม่ได้ ลองใหม่อีกครั้ง'; } finally { b.disabled = false; }
 }
 
 /* ---------- Library: ชุดข้อมูลที่ label แล้ว ----------
@@ -450,17 +465,16 @@ async function add(a) { // สร้างในฐานข้อมูลใ�
 const LOGO = { body: '#39ff14', suit: '#17171a', trim: '#ffffff', hat: 'cap', outfit: 'plain', tool: 'none', extra: 'none' };
 const IDLE = { 15: '15 นาที', 30: '30 นาที', 60: '1 ชั่วโมง', 0: 'ไม่ออกเอง' };
 const meLook = () => ({ ...BLANK.look, ...S.profile?.look });
-function who() { const w = $('#who'); w.innerHTML = `${face('smile', meLook())}<span>${esc(S.profile.handle)}</span>`; paint(w); w.setAttribute('aria-current', S.view === 'account'); }
+function who() { const w = $('#who'); w.dataset.a = S.guest ? 'signIn' : 'view'; if (S.guest) { w.innerHTML = '<span class="in">เข้าสู่ระบบ</span>'; w.setAttribute('aria-label', 'เข้าสู่ระบบ'); return; } w.setAttribute('aria-label', 'ตั้งค่าบัญชี'); w.innerHTML = `${face('smile', meLook())}<span>${esc(S.profile.handle)}</span>`; paint(w); w.setAttribute('aria-current', S.view === 'account'); }
 function account(M) {
   const p = S.profile, L = meLook(), keys = S.agents.flatMap(a => a.keys.map(k => ({ a, k }))), D = S.accDel;
   const block = (t, d, h) => `<section class="acc"><div><h2>${t}</h2>${d ? `<p class="mut">${d}</p>` : ''}</div><div class="body">${h}</div></section>`;
   M.innerHTML = `<div class="acctop"><div class="look">${face('smile', L)}<div><h1>${esc(p.handle)}</h1><p class="mut">${esc(p.email)}</p></div></div><button data-a="logout">ออกจากระบบ</button></div>
   ${block('โปรไฟล์', '', `<form id="fProfile" class="stack"><label class="f" for="acName">ชื่อที่แสดง<input id="acName" maxlength="30" required value="${esc(p.handle)}"></label><h3>รูปโปรไฟล์</h3><div class="sw">${COLORS.map(c => `<button type="button" data-a="acLook" data-k="body" data-v="${c}" aria-pressed="${c === L.body}" aria-label="สี ${c}" style="--c:${c}"></button>`).join('')}</div><div class="opts">${Object.entries(HATS).map(([k, n]) => `<button type="button" data-a="acLook" data-k="hat" data-v="${k}" aria-pressed="${k === L.hat}">${n}</button>`).join('')}</div><div><button class="go">บันทึกชื่อ</button></div></form>`)}
-  ${block('บัญชี', 'บัญชีเดียวกับ QUARK', `<p>${esc(p.email)}</p><div><a href="/Main.dc.html">ไปที่ QUARK</a></div>`)}
   ${block('ความปลอดภัย', 'ออกจากระบบเองเมื่อไม่ได้ใช้งาน', `<div class="opts">${Object.entries(IDLE).map(([k, n]) => `<button data-a="acIdle" data-v="${k}" aria-pressed="${+k === (p.idle ?? 30)}">${n}</button>`).join('')}</div>`)}
   ${block('API Keys', '', keys.map(({ a, k }) => `<div class="file"><span>${esc(a.name)} · ${esc(k.name)} <span class="mut">••••${esc(k.last4)}</span><small>${live(k) ? k.scopes.length + ' สิทธิ์ · ใช้งานได้' : k.off ? 'ยกเลิกแล้ว' : 'หมดอายุแล้ว'}</small></span>${live(k) ? `<button class="link" data-a="acKey" data-v="${a.id}|${esc(k.id)}">ยกเลิก</button>` : ''}</div>`).join('') || '<p class="mut">ยังไม่มี key</p>')}
   ${block('การแสดงผล', '', `<div class="opts"><button data-a="bg" data-v="white" aria-pressed="${document.body.dataset.bg === 'white'}">ขาว</button><button data-a="bg" data-v="black" aria-pressed="${document.body.dataset.bg === 'black'}">ดำ</button></div>`)}
-  ${block('ข้อมูลของคุณ', `${S.agents.length} agent ในบัญชี`, `<div><button data-a="acExport">ดาวน์โหลดข้อมูลทั้งหมด</button></div>${D ? `<form id="fDel" class="stack"><p>จะลบ agent ข้อมูลที่ใส่ ชุดข้อมูล key และตัวที่แบ่งปันใน Community ทั้งหมด กู้คืนไม่ได้ บัญชี QUARK ยังอยู่</p><label class="f" for="acDel">พิมพ์ ลบข้อมูล เพื่อยืนยัน<input id="acDel" autocomplete="off" required></label><div class="row"><button class="bad">ลบถาวร</button><button type="button" data-a="acDelNo">ยกเลิก</button></div></form>` : '<div><button class="bad" data-a="acDelAsk">ลบข้อมูล GHOLA ทั้งหมด</button></div>'}`)}`; paint(M);
+  ${block('ข้อมูลของคุณ', `${S.agents.length} agent ในบัญชี`, `<div><button data-a="acExport">ดาวน์โหลดข้อมูลทั้งหมด</button></div>${D ? `<form id="fDel" class="stack"><p>จะลบ agent ข้อมูลที่ใส่ ชุดข้อมูล key และตัวที่แบ่งปันใน Community ทั้งหมด กู้คืนไม่ได้ บัญชียังอยู่</p><label class="f" for="acDel">พิมพ์ ลบข้อมูล เพื่อยืนยัน<input id="acDel" autocomplete="off" required></label><div class="row"><button class="bad">ลบถาวร</button><button type="button" data-a="acDelNo">ยกเลิก</button></div></form>` : '<div><button class="bad" data-a="acDelAsk">ลบข้อมูล GHOLA ทั้งหมด</button></div>'}`)}`; paint(M);
 }
 async function setProfile(d) { try { S.profile = { ...S.profile, ...(await api('PUT', 'profile', d)).me }; who(); return true; } catch (e) { toast(aiErr(e)); } }
 async function accSubmit(f) {
@@ -478,10 +492,10 @@ async function accExport() { const k = []; for (const a of S.agents) k.push(...a
 
 /* ---------- ปุ่ม ---------- */
 const A = {
-  bg: setBg, logout, retry: async () => { const l = [...failed]; for (const [k, x] of l) await push(k, x.fn); if (!failed.size) toast('บันทึกครบแล้ว'); }, libRetry: () => { S.libOn = false; S.libErr = ''; render(); subLib(); }, kRetry: () => { S.kErr = null; render(); },
+  bg: setBg, logout, signIn: () => signIn(), inUp: v => signIn('', !!v), inNo: () => $('#inDlg').close(), retry: async () => { const l = [...failed]; for (const [k, x] of l) await push(k, x.fn); if (!failed.size) toast('บันทึกครบแล้ว'); }, libRetry: () => { S.libOn = false; S.libErr = ''; render(); subLib(); }, kRetry: () => { S.kErr = null; render(); },
   view: v => { S.view = v; S.item = null; S.del = null; render(); scrollTo(0, 0); }, item: v => { S.item = v; render(); scrollTo(0, 0); }, back: () => { S.item = null; render(); }, cat: v => { S.cat = v; render(); },
   like: async () => { const on = !S.lib.find(i => i.key === S.item)?.liked; if (await mark('like', S.item, on) && on) party($('#like')); },
-  fork: async (v, b) => { const x = items().find(i => i.key === v), labs = x.uid === 'quasar'; b.disabled = true; const c = norm({ ...JSON.parse(JSON.stringify(x.a)), id: newId(), from: labs ? null : { by: x.by, name: x.a.name }, policy: { view: true, read: false, edit: false, drop: false, run: false } }, AG); if (!await add(c)) { b.disabled = false; return; } mark('copy', v, true); toast('อยู่ใน Collection แล้ว เปิดเพิ่มได้ที่สิทธิ์ใน Workspace'); },
+  fork: async (v, b) => { const x = items().find(i => i.key === v), labs = x.uid === 'ghola'; b.disabled = true; const c = norm({ ...JSON.parse(JSON.stringify(x.a)), id: newId(), from: labs ? null : { by: x.by, name: x.a.name }, policy: { view: true, read: false, edit: false, drop: false, run: false } }, AG); if (!await add(c)) { b.disabled = false; return; } mark('copy', v, true); toast('อยู่ใน Collection แล้ว เปิดเพิ่มได้ที่สิทธิ์'); },
   openIn: v => { S.cur = v; S.undo = null; S.view = 'labs'; render(); scrollTo(0, 0); },
   new: () => { S.cur = null; S.undo = null; render(); scrollTo(0, 0); $('#idea').focus({ preventScroll: true }); }, make: async () => { const a = S.draft; if (!a.name.trim() || !a.role.trim() || S.making) return; S.making = true; ['#make', '#makeT'].forEach(q => $(q) && ($(q).disabled = true)); try { if (!await add(a)) { ready2(); return; } S.draft = fresh(); S.know[S.draft.id] = []; S.undo = null; await makeKey(a, 'หลัก', { scopes: ['*'] }); return true; } finally { S.making = false; } },
   tpl: v => { const a = cur(), t = JSON.parse(JSON.stringify(starters().find(x => x.key === v).a)); snap(a); apply(a, t); right(); left(); }, aiAll, aiRole, undo: () => { const a = cur(); Object.assign(a, S.undo.v); S.undo = null; right(); touch(true); },
@@ -515,7 +529,7 @@ const A = {
   zip: () => { const a = cur(); dl(slug(a) + '.zip', bundle(a)); }, dlJson: () => { const a = cur(); dl(slug(a) + '.agent.json', agentJson(a)); },
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { if (b.dataset.a !== 'del' && S.del) S.del = null; if (b.dataset.a !== 'setDel') S.delS = null; A[b.dataset.a]?.(b.dataset.v, b); } });
-document.addEventListener('submit', e => { e.preventDefault(); if (['fProfile', 'fDel'].includes(e.target.id)) accSubmit(e.target); if (e.target.id === 'askF') { const q = $('#q').value.trim(); $('#q').value = ''; chat(q); } });
+document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'fIn') return signGo(e.target); if (['fProfile', 'fDel'].includes(e.target.id)) accSubmit(e.target); if (e.target.id === 'askF') { const q = $('#q').value.trim(); $('#q').value = ''; chat(q); } });
 document.addEventListener('toggle', e => { if (e.target.id === 'more') S.more = e.target.open; if (e.target.id === 'trD') S.trOpen = e.target.open; if (e.target.id === 'mineD') S.mineOpen = e.target.open; if (e.target.id === 'codeD') S.codeOpen = e.target.open; const k = e.target.dataset?.sec; if (k) { e.target.open ? S.os.add(k) : S.os.delete(k); if (k === 'export' && e.target.open) sec('export'); } }, true);
 document.addEventListener('input', e => {
   const t = e.target; if (t.id === 'find') { S.q = t.value; return grid(); } if (t.id === 'idea') { S.idea = t.value; return; } if (t.id === 'topic') { S.topic = t.value; return; } if (t.id === 'withK') { S.noK = !t.checked; return; } if (t.dataset.c && S.code) { S.code[t.dataset.c] = t.value; return; } if (t.id === 'cin' && S.code) { S.code.input = t.value; return; } if (!S.open || S.view !== 'labs') return; const a = cur();
@@ -530,7 +544,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'setfil') { S.setF = t.value; S.setP = 0; render(); } if (t.dataset.row) { const x = S.rows[S.set][+t.dataset.row]; x[1] = clean(t.value).text.slice(0, 600); x[2] = x[1] ? 1 : 0; S.q8 = null; saveSet(setBy(S.set)); t.parentNode.querySelector('small')?.remove(); }
   if (t.id === 'setname' || t.id === 'setdesc') { const x = setBy(S.set); x[t.id === 'setname' ? 'name' : 'desc'] = t.value.trim() || (t.id === 'setname' ? x.name : ''); saveSet(x); }
   if (t.id === 'setf' && t.files[0]) { const f = t.files[0]; t.value = ''; (async () => { if (f.size > 20e6) throw Error('ไฟล์ใหญ่เกิน 20 MB'); let raw; try { raw = parseSet(f.name, await f.text()); } catch { throw Error('อ่านไฟล์นี้ไม่ได้ ตรวจรูปแบบ CSV หรือ JSON'); } await newSet(f.name.replace(/\.[^.]+$/, ''), '', raw); })().catch(e => toast(e.message)); } if (t.id === 'file') { addFiles([...t.files]); t.value = ''; } if (t.id === 'line') play(S.sit);
-  if (t.id === 'imp' && t.files[0]) { try { const j = JSON.parse(await t.files[0].text()), src = j.agent || j; await add(norm({ ...src, keys: [], sets: [], id: newId(), role: src.role || str(j.prompt, 1500), policy: { view: true, read: false, edit: false, drop: false, run: false } }, AG)) && toast(AG.SUSPECT.test(JSON.stringify(j)) ? 'นำเข้าแล้ว แต่มีข้อความคล้ายคำสั่งหลอก AI ตรวจก่อนเปิดสิทธิ์' : 'นำเข้าแล้ว เปิดเพิ่มได้ที่สิทธิ์ใน Workspace'); } catch { toast('ไฟล์นี้ไม่ใช่ agent.json'); } }
+  if (t.id === 'imp' && t.files[0]) { try { const j = JSON.parse(await t.files[0].text()), src = j.agent || j; await add(norm({ ...src, keys: [], sets: [], id: newId(), role: src.role || str(j.prompt, 1500), policy: { view: true, read: false, edit: false, drop: false, run: false } }, AG)) && toast(AG.SUSPECT.test(JSON.stringify(j)) ? 'นำเข้าแล้ว แต่มีข้อความคล้ายคำสั่งหลอก AI ตรวจก่อนเปิดสิทธิ์' : 'นำเข้าแล้ว เปิดเพิ่มได้ที่สิทธิ์'); } catch { toast('ไฟล์นี้ไม่ใช่ agent.json'); } }
 });
 ['dragover', 'dragleave', 'drop'].forEach(n => document.addEventListener(n, e => { const d = $('#drop'); if (!d) return; e.preventDefault(); d.classList.toggle('on', n === 'dragover'); if (n === 'drop' && e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); }));
 addEventListener('hashchange', () => { const v = location.hash.slice(1); if (S.open && ['labs', 'collection', 'library', 'community', 'account'].includes(v) && v !== S.view) A.view(v); });
@@ -539,8 +553,8 @@ $('#keyDlg').addEventListener('cancel', e => e.preventDefault()); // กัน�
 /* ---------- เริ่ม ---------- */
 async function boot() {
   setBg(LS.get('bg') === 'black' ? 'black' : 'white'); $$('.logo').forEach(c => AG.tile(c.getContext('2d'), LOGO, 'smile')); const v = location.hash.slice(1); if (['collection', 'library', 'community', 'account'].includes(v)) S.view = v;
-  try { take(await api('GET', 'boot')); } catch (e) { $('#start').innerHTML = `<p class="warn" role="alert">${esc(aiErr(e))}</p><div><button class="go" id="again">ลองใหม่</button></div>`; $('#again').onclick = () => { $('#start').innerHTML = '<p class="mut">กำลังเปิด…</p>'; boot(); }; return; }
-  S.draft = fresh(); S.know[S.draft.id] = []; $('#start').hidden = true; $('#app').hidden = false; S.open = true; render(); idleReset(); subLib();
+  try { take(await api('GET', 'boot')); } catch (e) { if (e.code === 'signin') { S.guest = true; S.sample = S.web = true; S.sets = []; S.profile = { idle: 0 }; } else { $('#start').innerHTML = `<p class="warn" role="alert">${esc(aiErr(e))}</p><div><button class="go" id="again">ลองใหม่</button></div>`; $('#again').onclick = () => { $('#start').innerHTML = '<p class="mut">กำลังเปิด…</p>'; boot(); }; return; } }
+  S.draft = fresh(); S.know[S.draft.id] = []; $('#start').hidden = true; $('#app').hidden = false; S.open = true; render(); idleReset(); subLib(); const ge = new URLSearchParams(location.search).get('err'); if (ge) { history.replaceState(null, '', '/ghola' + location.hash); if (S.guest) signIn('', false, GERR[ge] || 'เข้าด้วย Google ไม่สำเร็จ ลองใหม่'); }
   const run = S.agents.find(a => a.running); if (run && S.view === 'labs') { S.cur = run.id; render(); if (S.sample) train(run.running); }
 }
 boot();

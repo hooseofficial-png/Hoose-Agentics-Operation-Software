@@ -1,5 +1,5 @@
-// โค้ดที่หน้าเว็บกับ server ใช้ร่วมกัน (public/quasar/data.js): กติกาและ Prompt มีที่เดียว
-import * as D from '../../../public/quasar/data.js';
+// โค้ดที่หน้าเว็บกับ server ใช้ร่วมกัน (public/ghola/data.js): กติกาและ Prompt มีที่เดียว
+import * as D from '../../../public/ghola/data.js';
 export type Code = { id: string; name: string; about: string; side: 'server' | 'page'; code: string; runs: number; err: string | null };
 export type Agent = { id: string; name: string; kind: 'agent' | 'mod'; person: string; role: string; rules: string; skills: string[]; policy: Record<string, boolean>; keys: any[]; sets: string[]; brief: any; at: number; ver?: number; running?: string | null; active?: boolean; uses?: number; level?: number; codes?: Code[]; train: { lessons: string[]; runs: any[]; exam: any[]; mine: string }; [k: string]: any };
 const X = D as any;

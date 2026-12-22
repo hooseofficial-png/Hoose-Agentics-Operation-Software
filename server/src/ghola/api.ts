@@ -1,6 +1,6 @@
-// API ของ GHOLA ทั้งหมด (ตัวรับ HTTP อยู่ที่ app/api/quasar) · ไม่ผูกกับ Next จึงทดสอบกับ Postgres จริงได้ตรง ๆ
+// API ของ GHOLA ทั้งหมด (ตัวรับ HTTP อยู่ที่ app/api/ghola) · ไม่ผูกกับ Next จึงทดสอบกับ Postgres จริงได้ตรง ๆ
 import { randomBytes, createHash } from 'node:crypto';
-import { AG } from '../../../public/quasar/engine.js';
+import { AG } from '../../../public/ghola/engine.js';
 import { norm, buildPrompt, clean, hide, str, meta, WORK, SITS, PEOPLE, GROUPS, HATS, OUTFITS, TOOLS, EXTRAS, AXES, COLORS, SKILLS, MODSK, SETMAX } from './core.ts';
 import { claude, S, L, O, HTTP, SAY, type Job } from './claude.ts';
 import { Err, tx, agent, agents, saveAgent, sets, rowsOf, brain, allScopes, ms, type Pool, type Row, type User } from './store.ts';
@@ -108,7 +108,7 @@ async function unpubAgent({ db, u, p }: C) { const r = await db.query('delete fr
 async function community({ db, u }: C) {
   const A = (await db.query(`select p.id, p.account_id, p.spec, p.score, p.published_at, coalesce(f.handle, 'GHOLA') as by, (select count(*)::int from qs_reactions r where r.public_id = p.id and kind = 'like') as likes, (select count(*)::int from qs_reactions r where r.public_id = p.id and kind = 'copy') as copies, exists (select 1 from qs_reactions r where r.public_id = p.id and kind = 'like' and r.account_id = $1) as liked from qs_public_agents p left join qs_profiles f on f.account_id = p.account_id order by p.published_at desc limit 300`, [u.id])).rows;
   const D = (await db.query("select p.dataset_id, p.account_id, p.name, p.descr, p.rows, p.published_at, coalesce(f.handle, 'ไม่ระบุ') as by from qs_public_datasets p left join qs_profiles f on f.account_id = p.account_id order by p.published_at desc limit 100")).rows;
-  return ok({ agents: A.map((x) => ({ key: x.id, mine: x.account_id === u.id, uid: x.account_id ? sha(x.account_id).slice(0, 12) : 'quasar', by: x.by, score: x.score ?? 0, likes: x.likes, copies: x.copies, liked: x.liked, a: { ...norm({ ...x.spec, id: x.account_id ? x.id : 'tpl' + sha(x.id).slice(0, 8) }), at: ms(x.published_at) } })),
+  return ok({ agents: A.map((x) => ({ key: x.id, mine: x.account_id === u.id, uid: x.account_id ? sha(x.account_id).slice(0, 12) : 'ghola', by: x.by, score: x.score ?? 0, likes: x.likes, copies: x.copies, liked: x.liked, a: { ...norm({ ...x.spec, id: x.account_id ? x.id : 'tpl' + sha(x.id).slice(0, 8) }), at: ms(x.published_at) } })),
     sets: D.map((x) => ({ id: x.dataset_id, key: 'pub.' + x.dataset_id, mine: x.account_id === u.id, by: x.by, name: x.name, desc: x.descr, at: ms(x.published_at), ...meta(x.rows) })) });
 }
 async function pubRows({ db, p }: C) { const r = (await db.query('select rows from qs_public_datasets where dataset_id = $1', [id(p[2])])).rows[0]; if (!r) throw new Err(404, 'not_found', 'ชุดนี้ไม่ได้เป็น Public แล้ว'); return ok({ rows: r.rows }); }

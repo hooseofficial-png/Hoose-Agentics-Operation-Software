@@ -1,6 +1,6 @@
 // ฐานข้อมูลของ GHOLA: ทุกคำสั่งผูกกับ account_id ของผู้ที่ล็อกอิน
 import type pg from 'pg';
-import { AG } from '../../../public/quasar/engine.js';
+import { AG } from '../../../public/ghola/engine.js';
 import { norm, chunk, rowChunks, meta, SCOPES, type Agent } from './core.ts';
 
 export class Err extends Error { status: number; code: string; constructor(status: number, code: string, say: string) { super(say); this.status = status; this.code = code; } }

@@ -2,7 +2,7 @@ export const maxDuration = 60;
 // เรียก agent จากแอปอื่นด้วย API Key · ไม่ใช้ cookie · CORS เปิดเฉพาะ key หน้าเว็บ และเฉพาะเว็บที่เจ้าของกำหนด
 import { json, body } from '@/lib/http';
 import { db } from '@/lib/db';
-import { handleKey } from '@/server/src/quasar/api';
+import { handleKey } from '@/server/src/ghola/api';
 const app = (v: string | null) => { try { return decodeURIComponent(v ?? ''); } catch { return ''; } };
 const run = async (req: Request) => {
   const h = req.headers, r = await handleKey(db, process.env as any, req.method, h.get('authorization') ?? '', req.method === 'POST' ? await body(req) : {}, { origin: h.get('origin') ?? '', self: `${h.get('x-forwarded-proto') ?? 'http'}://${h.get('host')}`, app: app(h.get('x-hoose-app')) }), o = json(r.body, r.status);

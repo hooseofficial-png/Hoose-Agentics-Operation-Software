@@ -1,6 +1,6 @@
 // เทรนบน server ทีละขั้น: ปรับคำสอนด้วยการสอบจริง ไม่ได้แก้น้ำหนักของโมเดล
 // หน้าเว็บสั่ง "ทำขั้นต่อไป" ได้อย่างเดียว ข้อสอบ คำตอบ และคะแนนอยู่ในฐานข้อมูล ปิดหน้าแล้วกลับมาทำต่อได้
-import { AG } from '../../../public/quasar/engine.js';
+import { AG } from '../../../public/ghola/engine.js';
 import { buildPrompt, str, mineQ, rowExam, type Agent } from './core.ts';
 import { claude, S, L, O, N, SAY } from './claude.ts';
 import { Err, agent, brain, rowsOf, tx, type Pool, type User } from './store.ts';

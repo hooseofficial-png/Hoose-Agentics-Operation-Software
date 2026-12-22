@@ -215,7 +215,7 @@ function AgenticsFactory() {
     async setPass(code) { const salt = crypto.randomUUID(); this.pass = { salt, hash: await this.hash(code, salt) }; if (!this.opts.memoryOnly) try { localStorage.setItem(this.store, JSON.stringify(this.pass)); } catch { } }
     async check(code) { if (this.opts.verify) return !!(await this.opts.verify(code)); const p = this.saved(); return !!p && await this.hash(code, p.salt) === p.hash; }
     /* ล็อกหน้าจอจนกว่าจะใส่รหัสถูก */
-    lock() { if (!this.has('lock') || !this.may('run')) return Promise.resolve(false); return this.gate('ล็อก Workspace แล้ว', false); }
+    lock() { if (!this.has('lock') || !this.may('run')) return Promise.resolve(false); return this.gate('ล็อกหน้าจอแล้ว', false); }
     /* ถามยืนยันตัวตนก่อนทำเรื่องสำคัญ ยกเลิกได้ */
     auth(reason) { if (!this.has('auth') || !this.may('run')) return Promise.resolve(false); return this.gate(reason || 'ขอยืนยันตัวตนก่อน', true); }
     gate(title, canCancel) {

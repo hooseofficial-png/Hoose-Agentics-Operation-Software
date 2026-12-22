@@ -183,16 +183,16 @@ export function installReal() {
       const c = r.ok ? compose(m.out, m.req.proto.agents, r.data) : null; if (!c) { const say = r.ok ? 'ทีมประชุมแล้วแต่ไม่ได้ข้อสรุป ลองบอกโจทย์ให้ละเอียดขึ้น' : r.say!; store().set(() => ({ meet: null })); note('AI: ' + say, 'warn', 'Structure'); toast(say, 'bad'); return; }
       store().set((v: any) => { const { req, ...y } = v.meet; return { meet: { ...y, wait: false, t: Date.now(), i: 0, ...c } }; });
     },
-    qsCheck: (key: string) => api('/api/quasar/links/check', { json: { key } }),
+    qsCheck: (key: string) => api('/api/ghola-link/check', { json: { key } }),
     async qsLink(key: string, secret: string) {
       const id = key.replace(/^a:/, ''), st = store(), ws = st.list().find((x: any) => x.id === st.cur())?.name ?? '';
-      const { ok, b } = await api('/api/quasar/links', { json: { key: secret, place: ws } });
+      const { ok, b } = await api('/api/ghola-link', { json: { key: secret, place: ws } });
       if (!ok) { st.set((v: any) => ({ assets: v.assets.filter((x: any) => x.id !== id), teams: Object.fromEntries(Object.entries(v.teams ?? {}).map(([k, t]: any) => [k, { ...t, slots: t.slots.filter((s: any) => s.key !== key) }])) })); toast('เชื่อม GHOLA ไม่สำเร็จ: ' + (b.say ?? 'ลองใหม่'), 'bad'); return; }
       patchIn('assets', id, (x) => ({ ...x, qs: b.id, duty: b.role, prompt: b.role, can: b.can })); toast('เชื่อม ' + b.name + ' จาก GHOLA แล้ว');
     },
     // เปิดแอปแล้วอัปเดตชื่อ หน้าที่ และความสามารถตามที่แก้ใน Lab
     async qsSync() {
-      const st = store(); if (!(st?.get().assets ?? []).some((a: any) => a.qs)) return; const r = await fetch('/api/quasar/links', { cache: 'no-store' }).catch(() => null); if (!r?.ok) return; const { links } = await r.json();
+      const st = store(); if (!(st?.get().assets ?? []).some((a: any) => a.qs)) return; const r = await fetch('/api/ghola-link', { cache: 'no-store' }).catch(() => null); if (!r?.ok) return; const { links } = await r.json();
       for (const a of st.get().assets.filter((x: any) => x.qs)) { const l = links.find((x: any) => x.id === a.qs), on = !!l?.live && l.active; if (l && (a.name !== l.name || a.duty !== l.role || JSON.stringify(a.can) !== JSON.stringify(l.can))) patchIn('assets', a.id, (x) => ({ ...x, name: l.name, duty: l.role, prompt: l.role, can: l.can })); if (!on && a.qsOn !== false) note('GHOLA: ' + a.name + (l?.live ? ' ปิดใช้งานอยู่' : ' ใช้ไม่ได้ key ถูกยกเลิกหรือหมดอายุ'), 'warn', 'Data'); if (a.qsOn !== on) patchIn('assets', a.id, (x) => ({ ...x, qsOn: on })); }
     },
     // ลองคิดตาม Process: หน้าโครงสร้างเรียกซ้ำจนกว่าจะได้คำตอบ
