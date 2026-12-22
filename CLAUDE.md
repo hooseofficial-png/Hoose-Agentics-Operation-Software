@@ -42,7 +42,7 @@
 | เว็บ | https://hoose-ecosystem.vercel.app (Vercel team `hooseofficial`, project `hoose-ecosystem`, ภูมิภาค sin1) |
 | Deploy | push เข้า `main` ของ repo นี้ → Vercel build และขึ้นเอง |
 | ฐานข้อมูล | Neon project `hoose-ecosystem` (id `spring-hall-64029453`, aws-ap-southeast-1, Postgres 17) |
-| ตัวแปรบน Vercel | `DATABASE_URL`, `ANTHROPIC_API_KEY`, `OWNER_EMAIL` · **ห้ามใส่ค่าในโค้ดหรือแชต** |
+| ตัวแปรบน Vercel | `DATABASE_URL`, `ANTHROPIC_API_KEY`, `OWNER_EMAIL`, `TOKEN_KEY` (เข้ารหัส token และไฟล์ ห้ามเปลี่ยน) · **ห้ามใส่ค่าในโค้ดหรือแชต** |
 | ต้นแบบหน้าตา | https://claude.ai/artifact/DAgyaKvBHw43JBJ1X4ukqC (Design canvas) = `design/prototype/` |
 
 ## โครงไฟล์
@@ -51,13 +51,17 @@ app/
   [page]/page.tsx        หน้าแอปทุกหน้า: /Main.dc.html /Sandbox.dc.html ... (ต้องล็อกอิน)
   x/runtime.tsx          ตัวแสดงผลต้นแบบ: อ่าน .dc.html → React (ของเราเอง ไม่ใช้ runtime ของ Anthropic)
   x/sync.ts              ซิงก์ข้อมูลหน้าจอกับ server (/api/state) และ credits จริง
-  x/real.ts              สะพานไป AI จริง (window.__ecoReal: make / fix / ask / plan + meet)
+  x/real.ts              สะพานไป API จริง (window.__ecoReal: make / fix / train / sum / ask / plan + meet / proc / upload / link / guard / resume)
   x/Proto.tsx            โหลดหน้า: sync → real → prepare → render
   login/page.tsx         สมัคร / เข้าสู่ระบบ (หน้าเดียวที่ไม่ได้มาจากต้นแบบ)
   logout/route.ts
   api/state              GET ข้อมูลบัญชี + credits · PUT/POST เก็บ (sendBeacon ใช้ POST)
   api/ai                 ทุกงาน AI → server/src/brain.ts · GET ?id= รับคำตอบประชุมทีมที่ค้างไว้
-  api/proto/[name]       หน้าฉบับเต็มที่มีข้อมูลของ HOOSE เฉพาะบัญชีเจ้าของ
+  api/files, api/files/[id]  ไฟล์จริงของ Workspace (server/src/files.ts)
+  api/guard              Passcode ยาม ตรวจที่ server (server/src/guard.ts)
+  api/problems           ปัญหาจริงของ Workspace (server/src/problems.ts)
+  api/read               อ่านข้อความจากลิงก์ https สาธารณะ
+  api/proto/[name]       หน้าเฉพาะบัญชีเจ้าของ (ตอนนี้ไม่มีหน้าไหนใช้แล้ว)
   api/admin/ai           เฉพาะเจ้าของ: ตรวจการเชื่อม Claude, เปิด/ปิด AI, เพดานงบ
   api/auth/*, api/usage, api/clients, api/outcomes   (ชุดระยะ 1 ยังใช้ได้)
 lib/        db.ts (pg Pool) · auth.ts (scrypt, session cookie) · http.ts (guard, same-origin) · agents.ts
@@ -70,7 +74,9 @@ server/
   sql/004_sources.sql    แหล่งข้อมูลที่เชื่อมจริง (ลิงก์, Webhook)
   sql/005_oauth.sql      token OAuth ที่เข้ารหัสแล้ว
   sql/007_ai_result.sql  ช่องเก็บคำตอบประชุมทีมใน eco_ai_calls
-  test/*.test.ts         34 เทสต์ (Postgres ในเครื่อง)
+  sql/009_quasar_link.sql  Quasar รอบ 2
+  sql/010_files_guard.sql  eco_files (เข้ารหัส) และ eco_guard_pins
+  test/*.test.ts         53 เทสต์ (Postgres ในเครื่อง)
 scripts/build-proto.mjs  ตอน build: design/prototype/*.dc.html → public/proto/*.json + จุดต่อ AI จริง (HOOKS, TPL)
 design/prototype/        **ต้นฉบับหน้าตาทั้งหมด** แก้หน้าตาที่นี่ แล้ว build
 public/_blob/            โลโก้แอปที่ต้นแบบใช้ (ชื่อไฟล์ = id ในต้นแบบ + .png)
@@ -81,7 +87,7 @@ docs/ research/          เอกสารทีม และ R&D
 - **ต้นแบบคือแหล่งจริง** ห้ามเขียนหน้าใหม่แยก ถ้าจะเปลี่ยนหน้าตาให้แก้ `design/prototype/*.dc.html` แล้ว `npm run build`
 - แม่แบบ: `<x-dc>` มี `<helmet>` (style/link) + HTML ที่มีช่อง `{{a.b}}` (อ่านทีละจุดเท่านั้น), `<sc-for list as>`, `<sc-if value>`, `<dc-import name="X" kebab-props>` · สคริปต์ `<script type="text/x-dc">` มีโค้ดร่วม + `class Component extends DCLogic { renderVals() }`
 - ค่าใน `{{}}` เป็นค่าดิบเมื่ออยู่เดี่ยวๆ (ฟังก์ชัน, boolean), ถ้าปนข้อความจะต่อเป็นสตริง · `style` แปลงเป็น object · input ที่ไม่มี onChange ใช้ defaultValue
-- **ข้อมูลของ HOOSE ห้ามอยู่ใน `public/proto`** (ใครก็เปิดได้): ใส่ไว้ใน `<sc-if value="{{isHome}}">` แล้ว build จะตัดออก และเก็บฉบับเต็มไว้ใน `private/proto` · ข้อมูลในสคริปต์ใช้ `PUBLIC` · เพิ่มคำต้องห้ามใน `SECRET`
+- **ห้ามมีข้อมูลจริงหรือข้อมูลตัวอย่างของ HOOSE ในต้นแบบ** (`public/proto` ใครก็เปิดได้): ทุกหน้าอ่านจาก Store หรือ API เท่านั้น · build ล้มถ้าเจอคำใน `SECRET`
 - เชื่อมของจริงด้วย **hook ตอน build** (`scripts/build-proto.mjs`): หาข้อความในสคริปต์ต้นแบบแล้วต่อท้ายด้วย `window.__ecoReal?.xxx(...)` · หาไม่เจอ build ต้องล้ม (ตั้งใจ) เพื่อไม่ให้หลุดเงียบ
 
 ## โครงข้อมูล (data structures)
@@ -107,7 +113,7 @@ asset = { id, kind: deck|contract|scope|template|flow|agent, name, prompt, parts
 - **ปิดบังข้อมูล:** อีเมล เบอร์โทร เลขยาว 13–16 หลัก ก่อนส่ง Claude ทุกครั้ง (`mask`)
 - **แนะนำของใน Pool:** PMI⁺ คู่ที่ใช้ร่วม + Thompson sampling Beta + ความใหม่ (ครึ่งชีวิต 14 วัน) + ลูกศรในโครงสร้าง (`server/src/recommend.ts`)
 - **ลำดับทีม:** `chainOf` / `orderTeams` เรียงตามลูกศร "ส่งงานต่อ" ในโครงสร้าง
-- **ยาม:** อยู่ทีละหน้า ยืนบนขอบกล่อง ตรวจข้อมูลลับในกล่องที่ผ่าน · คลิกขวาล็อกกล่อง (เจ้าของ Workspace เท่านั้น) · Passcode = 6 หน้าจาก 10 หน้ายาม (≥3 หน้าต่างกัน) hash SHA-256 ในต้นแบบ → ตัวจริงต้อง argon2id ที่ server + จำกัดการลองผิด
+- **ยาม:** อยู่ทีละหน้า ยืนบนขอบกล่อง ตรวจข้อมูลลับในกล่องที่ผ่าน · คลิกขวาล็อกกล่อง (เจ้าของ Workspace เท่านั้น) · Passcode = 4 หน้าจาก 10 หน้ายาม (≥3 หน้าต่างกัน) ตรวจที่ server ด้วย scrypt · ผิด 5 ครั้งพัก 15 นาที / 10 ครั้ง 1 ชม. / 15 ครั้ง 24 ชม.
 - **บันได Janitor:** ขาลงใช้บันไดเฉพาะเมื่อพื้นถัดไปชิดขอบล่างกล่อง ≤16px · ก้าวออกแล้วหยุดดึงบันไดเก็บ
 
 ## กติกาของเจ้าของ (ห้ามฝ่า)
@@ -124,17 +130,17 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` และ `009` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` และ `010` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 ## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
-**ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/agent/think) · แก้ใหม่ (fix) · ตัวชมพูตอบคำถาม (ask) · ประชุมทีม (team) · AI เปิดแล้ว (เพดาน $50/เดือน)
+**ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/deliver_ref/agent/think) · แก้ใหม่ (fix/refine) · เทรน Agent (train) · สรุปลูกค้า (client_sum) · ลองคิดตาม Process และประชุมทีม (team) · ตัวชมพูตอบคำถาม (ask) · AI เปิดแล้ว (เพดาน $50/เดือน)
 **Connect (ของจริง, `app/x/Connect.tsx`):** เชื่อมด้วยลิงก์ (server อ่าน https สาธารณะ กัน SSRF, `lib/fetchsafe.ts`) · Webhook ต่อแอป (`/api/hook/<token>`, เก็บ 200 รายการล่าสุด, จำกัด 60/นาที) · การ์ด Claude: สถานะ key + เปิด/ปิด AI (เจ้าของ) · ข้อมูลที่เข้าไปอยู่ใน `sources` ของ Workspace ลากเข้า Pool ได้ · OAuth และ API key ของลูกค้ายังไม่เปิด
 **Workspace ใหม่ / บัญชีใหม่:** ว่างเปล่า (`fresh: true`) · Agents เริ่มต้นซ่อนในแท็บ Inactive จนกว่าจะเปิดเพิ่ม (`hired`) · Janitor มีเสมอ
 **ฉลองเล็กๆ:** `app/x/fx.ts` (confetti pixel + toast) เมื่อมีของใหม่ใน Library หรือ Claude เขียนเสร็จ · ปิดเองเมื่อผู้ใช้ตั้งลดการเคลื่อนไหว
 **แพ็กเกจเจ้าของ:** ชื่อ Unlock Premium (เดิม Full Option)
-**ยังเป็นกฎจากต้นแบบ:** Janitor แก้ปัญหา, เทรน Agent (train), สรุปลูกค้า (client_sum), ตัวชมพูลงมือทำ (act)
-**ข้อมูลตั้งต้นเป็นตัวอย่าง (เฉพาะบัญชีเจ้าของ):** Overview ปัญหา My jobs Integrations
-**ยังไม่มี:** ชำระเงิน (Plus/Enterprise), เชิญสมาชิกเข้า Workspace จริง (ตอนนี้ข้อมูลอยู่ต่อบัญชี), Passcode ฝั่ง server, อัปโหลดไฟล์ลงที่เก็บจริง, เชื่อม Claude Code ของลูกค้าผ่าน MCP, โดเมนจริง, Vercel Pro ก่อนเก็บเงิน
+**ยังเป็นกฎ ไม่ใช่ Claude:** Janitor แก้ปัญหา, ตัวชมพูลงมือทำ (act), จัดผังอัตโนมัติ, คะแนนพลัง
+**ไม่มีข้อมูลตัวอย่างแล้ว:** `clean()` ใน Store เอาของตัวอย่างเก่าออกครั้งเดียวต่อ Workspace (`real: 1`) · Claude ไม่สำเร็จ = ขึ้นเหตุผลและปุ่มลองใหม่ ห้ามใส่ร่างจากกฎแทน
+**ยังไม่มี:** ชำระเงิน (Plus/Enterprise), เชิญสมาชิกเข้า Workspace จริง (ตอนนี้ข้อมูลอยู่ต่อบัญชี), ไฟล์ Word/Excel/รูป, ไฟล์เกิน 4 MB, เชื่อม Claude Code ของลูกค้าผ่าน MCP, โดเมนจริง, Vercel Pro ก่อนเก็บเงิน
 
 **แผน: ฟีเจอร์ตามที่ผู้ใช้เลือก** — เปิดทีละโมดูลต่อ Workspace (ตาราง `eco_features(workspace_id, key, on, at)`) · หน้าตาที่ยังไม่เปิดแสดงเป็นกล่องเส้นประ "เปิดใช้" แทนข้อมูลตัวอย่าง · ลำดับแนะนำ: 1 เทรน/สรุปลูกค้าด้วย Claude 2 เชิญสมาชิก + Workspace ร่วม 3 ชำระเงิน 4 เชื่อมแอปภายนอก
 
@@ -173,3 +179,11 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` แล
   - Clients poll `/api/shared` every 5 s.
   - Party codes come from each space's `join` field and are registered on save.
 - Google login: `/api/auth/google` + callback (openid email profile; email must be verified). New accounts go to /start. Needs `OAUTH_GOOGLE_ID` / `OAUTH_GOOGLE_SECRET`.
+
+## Round 22 Dec 2026 (QUARK production)
+- **งาน AI ที่รับต่อได้:** ทุกคำขอมี `rq` (request id) เก็บกับตัวงาน (asset / data / folder) · คำตอบอยู่ใน `eco_ai_calls.result` 7 วัน · `settle()` ใน real.ts ใส่คำตอบให้งานที่ `ai: 'run'` หรือไปถามต่อที่ `GET /api/ai?id=` · เปลี่ยนหน้า รีเฟรช สลับ Workspace ได้ ไม่หัก credits ซ้ำ
+- **ไฟล์:** ตรวจชนิดจากเนื้อไฟล์ (PDF, ข้อความ UTF-8 หรือ windows-874) · ≤ 4 MB (เพดาน body ของ Vercel 4.5 MB) · 100 MB / 300 ไฟล์ต่อบัญชี · AES-256-GCM ผูกกับ `account_id` · สมาชิก Party เปิดไฟล์ใน Workspace นั้นได้ · ลบออกจาก Workspace จนไม่มีใครอ้างถึงแล้ว server ลบตามใน 15 วินาที
+- **เทรน:** `data[].learned / avoid` = สิ่งที่ Claude สกัด · `knows(key)` ส่งให้ทุกงานที่ Agent ตัวนั้นทำ
+- **สรุปลูกค้า:** `folders[].sum` · ถ้าไม่มีไฟล์ใหม่หลังสรุป งานใน Pool ใช้สรุปแทนการอ่านทุกไฟล์
+- **Passcode:** `eco_guard_pins` · รหัส SHA-256 เดิมใน `lock.hash` ถูกรับมาอัตโนมัติและเปลี่ยนเป็น scrypt เมื่อใส่ถูกครั้งแรก · การล็อกกล่องยังเป็นการบังหน้าจอ ไม่ได้กันข้อมูลที่ API
+- **ปิดหน้า API Keys** (เดิมเป็นภาพ key สมมติ ไม่มีระบบจริง) ลิงก์เก่าพาไปหน้า Connect · เปิดใหม่ได้เมื่อมีตารางและ API จริง

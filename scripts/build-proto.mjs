@@ -5,14 +5,10 @@ import { createHash } from 'node:crypto';
 const SRC = 'design/prototype', OUT = 'public/proto', PRIV = 'private/proto';
 for (const d of [OUT, PRIV]) { rmSync(d, { recursive: true, force: true }); mkdirSync(d, { recursive: true }); }
 // หน้าที่เปิดได้ในแอป (ตรงกับ PAGES ใน app/[page]/page.tsx) · ส่งออกเฉพาะหน้าเหล่านี้กับชิ้นส่วนที่ใช้
-const PAGES = ['Main', 'Sandbox', 'Structure', 'Data', 'Library', 'Problems', 'Jobs', 'Account', 'ApiKeys', 'Connect', 'Collection', 'ClaudeLink'];
+const PAGES = ['Main', 'Sandbox', 'Structure', 'Data', 'Library', 'Problems', 'Jobs', 'Account', 'Connect', 'Collection', 'ClaudeLink'];
 const names = [], defs = {}, seenHook = new Set();
 // จุดต่อ AI จริง: ต้นแบบสร้างร่างจากกฎทันที แล้วแอปจริงส่งให้ Claude เขียนทับ
 const HOOKS = {
-  Sandbox: [
-    ['Store.set((v) => ({ assets: [a, ...v.assets.filter((x) => x.id !== id)] }));', 'Store.set((v) => ({ assets: [a, ...v.assets.filter((x) => x.id !== id)] })); window.__ecoReal?.make(a, its);'],
-    ['this.round(a, { body, extra: [...(a.extra ?? []), t] }, t.slice(0, 40));', 'this.round(a, { body, extra: [...(a.extra ?? []), t] }, t.slice(0, 40)); window.__ecoReal?.fix(a.id, t);'],
-  ],
   Data: [
     // key จาก Quasar: ตรวจกับ server แล้วเชื่อมจริง (app/x/real.ts qsCheck / qsLink)
     ["m = key ? s.nm.trim() && s.key.trim().length > 7 ?", "m = key && s.qs ? s.qs : key ? s.nm.trim() && s.key.trim().length > 7 && !/^hoose_/.test(s.key.trim()) ?"],
@@ -31,29 +27,18 @@ const SHARED = [
   // ประชุมทีม: รอ Claude คิดจริง ไม่โชว์บทสนทนาที่สุ่มจากกฎ
   ["const m = Store.get().meet; if (!m || m.s !== 'go' ||", "const m = Store.get().meet; if (m?.wait) { if (Date.now() - m.t > 180000) { Store.set(() => ({ meet: null })); note('ทีมประชุมไม่จบ ลองสั่งใหม่', 'Structure', 'warn'); } else window.__ecoReal?.meet(m); return; } if (!m || m.s !== 'go' ||"],
   ["i: 0, t: Date.now(), s: 'go', rest } })); return id;", "i: 0, t: Date.now(), s: 'go', rest, ...(window.__ecoReal ? { wait: true, turns: [], req: window.__ecoReal.plan({ team: t, prompt: part || prompt, before, head: headKey(t) || own[0], agents: own.map((k) => ({ key: k, name: who(k).name, duty: who(k).th, learned: taught(k), process: procOf(k)?.name ?? '', steps: procOf(k) ? procSteps(procOf(k).id).map((x) => x.name + ': ' + x.text) : [], data: dataOf(k).map((d) => d.text || d.name) })) }) } : {}) } })); return id;"],
-  // อุปกรณ์ตัวอย่างทำให้ยามเตือนว่ามีเครื่องแปลกปลอม ทั้งที่ไม่มีจริง
-  [", { id: 's1', dev: 'iPhone · Safari', where: 'เชียงใหม่', at: Date.now() - 7.2e6, sample: true }", ''],
-  ["dev: 'เบราว์เซอร์นี้', where: 'กรุงเทพฯ'", "dev: 'เบราว์เซอร์นี้', where: 'เครื่องนี้'"],
 ];
 // จุดแก้แม่แบบสำหรับแอปจริง
 const SAVED = 'เก็บไว้ในบัญชีของคุณ';
 const TPL = {
-  Main: [
-    ['<button style="height:38px;padding:0 16px;border-radius:999px;border:1px solid #E1E1E6;background:#fff;font:500 13px Inter,\'Noto Sans Thai\',sans-serif;color:#18181B">+ Integration</button>', '<a href="Connect.dc.html" style="height:38px;box-sizing:border-box;padding:0 16px;border-radius:999px;border:1px solid #E1E1E6;background:#fff;font:500 13px Inter,\'Noto Sans Thai\',sans-serif;color:#18181B;display:inline-flex;align-items:center">+ Integration</a>'],
-    ['<a href="#" target="_blank" style="display:flex;align-items:center;gap:10px;padding:14px;', '<a href="Connect.dc.html" style="display:flex;align-items:center;gap:10px;padding:14px;'],
-  ],
   Copilot: [['โหมดกฎ รอต่อ Claude', 'ถามแล้ว Claude ตอบ']],
   Account: [['ต้นแบบ ยังไม่เก็บเงินจริง · จำนวน credits ต่อครั้งเป็นค่าที่เสนอ', 'ยังไม่เปิดรับชำระเงิน'], ['ต้นแบบนี้จำค่าไว้เท่านั้น', 'ตอนนี้จำค่าไว้เท่านั้น'], ['ต้นแบบ · จำไว้ในเบราว์เซอร์นี้', SAVED]],
   Collection: [['ต้นแบบ จำไว้ในเบราว์เซอร์นี้', 'จำไว้ในเบราว์เซอร์นี้']],
-  Data: [['ต้นแบบนี้ไม่เก็บ key จำแค่ 4 ตัวท้าย และยังไม่ได้ต่อกับผู้ให้บริการจริง', 'key จาก Quasar วางแล้วใช้ได้ทันที ไม่ต้องกรอกช่องอื่น · ไม่เก็บ key'], ['placeholder="วาง key"', 'placeholder="hoose_ag_…"'], ['ต้นแบบ · ไฟล์ไม่ถูกอัปโหลด จำเฉพาะชื่อ · ข้อความจำไว้ในเบราว์เซอร์นี้', 'ไฟล์ไม่ถูกอัปโหลด จำเฉพาะชื่อ · ข้อความ' + SAVED]],
+  Data: [['ต้นแบบนี้ไม่เก็บ key จำแค่ 4 ตัวท้าย และยังไม่ได้ต่อกับผู้ให้บริการจริง', 'key จาก Quasar วางแล้วใช้ได้ทันที ไม่ต้องกรอกช่องอื่น · ไม่เก็บ key'], ['placeholder="วาง key"', 'placeholder="hoose_ag_…"']],
   Jobs: [['ต้นแบบ · คำถามชุดแรกเป็นตัวอย่าง · คำตอบจำไว้ในเบราว์เซอร์นี้', 'คำตอบ' + SAVED]],
   Library: [['ต้นแบบ · “ใช้จริง” แสดงใน Overview แต่ยังไม่สั่งงาน AI · จำไว้ในเบราว์เซอร์นี้', '“ใช้จริง” แสดงใน Overview แต่ยังไม่สั่งงาน AI · ' + SAVED]],
-  Sandbox: [['ต้นแบบ · ผลงานเป็นโครงร่าง เนื้อหาจริงและการอ่าน PDF เริ่มเมื่อต่อ Claude', 'Claude เขียนเนื้อหา · ยังอ่าน PDF ไม่ได้']],
+  Sandbox: [['ต้นแบบ · ผลงานเป็นโครงร่าง เนื้อหาจริงและการอ่าน PDF เริ่มเมื่อต่อ Claude', 'Claude เขียนเนื้อหาและอ่านไฟล์ที่อัปโหลด · ตรวจก่อนส่งลูกค้าทุกครั้ง']],
   Structure: [['แบบจำลอง · การประชุมและคะแนนคิดจากค่าพลัง ความเชื่อ และข้อมูลที่เทรน ยังไม่ใช่ AI จริง · จำไว้ในเบราว์เซอร์นี้', 'ทีมประชุมด้วย Claude · คะแนนพลังเป็นค่าประมาณของระบบ · ' + SAVED], ['ต้นแบบจัดด้วยกฎ ในแอปจริง Claude ออกแบบผังจากงานของคุณ', 'ตอนนี้จัดผังด้วยกฎ ยังไม่ใช้ Claude']],
-  Problems: [
-    ['<p style="margin:4px 0 0;color:#6F727A;font-size:14px">8 เรื่อง', '<p style="margin:4px 0 0;color:#6F727A;font-size:14px"><sc-if value="{{isHome}}">8 เรื่อง'], ['· ด่วน 2</p>', '· ด่วน 2</sc-if></p>'],
-    ['<div role="group" aria-label="กรอง"', '<sc-if value="{{isHome}}"><div role="group" aria-label="กรอง"'], ['ต่ำ 3</button>\n    </div>', 'ต่ำ 3</button>\n    </div></sc-if>'],
-  ],
   Top: [['>JZ<', '>{{av}}<'], ['ต้นแบบ ยังไม่ส่งอีเมลจริง', 'ยังไม่ส่งอีเมลจริง'], ['ต้นแบบ ยังไม่เก็บเงินจริง', 'ยังไม่เปิดรับชำระเงิน'], ['ตั้งค่าบัญชี</a>', 'ตั้งค่าบัญชี</a><a href="/logout" class="row8" style="min-height:44px;padding:0 12px;border-radius:12px;color:#D93036;font-weight:500;display:flex;align-items:center">ออกจากระบบ</a>']],
 };
 const tpl = (name, t) => { for (const [a, b] of TPL[name] ?? []) { if (!t.includes(a)) throw new Error('template hook not found in ' + name); t = t.split(a).join(b); } return t; };
@@ -61,8 +46,6 @@ const tpl = (name, t) => { for (const [a, b] of TPL[name] ?? []) { if (!t.includ
 const FRESH = [
   ["const isOff = (key) => !!(Store.get().off ?? {})[key];", "const isOff = (key) => { const v = Store.get(); return !!(v.off ?? {})[key] || (key !== 'janitor' && !(v.hired ?? {})[key] && BASE.some((p) => p.key === key)); };"],
   ["return { off: on ? off : { ...off, [key]: Date.now() } }; });", "return { off: on ? off : { ...off, [key]: Date.now() }, hired: { ...(v.hired ?? {}), [key]: on } }; });"],
-  ["spaces: { ...v.spaces, [id]: EMPTY } };", "spaces: { ...v.spaces, [id]: { ...EMPTY, fresh: true } } };"],
-  ["let v = load() ?? { ...FIRST, spaces: { hoose: fit(SEED, EMPTY, true) } };", "let v = load() ?? (localStorage.getItem('eco-fresh') ? { cur: 'home', list: [{ id: 'home', name: localStorage.getItem('eco-fresh'), kind: 'บริษัท' }], spaces: { home: { ...EMPTY, fresh: true } } } : { ...FIRST, spaces: { hoose: fit(SEED, EMPTY, true) } });"],
 ];
 const hook = (name, js) => { if (js.includes('const inside = (el, e)')) for (const [a, b] of FRESH) { if (!js.includes(a)) throw new Error('fresh hook not found in ' + name + ': ' + a.slice(0, 50)); js = js.split(a).join(b); } for (const [a, b] of HOOKS[name] ?? []) { const n = js.split(a).length - 1; if (n < 1) throw new Error('hook not found in ' + name + ': ' + a.slice(0, 60)); js = js.split(a).join(b); } for (const [a, b] of SHARED) if (js.includes(a)) { seenHook.add(a); js = js.split(a).join(b); } return js; };
 HOOKS.Top = [["wide: (Number(", "av: window.__ecoMe ?? '', wide: (Number("], [' · อุปกรณ์อื่นเป็นตัวอย่างในต้นแบบ', '']];
@@ -92,7 +75,6 @@ function stripHome(t) {
   return t;
 }
 const PUBLIC = {
-  Main: [[/const REPORT = \[.*\];/, 'const REPORT = [];']],
   Toast: [["text: 'Contabo', num: '$8.60', unit: 'ค้างจ่าย'", "text: 'บิล', num: '1', unit: 'ค้างจ่าย'"]],
 };
 const SECRET = /15704491|Ching|\$8\.60|\$19\.60|HooseAgenticAssistance|REF-0002|Jirapat/;

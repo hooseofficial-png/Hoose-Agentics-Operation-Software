@@ -35,6 +35,8 @@ function party(x: number, y: number) {
 if (typeof window !== 'undefined') addEventListener('eco-yay', (e: any) => { celebrate(); if (e.detail?.t) toast('🎉 ' + e.detail.t); });
 export function toast(text: string, kind: 'ok' | 'bad' = 'ok') {
   const d = document.createElement('div'); d.setAttribute('role', kind === 'bad' ? 'alert' : 'status'); d.textContent = text;
-  d.style.cssText = `position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483001;max-width:min(520px,calc(100vw - 32px));padding:12px 18px;border-radius:14px;background:${kind === 'bad' ? '#D93036' : '#18181B'};color:#fff;font:500 13px/1.45 Inter,'Noto Sans Thai',system-ui,sans-serif;box-shadow:0 20px 40px -16px rgba(16,16,24,.45);animation:pop8 .22s ease-out both`;
-  document.body.appendChild(d); setTimeout(() => d.remove(), kind === 'bad' ? 6000 : 3200);
+  d.style.cssText = `max-width:min(520px,calc(100vw - 32px));box-sizing:border-box;padding:12px 18px;border-radius:14px;background:${kind === 'bad' ? '#D93036' : '#18181B'};color:#fff;font:500 13px/1.45 Inter,'Noto Sans Thai',system-ui,sans-serif;box-shadow:0 20px 40px -16px rgba(16,16,24,.45);animation:pop8 .22s ease-out both`;
+  // กองเดียวกลางล่างจอ เรียงกันไม่ทับ เก็บไว้ไม่เกิน 4 ข้อความ
+  let box = document.getElementById('eco-toasts'); if (!box) { box = document.createElement('div'); box.id = 'eco-toasts'; box.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483001;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;width:max-content;max-width:calc(100vw - 32px)'; document.body.appendChild(box); }
+  box.appendChild(d); while (box.children.length > 4) box.firstElementChild!.remove(); setTimeout(() => d.remove(), kind === 'bad' ? 6000 : 3200);
 }

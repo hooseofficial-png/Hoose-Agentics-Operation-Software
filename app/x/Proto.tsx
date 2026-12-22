@@ -11,10 +11,10 @@ import { LiveBoard } from './Live';
 // งานเสร็จ → 🎉 ฉลองเล็กๆ: ของใหม่เข้า Library, AI เขียนเสร็จ, ทีมส่งผลงาน, Workspace ใหม่, Process ใหม่, ตั้งรหัสยาม, ข้อมูลลูกค้าครบ
 function watch() {
   const st = (window as any).__hooseEco4; if (!st || (window as any).__ecoWatch) return; (window as any).__ecoWatch = true;
-  const sig = () => { const v = st.get(); return { cur: st.cur(), ws: st.list().length, n: v.assets.length, outs: (v.outs ?? []).length, flows: Object.keys(v.flows ?? {}).length, teams: Object.keys(v.teams ?? {}).length, lock: v.lock?.at ?? 0, done: new Set(v.assets.filter((a: any) => a.ai === 'done').map((a: any) => a.id)) }; };
+  const sig = () => { const v = st.get(); return { cur: st.cur(), ws: st.list().length, n: v.assets.length, run: v.assets.filter((a: any) => a.ai === 'run').length, outs: (v.outs ?? []).length, flows: Object.keys(v.flows ?? {}).length, teams: Object.keys(v.teams ?? {}).length, lock: v.lock?.at ?? 0, done: new Set(v.assets.filter((a: any) => a.ai === 'done').map((a: any) => a.id)) }; };
   let p = sig();
   st.on(() => { const q = sig(); if (q.cur !== p.cur) { p = q; return; } let why = '';
-    if (q.ws > p.ws) why = 'สร้าง Workspace ใหม่แล้ว'; else if ([...q.done].some((id) => !p.done.has(id))) why = 'Claude ทำเสร็จแล้ว'; else if (q.n > p.n) why = 'บันทึกลง Library แล้ว'; else if (q.outs > p.outs) why = 'ทีมส่งผลงานแล้ว'; else if (q.flows > p.flows) why = 'สร้าง Process ใหม่แล้ว'; else if (q.teams > p.teams) why = 'ตั้งทีมใหม่แล้ว'; else if (q.lock > p.lock) why = 'ตั้ง Passcode ยามแล้ว';
+    if (q.ws > p.ws) why = 'สร้าง Workspace ใหม่แล้ว'; else if ([...q.done].some((id) => !p.done.has(id))) why = 'Claude ทำเสร็จแล้ว'; else if (q.n > p.n) why = q.run > p.run ? '' : 'บันทึกลง Library แล้ว'; else if (q.outs > p.outs) why = 'ทีมส่งผลงานแล้ว'; else if (q.flows > p.flows) why = 'สร้าง Process ใหม่แล้ว'; else if (q.teams > p.teams) why = 'ตั้งทีมใหม่แล้ว'; else if (q.lock > p.lock) why = 'ตั้ง Passcode ยามแล้ว';
     p = q; if (why) { celebrate(); if (why !== 'Claude ทำเสร็จแล้ว') toast('🎉 ' + why); } });
 }
 // เข้าแอปครั้งแรก: Agentics ทักผ่านกระดิ่งมุมขวาบน · ทุกครั้งที่เปิดแอปใหม่ แจ้งถ้ามีเรื่องรอ
@@ -29,7 +29,7 @@ function hello(uid: string) {
 function guardReset() {
   const w = window as any;
   w.__ecoGuardReset = () => { if (confirm('รีเซ็ต Passcode ยาม: ต้องเข้าสู่ระบบอีกครั้งเพื่อยืนยันว่าเป็นคุณ แล้วกล่องที่ล็อกใน Workspace นี้จะถูกปลดทั้งหมด')) { sessionStorage.setItem('eco-gr', '1'); location.href = '/logout?next=guard'; } };
-  if (sessionStorage.getItem('eco-gr')) fetch('/api/auth/fresh', { cache: 'no-store' }).then((r) => r.json()).then((j) => { sessionStorage.removeItem('eco-gr'); if (!j.fresh) return; w.__hooseEco4.set(() => ({ lock: null, locks: [] })); toast('ยืนยันตัวตนแล้ว · ตั้ง Passcode ยามใหม่ได้เลย'); setTimeout(() => dispatchEvent(new CustomEvent('hoose-guard', { detail: { do: 'set' } })), 900); }).catch(() => {});
+  if (sessionStorage.getItem('eco-gr')) fetch('/api/auth/fresh', { cache: 'no-store' }).then((r) => r.json()).then(async (j) => { sessionStorage.removeItem('eco-gr'); if (!j.fresh) return; const r = await w.__ecoReal.guard({ ws: w.__hooseEco4.cur(), do: 'reset' }); if (!r.ok) { toast(r.say ?? 'รีเซ็ตไม่ได้', 'bad'); return; } w.__hooseEco4.set(() => ({ lock: null, locks: [] })); toast('ยืนยันตัวตนแล้ว · ตั้ง Passcode ยามใหม่ได้เลย'); setTimeout(() => dispatchEvent(new CustomEvent('hoose-guard', { detail: { do: 'set' } })), 900); }).catch(() => {});
   w.__ecoJoin = async (code: string) => { if (await joinParty(code)) { celebrate(); toast('🎉 เข้าร่วม Workspace แล้ว'); setTimeout(() => location.reload(), 900); } };
 }
 // วางแดชบอร์ดสดไว้ใต้หัวหน้าภาพรวม
@@ -41,7 +41,7 @@ function LiveSlot() {
 export function Proto({ name, user }: { name: string; user: { id: string; owner: boolean } }) {
   const [ready, setReady] = useState(false), [err, setErr] = useState('');
   const own = name === 'Connect';
-  useEffect(() => { let live = true; (setOwner(user.owner), installReal(), bootSync(user.id)).then(() => own ? Promise.all([prepare('Top'), prepare('Copilot')]).then(() => undefined) : prepare(name)).then(() => { watch(); guardReset(); if (live) setReady(true); (window as any).__ecoReal?.qsSync(); setTimeout(() => hello(user.id), 300); }, (e) => live && setErr(String(e))); return () => { live = false; }; }, [name, user.id, user.owner, own]);
+  useEffect(() => { let live = true; (setOwner(user.owner), installReal(), bootSync(user.id)).then(() => own ? Promise.all([prepare('Top'), prepare('Copilot')]).then(() => undefined) : prepare(name)).then(() => { watch(); guardReset(); (window as any).__ecoReal.resume(); if (live) setReady(true); (window as any).__ecoReal?.qsSync(); setTimeout(() => hello(user.id), 300); }, (e) => live && setErr(String(e))); return () => { live = false; }; }, [name, user.id, user.owner, own]);
   if (err) return <p style={{ padding: 24, font: '14px Inter, sans-serif' }}>เปิดหน้านี้ไม่ได้: {err}</p>;
   if (!ready) return <div aria-busy="true" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F6F6F8', color: '#5E6068', font: '14px Inter, sans-serif' }}>กำลังเปิด…</div>;
   if (own) { const T = component('Top'), Co = component('Copilot'); return <div style={{ minHeight: '100vh', background: '#F6F6F8' }}>{T && <T page="Connect" width="1280" />}<Connect />{Co && <Co page="Connect" />}</div>; }

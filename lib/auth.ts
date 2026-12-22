@@ -1,17 +1,14 @@
 // เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน · เก็บรหัสเป็น scrypt · cookie เก็บ token สุ่ม ฐานข้อมูลเก็บแค่ hash
-import { randomBytes, scrypt as _scrypt, timingSafeEqual, createHash, randomUUID } from 'node:crypto';
-import { promisify } from 'node:util';
+import { randomBytes, createHash, randomUUID } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { db, one } from './db';
+import { hashPass, checkPass } from './pass';
+export { hashPass, checkPass };
 
-const scrypt = promisify(_scrypt) as (p: string, s: Buffer, n: number, o: object) => Promise<Buffer>;
-const OPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 export const COOKIE = 'eco_s';
 const DAYS = 30;
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
 
-export async function hashPass(pw: string) { const salt = randomBytes(16); const k = await scrypt(pw, salt, 32, OPT); return 'scrypt$' + salt.toString('base64') + '$' + k.toString('base64'); }
-export async function checkPass(pw: string, stored: string) { const [, s, k] = stored.split('$'); const want = Buffer.from(k, 'base64'); const got = await scrypt(pw, Buffer.from(s, 'base64'), want.length, OPT); return timingSafeEqual(want, got); }
 export const okEmail = (e: string) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(e);
 export const okPass = (p: string) => typeof p === 'string' && p.length >= 8 && p.length <= 200;
 
@@ -31,6 +28,9 @@ export async function currentUser(): Promise<User | null> {
     returning u.id, u.email, u.name, a.plan, a.credits_left, (select w.id from eco_workspaces w where w.owner_id = u.id order by created_at limit 1) as workspace`, [sha(t)]);
   return u ?? null;
 }
+
+// เพิ่งเข้าสู่ระบบ (รหัสผ่านหรือ Google) ภายใน 5 นาที · ใช้ยืนยันตัวตนก่อนรีเซ็ตรหัสยาม
+export async function isFresh() { const t = (await cookies()).get(COOKIE)?.value; if (!t) return false; return !!(await one("select 1 from eco_user_sessions where token_hash = $1 and created_at > now() - interval '5 minutes'", [sha(t)])); }
 
 // สมัคร: บัญชี + ผู้ใช้ + Workspace แรก ในครั้งเดียว · อีเมลเจ้าของ (OWNER_EMAIL) ได้ Unlock Premium
 export async function signUp(email: string, name: string, pw: string) {

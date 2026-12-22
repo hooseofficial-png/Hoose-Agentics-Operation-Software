@@ -16,7 +16,7 @@ const call = (accountId: string, action: any, x = {}) => think(db, env, { reques
 
 before(async () => {
   assert.match(process.env.TEST_DATABASE_URL ?? '', /localhost|127\.0\.0\.1/, 'ทดสอบกับฐานข้อมูลในเครื่องเท่านั้น');
-  await db.query('drop schema public cascade; create schema public'); await db.query(readFileSync(new URL('../sql/001_ai_credits.sql', import.meta.url), 'utf8'));
+  await db.query('drop schema public cascade; create schema public'); for (const f of ['001_ai_credits', '007_ai_result']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
   server = http.createServer((q, r) => { let b = ''; q.on('data', (d) => b += d); q.on('end', () => {
     const json = (s: number, x: any) => { r.writeHead(s, { 'content-type': 'application/json' }); r.end(JSON.stringify(x)); };
     if (q.headers['x-api-key'] !== 'test-only') return json(401, {}); if (q.url!.startsWith('/v1/models/')) return json(200, {});
@@ -48,3 +48,5 @@ test('ไฟล์อ้างอิง: ส่ง PDF ได้ ปิดบั
   assert.equal((await call(id, 'deliver_ref', { files })).ok, true); const c = seen.at(-1).body.messages[0].content; assert.equal(c[2].source.media_type, 'application/pdf'); assert.equal(c[1].text, 'REF 1: REF.pdf'); assert.doesNotMatch(c[3].text, /081/); assert.equal(c[3].cache_control.type, 'ephemeral'); assert.equal(await left(id), 80);
   assert.deepEqual(await call(id, 'ask', { files }), { ok: false, reason: 'bad_file' }); assert.deepEqual(await call(id, 'deliver_ref', { files: [{ ref: 1, name: 'x.pdf', pdf: 'AAAA' }] }), { ok: false, reason: 'bad_file' }); assert.equal(await left(id), 80);
 });
+test('เก็บคำตอบไว้ให้รับต่อ และลบเมื่อเกิน 7 วัน', async () => { const id = await person('owner', 0), requestId = randomUUID(), r: any = await call(id, 'ask', { requestId }), get = async () => (await db.query('select result from eco_ai_calls where id = $1', [requestId])).rows[0].result; assert.deepEqual(await get(), r.data); await db.query("update eco_ai_calls set at = now() - interval '8 days' where id = $1", [requestId]); await call(id, 'ask'); assert.equal(await get(), null); });
+test('ไฟล์ข้อความยาวเกินถูกปฏิเสธก่อนเรียก Claude', async () => { const id = await person('plus', 100), n = seen.length; assert.deepEqual(await call(id, 'train', { files: [{ ref: 1, name: 'a.txt', text: 'ก'.repeat(200_000) }] }), { ok: false, reason: 'too_long' }); assert.equal(seen.length, n); assert.equal(await left(id), 100); });

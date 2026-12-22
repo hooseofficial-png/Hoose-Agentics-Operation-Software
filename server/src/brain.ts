@@ -68,6 +68,7 @@ export async function think(db: Db, env: Env, q: Ask): Promise<Answer> {
   const context = mask(JSON.stringify(q.context ?? {})).replace(/</g, '\\u003c');
   const files = q.files ?? []; if (files.length && !FILES.includes(q.action)) return { ok: false, reason: 'bad_file' };
   if (files.length > 10 || files.some((f) => !f.pdf === !f.text || (f.pdf && !f.pdf.startsWith('JVBERi')) || (f.pdf ?? '').length > 14_000_000)) return { ok: false, reason: 'bad_file' };
+  const limit = (await db.query('select max_in from eco_ai_actions where id = $1', [q.action])).rows[0]?.max_in ?? 0; if (files.reduce((n, f) => n + (f.text?.length ?? 0), 0) > limit * 5) return { ok: false, reason: 'too_long' };
   const docs = files.flatMap((f): any[] => { const head = 'REF ' + f.ref + ': ' + mask(f.name); return f.pdf ? [{ type: 'text', text: head }, { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.pdf } }] : [{ type: 'text', text: head + '\n<ref>' + mask(f.text!).replace(/</g, '‹') + '</ref>' }]; });
   const act = (await db.query('select * from eco_ai_actions where id = $1', [q.action])).rows[0]; if (!act) return { ok: false, reason: 'unknown_action' };
   if (text.length + context.length > act.max_in * 5) return { ok: false, reason: 'too_long' };
@@ -98,6 +99,9 @@ export async function think(db: Db, env: Env, q: Ask): Promise<Answer> {
     if (out.stop_reason !== 'end_turn') return fail(out.stop_reason === 'max_tokens' ? 'cut' : 'refused', cost, i, o);
     let data; try { data = JSON.parse(out.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')); } catch { return fail('bad_answer', cost, i, o); }
     await end(true, cost, i, o);
+    // เก็บคำตอบไว้ 7 วัน ให้หน้าเว็บมารับต่อได้ถ้าเปลี่ยนหน้าหรือเน็ตหลุดระหว่างรอ
+    await db.query('update eco_ai_calls set result = $2 where id = $1', [q.requestId, JSON.stringify(data)]).catch((e) => console.error('[ai] เก็บคำตอบไม่ได้', e.message));
+    await db.query("update eco_ai_calls set result = null where account_id = $1 and result is not null and at < now() - interval '7 days'", [q.accountId]).catch(() => {});
     const acc = (await db.query('select plan, credits_left from eco_accounts where id = $1', [q.accountId])).rows[0];
     return { ok: true, data, creditsLeft: acc.plan === 'owner' ? null : acc.credits_left };
   } catch (e) {
