@@ -1,3 +1,4 @@
+export const maxDuration = 60;
 // เฉพาะบัญชีเจ้าของ: ตรวจว่าต่อ Claude ได้จริง แล้วเปิดหรือปิด AI ทั้งระบบ
 import { json, guard, body } from '@/lib/http';
 import { db, one } from '@/lib/db';

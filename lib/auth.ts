@@ -32,7 +32,7 @@ export async function currentUser(): Promise<User | null> {
   return u ?? null;
 }
 
-// สมัคร: บัญชี + ผู้ใช้ + Workspace แรก ในครั้งเดียว · อีเมลเจ้าของ (OWNER_EMAIL) ได้ Full Option
+// สมัคร: บัญชี + ผู้ใช้ + Workspace แรก ในครั้งเดียว · อีเมลเจ้าของ (OWNER_EMAIL) ได้ Unlock Premium
 export async function signUp(email: string, name: string, pw: string) {
   const id = randomUUID(), owner = (process.env.OWNER_EMAIL ?? '').toLowerCase() === email.toLowerCase(), hash = await hashPass(pw), c = await db.connect();
   try {

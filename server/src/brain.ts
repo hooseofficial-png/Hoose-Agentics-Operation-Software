@@ -82,11 +82,14 @@ export async function think(db: Db, env: Env, q: Ask): Promise<Answer> {
   let sent = false;
   try {
     // นับ token ก่อน (ไม่คิดเงิน) เพื่อให้ต้นทุนไม่เกินที่จองไว้แน่นอน
-    const count = await api(env, '/v1/messages/count_tokens', { body: ask, ms: 15_000 });
+    let count = await api(env, '/v1/messages/count_tokens', { body: ask, ms: 15_000 });
+    if ([429, 500, 502, 503, 529].includes(count.status)) { await new Promise((r) => setTimeout(r, 1200)); count = await api(env, '/v1/messages/count_tokens', { body: ask, ms: 15_000 }); }
     if (!count.ok) return fail('claude', 0, 0, 0, count.status);
     if ((await count.json()).input_tokens > act.max_in) return fail('too_long');
     sent = true;
-    const res = await api(env, '/v1/messages', { body: { ...ask, max_tokens: act.max_out } });
+    // Claude ยุ่งหรือขัดข้องชั่วคราว: ลองซ้ำหนึ่งครั้ง (คำขอเดิมยังไม่ถูกคิดเงิน)
+    let res = await api(env, '/v1/messages', { body: { ...ask, max_tokens: act.max_out } });
+    if ([429, 500, 502, 503, 529].includes(res.status)) { await new Promise((r) => setTimeout(r, 1500 + Math.random() * 1000)); res = await api(env, '/v1/messages', { body: { ...ask, max_tokens: act.max_out } }); }
     if (!res.ok) return fail('claude', 0, 0, 0, res.status);
     const out = await res.json(), u = out.usage, w = u.cache_creation_input_tokens ?? 0, rc = u.cache_read_input_tokens ?? 0, i = u.input_tokens + w + rc, o = u.output_tokens, cost = usd(model, u.input_tokens, o, w, rc);
     if (out.stop_reason !== 'end_turn') return fail(out.stop_reason === 'max_tokens' ? 'cut' : 'refused', cost, i, o);

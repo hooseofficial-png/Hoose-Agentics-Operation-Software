@@ -1,7 +1,8 @@
 // สะพานจากหน้าตาต้นแบบไปหา AI จริง: Sandbox สร้างร่างทันที แล้ว Claude เขียนเนื้อหาจริงทับ · credits หักที่ server
+import { toast, celebrate } from './fx';
 const rid = () => crypto.randomUUID().replace(/-/g, '');
 const store = () => (window as any).__hooseEco4;
-const post = async (url: string, body: unknown) => { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return { ok: r.ok, b: await r.json().catch(() => ({})) }; };
+const post = async (url: string, body: unknown) => { try { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); if (r.status === 401) location.href = '/login'; return { ok: r.ok, b: await r.json().catch(() => ({})) }; } catch { return { ok: false, b: { say: 'ต่ออินเทอร์เน็ตไม่ได้' } }; } };
 const clip = (s: string, n: number) => (s ?? '').slice(0, n);
 const patch = (id: string, f: (a: any) => any) => store()?.set((v: any) => ({ assets: v.assets.map((x: any) => x.id === id ? f(x) : x) }));
 const note = (text: string, st = 'warn') => store()?.set((v: any) => ({ notes: [{ id: rid().slice(0, 12), text, page: 'Sandbox', st, at: Date.now() }, ...(v.notes ?? [])].slice(0, 30) }));
@@ -24,8 +25,8 @@ export function installReal() {
       const action = a.kind === 'agent' ? 'agent' : a.kind === 'flow' ? 'think' : 'deliver';
       patch(a.id, (x) => ({ ...x, ai: 'run' }));
       const { ok, b } = await post('/api/ai', { action, text: a.prompt || a.duty || a.name, requestId: rid(), proto: context(a, its) });
-      if (!ok) { patch(a.id, (x) => ({ ...x, ai: 'fail' })); note('AI: ' + (b.say ?? SAY[b.error] ?? 'ทำไม่สำเร็จ') + ' · ตอนนี้เป็นร่างจากกฎ'); refresh(); return; }
-      const d = b.data;
+      if (!ok) { patch(a.id, (x) => ({ ...x, ai: 'fail' })); note('AI: ' + (b.say ?? SAY[b.error] ?? 'ทำไม่สำเร็จ') + ' · ตอนนี้เป็นร่างจากกฎ'); toast('Claude ยังทำงานนี้ไม่ได้: ' + (b.say ?? SAY[b.error] ?? 'ลองใหม่อีกครั้ง') + ' · ที่เห็นเป็นร่างจากกฎ', 'bad'); refresh(); return; }
+      const d = b.data; toast('Claude เขียน “' + (a.name || 'ผลงาน') + '” เสร็จแล้ว');
       if (action === 'deliver') patch(a.id, (x) => { const body = toBody(d, x.parts ?? []); return { ...x, ai: 'done', name: x.name || d.name, body, vers: [{ ...(x.vers?.[0] ?? {}), body, why: 'รอบแรก · Claude' }, ...(x.vers ?? []).slice(1)], missing: d.missing ?? [] }; });
       else if (action === 'agent') patch(a.id, (x) => ({ ...x, ai: 'done', name: d.name || x.name, duty: d.duty || x.duty, can: d.can ?? x.can, prompt: d.prompt || x.prompt, limits: d.limits ?? [] }));
       else patch(a.id, (x) => ({ ...x, ai: 'done', body: (d.steps ?? []).map((s: any) => ({ t: s.name, p: s.how, who: '', ref: '' })), decide: d.decide }));
@@ -43,9 +44,10 @@ export function installReal() {
       const a = store()?.get().assets.find((x: any) => x.id === id); if (!a?.body) return;
       const work = { name: a.name, client: a.client ?? '', sections: a.body.map((s: any) => ({ title: s.t, points: [s.p], who: s.who, ref: 0 })), missing: [] };
       const { ok, b } = await post('/api/ai', { action: 'fix', text, requestId: rid(), proto: { work } });
-      if (!ok) { note('AI: ' + (b.say ?? SAY[b.error] ?? 'แก้ไม่สำเร็จ')); refresh(); return; }
+      if (!ok) { note('AI: ' + (b.say ?? SAY[b.error] ?? 'แก้ไม่สำเร็จ')); toast('Claude แก้ไม่สำเร็จ: ' + (b.say ?? SAY[b.error] ?? 'ลองใหม่'), 'bad'); refresh(); return; }
       const secs = [...a.body];
       for (const c of b.data.changes ?? []) { const i = Math.max(0, Math.min(secs.length, (c.at ?? 1) - 1)), s = c.section && { t: c.section.title, p: (c.section.points ?? []).join(' · '), who: c.section.who ?? '', ref: c.section.ref ? 'REF ' + c.section.ref : '' }; if (c.do === 'replace' && s) secs[i] = s; else if (c.do === 'add' && s) secs.splice(i + 1, 0, s); else if (c.do === 'remove') secs.splice(i, 1); }
+      celebrate(); toast('แก้เป็นรอบใหม่แล้ว');
       patch(id, (x) => { const vers = [...(x.vers ?? [])]; if (vers.length) vers[vers.length - 1] = { ...vers[vers.length - 1], body: secs }; return { ...x, body: secs, vers }; });
       refresh();
     },
