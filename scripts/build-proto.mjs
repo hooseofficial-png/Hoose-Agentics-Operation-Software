@@ -28,8 +28,8 @@ const TPL = {
 const tpl = (name, t) => { for (const [a, b] of TPL[name] ?? []) { if (!t.includes(a)) throw new Error('template hook not found in ' + name); t = t.split(a).join(b); } return t; };
 // ทุกไฟล์ที่มีโค้ดร่วม: Workspace ใหม่ว่างเปล่า ไม่มี Agents ต้องกดเปิดใช้เอง
 const SHARED = [
-  ["const isOff = (key) => !!(Store.get().off ?? {})[key];", "const isOff = (key) => { const v = Store.get(); return !!(v.off ?? {})[key] || (!!v.fresh && key !== 'janitor' && !(v.hired ?? {})[key] && BASE.some((p) => p.key === key)); };"],
-  ["return { off: on ? off : { ...off, [key]: Date.now() } }; });", "return { off: on ? off : { ...off, [key]: Date.now() }, ...(v.fresh ? { hired: { ...(v.hired ?? {}), [key]: on } } : {}) }; });"],
+  ["const isOff = (key) => !!(Store.get().off ?? {})[key];", "const isOff = (key) => { const v = Store.get(); return !!(v.off ?? {})[key] || (key !== 'janitor' && !(v.hired ?? {})[key] && BASE.some((p) => p.key === key)); };"],
+  ["return { off: on ? off : { ...off, [key]: Date.now() } }; });", "return { off: on ? off : { ...off, [key]: Date.now() }, hired: { ...(v.hired ?? {}), [key]: on } }; });"],
   ["spaces: { ...v.spaces, [id]: EMPTY } };", "spaces: { ...v.spaces, [id]: { ...EMPTY, fresh: true } } };"],
   ["let v = load() ?? { ...FIRST, spaces: { hoose: fit(SEED, EMPTY, true) } };", "let v = load() ?? (localStorage.getItem('eco-fresh') ? { cur: 'home', list: [{ id: 'home', name: localStorage.getItem('eco-fresh'), kind: 'บริษัท' }], spaces: { home: { ...EMPTY, fresh: true } } } : { ...FIRST, spaces: { hoose: fit(SEED, EMPTY, true) } });"],
 ];

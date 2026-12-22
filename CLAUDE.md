@@ -102,3 +102,17 @@ migration: รัน `server/sql/001` และ `003` (ทุกคำสั่�
 **ยังไม่มี:** ชำระเงิน (Plus/Enterprise), เชิญสมาชิกเข้า Workspace จริง (ตอนนี้ข้อมูลอยู่ต่อบัญชี), Passcode ฝั่ง server, อัปโหลดไฟล์ลงที่เก็บจริง, เชื่อม Claude Code ของลูกค้าผ่าน MCP, โดเมนจริง, Vercel Pro ก่อนเก็บเงิน
 
 **แผน: ฟีเจอร์ตามที่ผู้ใช้เลือก** — เปิดทีละโมดูลต่อ Workspace (ตาราง `eco_features(workspace_id, key, on, at)`) · หน้าตาที่ยังไม่เปิดแสดงเป็นกล่องเส้นประ "เปิดใช้" แทนข้อมูลตัวอย่าง · ลำดับแนะนำ: 1 ล้างข้อมูลตัวอย่างสำหรับผู้ใช้ใหม่ 2 ประชุมทีม/เทรน/สรุปลูกค้าด้วย Claude 3 เชิญสมาชิก + Workspace ร่วม 4 ชำระเงิน 5 เชื่อมแอปภายนอก
+
+## Round 22 Dec 2026 (afternoon)
+- Base Agents start Inactive in every Workspace (build SHARED: isOff unless `hired[key]`). Turning one on adds it to `hired`.
+- `title()` in every prototype strips polite filler words such as "ให้ฉัน" and title-cases English. The Claude `agent` job is told to give a short role name, never the user's command.
+- Sandbox: the save button now says "บันทึกลง Library". Command guides only appear after typing `/`. The three columns stretch to equal height.
+- Structure: org boxes only need name + `text` (details), like a mind map. Agents get the `structure` (boxes and links) in the context of every `make` (app/x/real.ts). RULES tells Claude to follow it.
+- Client folder: every part has an editable text note (a source with `memo: true`), plus a completeness line "ครบ x/6 ส่วน".
+- Guard passcode: 4 faces (was 6).
+- OAuth "Authorize" (lib/oauth.ts, lib/connect.ts, lib/seal.ts, app/api/oauth/*, sql 005):
+  - Providers: github, google, notion, clickup, calendly, canva, supabase, vercel.
+  - Each provider needs env `OAUTH_<P>_ID` / `OAUTH_<P>_SECRET` (Vercel also needs `OAUTH_VERCEL_SLUG`).
+  - Tokens are AES-256-GCM encrypted with `TOKEN_KEY` (set in Vercel; never change it).
+  - Refresh is automatic. The Connect page pulls data again when it is older than 1 hour.
+  - The owner sees the callback URL to register on each provider's card.

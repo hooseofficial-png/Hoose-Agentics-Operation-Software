@@ -15,7 +15,14 @@ async function refresh() {
 const toBody = (w: any, parts: any[]) => (w.sections ?? []).map((s: any) => ({ t: s.title, p: (s.points ?? []).join(' · '), who: parts.find((p) => p.key === s.who)?.name ?? s.who ?? '', ref: s.ref ? 'REF ' + s.ref : '' }));
 function context(a: any, its: any[]) {
   let room = 9000; const files = its.filter((x) => x.type === 'src').map((x) => { const t = clip(x.x?.text ?? '', Math.max(0, Math.min(3000, room))); room -= t.length; return { ref: its.filter((y) => y.type === 'src').indexOf(x) + 1, name: x.name, via: x.via, text: t }; });
-  return { kind: a.kind, client: a.client, process: a.proc, chain: a.chain, agents: (a.parts ?? []).map((p: any) => ({ key: p.key, name: p.name, note: p.note })), steps: (a.body ?? []).map((b: any) => b.t), files };
+  return { kind: a.kind, client: a.client, process: a.proc, chain: a.chain, agents: (a.parts ?? []).map((p: any) => ({ key: p.key, name: p.name, note: p.note })), steps: (a.body ?? []).map((b: any) => b.t), files, structure: structure() };
+}
+// ผังโครงสร้างของ Workspace: Agents อ่านก่อนลงมือ เพื่อทำตาม Process ที่ถูกต้อง
+function structure() {
+  const v = store()?.get() ?? {}, o = v.org ?? {}, nm = (n: any) => n.name ?? v.teams?.[n.team]?.name ?? (n.key ? n.key : 'กล่อง'), by = Object.fromEntries((o.nodes ?? []).map((n: any) => [n.id, nm(n)]));
+  const boxes = (o.nodes ?? []).slice(0, 40).map((n: any) => ({ name: clip(nm(n), 60), detail: clip(n.text ?? (n.roles ?? []).join(', '), 200) }));
+  const links = (o.links ?? []).slice(0, 60).map((l: any) => clip(by[l.a] ?? '?', 40) + ' → ' + clip(by[l.b] ?? '?', 40));
+  return boxes.length ? { boxes, links } : undefined;
 }
 const SAY: Record<string, string> = { off: 'AI ยังปิดอยู่ เจ้าของเปิดได้ที่หน้าบัญชี', credits: 'credits ไม่พอ', plan: 'แพ็กเกจนี้ยังสร้างของใหม่ไม่ได้', budget: 'งบ AI เดือนนี้เต็มแล้ว', too_long: 'ข้อมูลยาวเกิน ลองลดไฟล์ใน Pool' };
 export function installReal() {
