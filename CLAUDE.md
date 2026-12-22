@@ -5,6 +5,32 @@
 ## สินค้าคืออะไร
 แพลตฟอร์มที่ Agentics (AI agents) หลายตัวทำงานร่วมกัน **คนเป็นผู้ควบคุม เช็ก และตัดสินใจ** · AI เสนอ คนอนุมัติ · ขายเป็นแพ็กเกจ credits
 
+## กติกาการพัฒนา (เจ้าของสั่ง 22 ธ.ค. 2026 · ใช้กับทุกงานใน repo นี้)
+**กฎเหล็ก**
+- ห้าม Mock Data หรือ Hardcoded Data ใน Production Path · ตัวจำลองมีได้เฉพาะใน `server/test/`
+- ห้าม API ที่ตอบสำเร็จโดยไม่มี Business Logic จริง · ต้องต่อฐานข้อมูลจริง
+- ทุก endpoint ต้องมี Authentication, Authorization (ผูก `account_id`), Validation และ Error Handling
+- ห้ามแก้ schema ข้าม migration · ไฟล์ใน `server/sql/` เพิ่มเลขถัดไป รันซ้ำได้ และลองบน Neon branch ก่อน production เสมอ
+
+**ลำดับ:** 1 Database → 2 Backend → 3 Testing → 4 Frontend (loading / empty / error) → 5 Production verification
+
+**ทุก Feature ต้องรายงาน:** Files changed · Database (migration ที่รันจริง) · API (endpoint + status code) · Testing (คำสั่ง + ผลจริง) · Build (ผลจริง) · Known issues · **ยังไม่ได้รันหรือทดสอบ ห้ามบอกว่าเสร็จ**
+
+**มาตรฐาน**
+- Stack: Next.js 16 · Node 22 · Postgres 17 (Neon) ผ่าน `pg` · Claude API · Vercel · ไม่เพิ่ม dependency ถ้าไม่จำเป็น
+- Database: ตารางขึ้นต้น `eco_` (Ecosystem) หรือ `qs_` (Quasar) · foreign key + `on delete cascade` · check constraint · index ทุก foreign key ที่ใช้ค้น · เปิด RLS ทุกตาราง
+- API: JSON · `401` ไม่ล็อกอิน · `403` ไม่มีสิทธิ์หรือ origin ผิด · `404` ไม่มีหรือไม่ใช่ของบัญชีนี้ · `400` ข้อมูลผิด · `409` ชนกัน · `429` ถี่เกิน · `502/503/504` ฝั่ง AI · error มี `say` เป็นภาษาไทยที่ผู้ใช้อ่านได้
+- Security: เก็บ key เป็น hash · ปิดข้อมูลส่วนตัวที่ server · Prompt อยู่ที่ server · ความลับอยู่ใน Vercel env เท่านั้น
+- Definition of Done: เทสต์ผ่านกับ Postgres จริง + `npm run build` ผ่าน + migration ลง production + ตรวจบนเว็บจริง + รายงานครบ 6 หัวข้อ
+
+## Quasar (`/quasar`) · สร้าง สอน และแบ่งปัน agent
+- บัญชี ฐานข้อมูล และ credits ชุดเดียวกับ Ecosystem · หน้า `app/quasar/route.ts` → `public/quasar/` (engine.js วาดตัวละคร + ตัวค้น · data.js กติกาและ Prompt ที่ server ใช้ร่วม · app.js หน้าจอ)
+- Server: `server/src/quasar/` api.ts (เส้นทาง + validation) · store.ts (SQL) · train.ts (เทรนทีละขั้น) · claude.ts (เรียก Claude ผ่าน `eco_ai_begin/end`) · SQL `008_quasar.sql`
+- เทรน: `POST agents/:id/train` แล้วเรียก `POST agents/:id/train/:run` ซ้ำจนจบ · ข้อสอบและคะแนนทำที่ server เท่านั้น · lease 75 วิ กันทำซ้อน · ปิดหน้าแล้วทำต่อได้
+- API ภายนอก: `GET|POST /api/quasar/v1/agent` ด้วย `Bearer hoose_ag_…` · สิทธิ์จริง = ของ key ∩ ของ agent · 30 ครั้ง/นาที
+- ใครใช้ AI ได้: `qs_settings.ai_plans` (ตอนนี้ `{owner}`) · เปิดเพิ่ม: `update qs_settings set ai_plans = '{owner,plus,ent}'` · ราคาใน `eco_ai_actions` แถว `qs_*`
+- โมเดล Sonnet 5.5 ทุกแพ็กเกจ · ตัวตั้งต้น 6 ตัวอยู่ในตาราง `qs_public_agents` ไม่ได้ฝังในโค้ด
+
 ## ระบบที่ขึ้นอยู่จริง
 | ส่วน | ที่อยู่ |
 |---|---|
@@ -39,7 +65,7 @@ server/
   sql/004_sources.sql    แหล่งข้อมูลที่เชื่อมจริง (ลิงก์, Webhook)
   sql/005_oauth.sql      token OAuth ที่เข้ารหัสแล้ว
   sql/007_ai_result.sql  ช่องเก็บคำตอบประชุมทีมใน eco_ai_calls
-  test/*.test.ts         18 เทสต์ (Postgres ในเครื่อง)
+  test/*.test.ts         34 เทสต์ (Postgres ในเครื่อง)
 scripts/build-proto.mjs  ตอน build: design/prototype/*.dc.html → public/proto/*.json + จุดต่อ AI จริง (HOOKS, TPL)
 design/prototype/        **ต้นฉบับหน้าตาทั้งหมด** แก้หน้าตาที่นี่ แล้ว build
 public/_blob/            โลโก้แอปที่ต้นแบบใช้ (ชื่อไฟล์ = id ในต้นแบบ + .png)
@@ -93,7 +119,7 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` `004` `005` `006` และ `007` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` `005` `006` `007` และ `008` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 ## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
 **ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/agent/think) · แก้ใหม่ (fix) · ตัวชมพูตอบคำถาม (ask) · ประชุมทีม (team) · AI เปิดแล้ว (เพดาน $50/เดือน)
