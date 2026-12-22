@@ -38,7 +38,7 @@ server/
   sql/003_app.sql        ผู้ใช้ session workspace สมาชิก eco_app_state
   sql/004_sources.sql    แหล่งข้อมูลที่เชื่อมจริง (ลิงก์, Webhook)
   sql/005_oauth.sql      token OAuth ที่เข้ารหัสแล้ว
-  sql/006_ai_result.sql  ช่องเก็บคำตอบประชุมทีมใน eco_ai_calls
+  sql/007_ai_result.sql  ช่องเก็บคำตอบประชุมทีมใน eco_ai_calls
   test/*.test.ts         18 เทสต์ (Postgres ในเครื่อง)
 scripts/build-proto.mjs  ตอน build: design/prototype/*.dc.html → public/proto/*.json + จุดต่อ AI จริง (HOOKS, TPL)
 design/prototype/        **ต้นฉบับหน้าตาทั้งหมด** แก้หน้าตาที่นี่ แล้ว build
@@ -93,7 +93,7 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` `004` `005` และ `006` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` `005` `006` และ `007` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 ## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
 **ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/agent/think) · แก้ใหม่ (fix) · ตัวชมพูตอบคำถาม (ask) · ประชุมทีม (team) · AI เปิดแล้ว (เพดาน $50/เดือน)
@@ -120,3 +120,25 @@ migration: รัน `server/sql/001` `003` `004` `005` และ `006` (ทุ�
   - Tokens are AES-256-GCM encrypted with `TOKEN_KEY` (set in Vercel; never change it).
   - Refresh is automatic. The Connect page pulls data again when it is older than 1 hour.
   - The owner sees the callback URL to register on each provider's card.
+
+## Round 22 Dec 2026 (evening)
+- Connect: customers never see setup instructions. Providers that aren't set up show "เร็วๆ นี้". The owner-only `<Setup>` panel at the bottom lists each app's console, callback URL and env names. One Google OAuth client serves both Drive/Calendar and Login (it needs 2 redirect URIs).
+- Structure: right-clicking a node deletes it. A capture-phase contextmenu listener runs before the guard menu. Undo with "ย้อนกลับ".
+- Guard:
+  - Menu options: lock now; lock for 30 min / 2 h / until end of day (`until`, auto-unlock checked every 10 s); "+ เลือกไว้" picks several boxes and locks them together.
+  - Reset passcode: `__ecoGuardReset` → logout → login again → `/api/auth/fresh` (session less than 5 min old) → clears `lock` and `locks` → opens the set-passcode dialog.
+- Effects: `celebrate()` now also does a 🎉 emoji burst. `eco-yay` event shows confetti plus a toast. `watch()` fires on: new workspace, AI done, Library save, team output, new process/team, passcode set.
+- Live dashboard (app/x/Live.tsx, portal into Main):
+  - SSE `/api/live?ws=` sends every 3 s and reconnects every 50 s.
+  - Webhook data shows within 3 s.
+  - OAuth sources are pulled every 2 min while the dashboard is open.
+  - New items flash the card and push a note to the bell.
+- Notifications: `hello()` sends Agentics welcome notes on first entry (per user per device) and a welcome-back note once per session.
+- Onboarding: `/start` (create workspace via `/api/start`, or join with a Party Code). `[page]` redirects there when the account has no workspace.
+- Party (sql 006, lib/party.ts):
+  - Spaces with members live in `eco_shared_space` (data, ver).
+  - Client space id is `p_<hash>` with `shared: true`.
+  - PUT /api/state sends `vers`; a write whose base ver is stale is rejected and the server copy wins.
+  - Clients poll `/api/shared` every 5 s.
+  - Party codes come from each space's `join` field and are registered on save.
+- Google login: `/api/auth/google` + callback (openid email profile; email must be verified). New accounts go to /start. Needs `OAUTH_GOOGLE_ID` / `OAUTH_GOOGLE_SECRET`.
