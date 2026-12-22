@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/build-proto.mjs && next build",
     "start": "next start",
     "test": "node --test server/test/*.test.ts",
     "check": "node server/scripts/check-claude.ts"

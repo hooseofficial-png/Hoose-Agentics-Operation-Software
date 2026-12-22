@@ -10,12 +10,13 @@ const SAY: Record<string, string> = { off: 'เจ้าของยังไม
 export async function POST(req: Request) {
   const g = await guard(req, true); if (g.res) return g.res; const u = g.user;
   const b = await body(req), action = String(b.action ?? ''), text = String(b.text ?? '').slice(0, 8000), rid = String(b.requestId ?? '');
-  if (!ACTIONS.some((a) => a.id === action) || !/^[\w-]{8,64}$/.test(rid)) return json({ error: 'bad_request' }, 400);
+  if (!(ACTIONS.some((a) => a.id === action) || action === 'fix') || !/^[\w-]{8,64}$/.test(rid)) return json({ error: 'bad_request' }, 400);
   const keys: string[] = Array.isArray(b.pool) ? b.pool.filter((k: unknown) => typeof k === 'string').slice(0, 12) : [];
   const clientIds: string[] = Array.isArray(b.clients) ? b.clients.filter((k: unknown) => typeof k === 'string').slice(0, 5) : [];
   const ws = await one('select id, name from eco_workspaces where id = $1', [u.workspace]);
   const clients = clientIds.length ? await all('select name from eco_clients where workspace_id = $1 and id = any($2::uuid[])', [u.workspace, clientIds]) : [];
-  const context = { workspace: ws?.name, agents: AGENTS.filter((a) => keys.includes(a.key)).map(({ key, name, role, duty }) => ({ key, name, role, duty })), clients: clients.map((c) => c.name) };
+  const proto = b.proto && typeof b.proto === 'object' ? b.proto : null;
+  const context = proto ? { workspace: ws?.name, ...proto } : { workspace: ws?.name, agents: AGENTS.filter((a) => keys.includes(a.key)).map(({ key, name, role, duty }) => ({ key, name, role, duty })), clients: clients.map((c) => c.name) };
   const r: any = await think(db, process.env as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: u.workspace, action: action as Action, text, context });
   return r.ok ? json(r) : json({ error: r.reason, say: SAY[r.reason] ?? 'ทำไม่สำเร็จ' }, HTTP[r.reason] ?? 502);
 }

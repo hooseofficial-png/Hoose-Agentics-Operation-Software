@@ -32,3 +32,9 @@ create table if not exists eco_members (
   primary key (workspace_id, account_id)
 );
 -- เปิด AI ไว้หลังเจ้าของใส่ key แล้ว · งบรวมต่อเดือนตั้งที่ eco_ai_settings.month_cap_usd
+-- ข้อมูลหน้าจอทั้งหมดของบัญชี (Workspaces, Agents, Pool, Library ฯลฯ ตามรูปแบบต้นแบบ)
+create table if not exists eco_app_state (
+  account_id uuid primary key references eco_accounts on delete cascade,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
