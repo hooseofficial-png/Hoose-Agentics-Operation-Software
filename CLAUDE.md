@@ -1,0 +1,99 @@
+# HOOSE Ecosystem · คู่มือสำหรับ Claude Code และทีม
+
+อ่านไฟล์นี้ก่อนแก้ทุกครั้ง · ตอบเจ้าของเป็นภาษาไทย สั้น ตรง · เจ้าของ: HOOSE Official (zhoujirapat@gmail.com)
+
+## สินค้าคืออะไร
+แพลตฟอร์มที่ Agentics (AI agents) หลายตัวทำงานร่วมกัน **คนเป็นผู้ควบคุม เช็ก และตัดสินใจ** · AI เสนอ คนอนุมัติ · ขายเป็นแพ็กเกจ credits
+
+## ระบบที่ขึ้นอยู่จริง
+| ส่วน | ที่อยู่ |
+|---|---|
+| เว็บ | https://hoose-ecosystem.vercel.app (Vercel team `hooseofficial`, project `hoose-ecosystem`, ภูมิภาค sin1) |
+| Deploy | push เข้า `main` ของ repo นี้ → Vercel build และขึ้นเอง |
+| ฐานข้อมูล | Neon project `hoose-ecosystem` (id `spring-hall-64029453`, aws-ap-southeast-1, Postgres 17) |
+| ตัวแปรบน Vercel | `DATABASE_URL`, `ANTHROPIC_API_KEY`, `OWNER_EMAIL` · **ห้ามใส่ค่าในโค้ดหรือแชต** |
+| ต้นแบบหน้าตา | https://claude.ai/artifact/DAgyaKvBHw43JBJ1X4ukqC (Design canvas) = `design/prototype/` |
+
+## โครงไฟล์
+```
+app/
+  [page]/page.tsx        หน้าแอปทุกหน้า: /Main.dc.html /Sandbox.dc.html ... (ต้องล็อกอิน)
+  x/runtime.tsx          ตัวแสดงผลต้นแบบ: อ่าน .dc.html → React (ของเราเอง ไม่ใช้ runtime ของ Anthropic)
+  x/sync.ts              ซิงก์ข้อมูลหน้าจอกับ server (/api/state) และ credits จริง
+  x/real.ts              สะพานไป AI จริง (window.__ecoReal: make / fix / ask)
+  x/Proto.tsx            โหลดหน้า: sync → real → prepare → render
+  login/page.tsx         สมัคร / เข้าสู่ระบบ (หน้าเดียวที่ไม่ได้มาจากต้นแบบ)
+  logout/route.ts
+  api/state              GET ข้อมูลบัญชี + credits · PUT/POST เก็บ (sendBeacon ใช้ POST)
+  api/ai                 ทุกงาน AI → server/src/brain.ts
+  api/admin/ai           เฉพาะเจ้าของ: ตรวจการเชื่อม Claude, เปิด/ปิด AI, เพดานงบ
+  api/auth/*, api/usage, api/clients, api/outcomes   (ชุดระยะ 1 ยังใช้ได้)
+lib/        db.ts (pg Pool) · auth.ts (scrypt, session cookie) · http.ts (guard, same-origin) · agents.ts
+server/
+  src/brain.ts           สมอง AI: เลือกโมเดล, prompt caching, JSON schema, จอง/หัก/คืน credits
+  src/recommend.ts       อัลกอริทึมแนะนำของใน Pool (ไม่ใช้ LLM)
+  sql/001_ai_credits.sql แพ็กเกจ credits การเรียก AI ลูกค้า ผลงาน
+  sql/002_rnd_draft.sql  ร่าง R&D (ยังไม่ใช้จริง)
+  sql/003_app.sql        ผู้ใช้ session workspace สมาชิก eco_app_state
+  test/*.test.ts         18 เทสต์ (Postgres ในเครื่อง)
+scripts/build-proto.mjs  ตอน build: design/prototype/*.dc.html → public/proto/*.json + จุดต่อ AI จริง (HOOKS, TPL)
+design/prototype/        **ต้นฉบับหน้าตาทั้งหมด** แก้หน้าตาที่นี่ แล้ว build
+public/_blob/            โลโก้แอปที่ต้นแบบใช้ (ชื่อไฟล์ = id ในต้นแบบ + .png)
+docs/ research/          เอกสารทีม และ R&D
+```
+
+## หลักการทำงานของหน้าตา (สำคัญที่สุด)
+- **ต้นแบบคือแหล่งจริง** ห้ามเขียนหน้าใหม่แยก ถ้าจะเปลี่ยนหน้าตาให้แก้ `design/prototype/*.dc.html` แล้ว `npm run build`
+- แม่แบบ: `<x-dc>` มี `<helmet>` (style/link) + HTML ที่มีช่อง `{{a.b}}` (อ่านทีละจุดเท่านั้น), `<sc-for list as>`, `<sc-if value>`, `<dc-import name="X" kebab-props>` · สคริปต์ `<script type="text/x-dc">` มีโค้ดร่วม + `class Component extends DCLogic { renderVals() }`
+- ค่าใน `{{}}` เป็นค่าดิบเมื่ออยู่เดี่ยวๆ (ฟังก์ชัน, boolean), ถ้าปนข้อความจะต่อเป็นสตริง · `style` แปลงเป็น object · input ที่ไม่มี onChange ใช้ defaultValue
+- เชื่อมของจริงด้วย **hook ตอน build** (`scripts/build-proto.mjs`): หาข้อความในสคริปต์ต้นแบบแล้วต่อท้ายด้วย `window.__ecoReal?.xxx(...)` · หาไม่เจอ build ต้องล้ม (ตั้งใจ) เพื่อไม่ให้หลุดเงียบ
+
+## โครงข้อมูล (data structures)
+**ฝั่งหน้าจอ** (localStorage `hoose-eco-v3`, ซิงก์ไป `eco_app_state.data` ต่อบัญชี):
+```
+{ cur, list: [{id,name,kind}], spaces: { [wsId]: Space } }
+Space = { assets[], folders[], data[], mem{}, flows{}, shelf[], rank{}, org{id,name,nodes[],links[]}, teams{}, mind{}, outs[],
+          meet, lab, access{}, rules{}, off{}, reps[], trash[], swept, members[], jobs[], skip{}, run, pending[], go, plan,
+          jan, links[], chat{open,msgs[]}, notes[], sources[], desk[], sfold[], care{}, lock?, locks[], join?, joined?, sessions? }
+asset = { id, kind: deck|contract|scope|template|flow|agent, name, prompt, parts[{key,name,note}], refs[], body[{t,p,who,ref}],
+          vers[{body,extra,refs,why}], cur, ver, client, folder, proc, chain, ai: run|done|fail, ... }
+```
+- `page:hoose-acct` = `{plan, used{[plan]:n}, log[], pack[]}` · แอปจริงเขียนทับ plan/used จาก server ทุกครั้งที่เปิดและหลังใช้ AI
+- `eco-owner` = id ผู้ใช้ของข้อมูลในเบราว์เซอร์ · เปลี่ยนบัญชีแล้วล้างของเก่าก่อน
+
+**ฝั่ง server** (Postgres): `eco_plans`, `eco_accounts(credits_left, plan_until)`, `eco_ai_actions(credits, max_in, max_out)`, `eco_ai_calls`, `eco_ai_settings(enabled, month_cap_usd)`, `eco_users`, `eco_user_sessions(token_hash)`, `eco_workspaces`, `eco_members`, `eco_app_state`, `eco_clients`, `eco_outcomes`, `eco_outcome_rounds` · RLS เปิดทุกตาราง (แอปต่อด้วย owner role)
+
+## อัลกอริทึมหลัก
+- **Credits แบบไม่มีวันติดลบ:** `eco_ai_begin` ล็อก advisory → ตรวจซ้ำ/แพ็กเกจ/credits/งบรวมเดือน → หักและจองงบใน transaction เดียว · `eco_ai_end` เก็บต้นทุนจริง ถ้าไม่สำเร็จคืน credits
+- **เพดานต้นทุน:** `(max_in × ราคาเขียน cache + max_out × ราคาออก) / credits ≤ $0.004` (บังคับในเทสต์) → 1 credit ≤ 0.136 บาท
+- **เลือกโมเดล:** ask/act/train/client_sum → Haiku 5.5 · งานคิด/สร้าง → Sonnet 5.5 · เจ้าของ → Opus 5.5
+- **Prompt caching:** กฎ → งานนี้ → `<context>` → ไฟล์ REF → คำขอ · คุ้มเมื่อใช้ซ้ำใน 5 นาที > 26%
+- **ปิดบังข้อมูล:** อีเมล เบอร์โทร เลขยาว 13–16 หลัก ก่อนส่ง Claude ทุกครั้ง (`mask`)
+- **แนะนำของใน Pool:** PMI⁺ คู่ที่ใช้ร่วม + Thompson sampling Beta + ความใหม่ (ครึ่งชีวิต 14 วัน) + ลูกศรในโครงสร้าง (`server/src/recommend.ts`)
+- **ลำดับทีม:** `chainOf` / `orderTeams` เรียงตามลูกศร "ส่งงานต่อ" ในโครงสร้าง
+- **ยาม:** อยู่ทีละหน้า ยืนบนขอบกล่อง ตรวจข้อมูลลับในกล่องที่ผ่าน · คลิกขวาล็อกกล่อง (เจ้าของ Workspace เท่านั้น) · Passcode = 6 หน้าจาก 10 หน้ายาม (≥3 หน้าต่างกัน) hash SHA-256 ในต้นแบบ → ตัวจริงต้อง argon2id ที่ server + จำกัดการลองผิด
+- **บันได Janitor:** ขาลงใช้บันไดเฉพาะเมื่อพื้นถัดไปชิดขอบล่างกล่อง ≤16px · ก้าวออกแล้วหยุดดึงบันไดเก็บ
+
+## กติกาของเจ้าของ (ห้ามฝ่า)
+- หน้าตา V1 สะอาด: การ์ดขาว เส้น #ECECF0 มุม 20 · ม่วง #6E56CF · ปุ่มดำ #18181B · ตัวละคร ≤ 20% ของหน้า · อุปกรณ์ตัวละครละไม่เกิน 1 ชิ้น
+- Janitor และยามเป็น pixel ห้ามวาร์ป · เฉพาะ Chief อยู่หน้า Overview · ทุก Process ต้องมีคนรับผิดชอบ
+- ข้อมูลต้องลับ: ปิดบังก่อนส่ง AI · Workspace แยกกัน · **ห้ามขอ/พิมพ์/เก็บ API key หรือรหัสผ่านในแชตหรือในหน้า** · key อยู่ใน Vercel env เท่านั้น
+- ห้าม push ไป `hooseofficial-png/Hooseofficialtech` (public และ deploy แอปหลักอัตโนมัติ)
+- แพ็กเกจ: เริ่มต้น 0 บาท 100 credits ครั้งเดียว (จำกัดฟังก์ชัน) · Plus 599 บาท/เดือน 1,000 · Enterprise 1,490 บาท/เดือน 2,500 · Full Option = เจ้าของ ใช้ API ตัวเอง
+
+## ทำงานในเครื่อง
+```bash
+npm install
+npm run build                       # สร้าง public/proto + next build
+TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
+DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
+```
+migration: รัน `server/sql/001` และ `003` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+
+## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
+**ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/agent/think) · แก้ใหม่ (fix) · ตัวชมพูตอบคำถาม (ask)
+**ยังเป็นกฎจากต้นแบบ:** ประชุมทีม (team), Janitor แก้ปัญหา, เทรน Agent (train), สรุปลูกค้า (client_sum), ตัวชมพูลงมือทำ (act)
+**ข้อมูลตั้งต้นเป็นตัวอย่าง:** Overview ปัญหา My jobs Integrations
+**ยังไม่มี:** ชำระเงิน (Plus/Enterprise), เชิญสมาชิกเข้า Workspace จริง (ตอนนี้ข้อมูลอยู่ต่อบัญชี), Passcode ฝั่ง server, อัปโหลดไฟล์ลงที่เก็บจริง, เชื่อม Claude Code ของลูกค้าผ่าน MCP, โดเมนจริง, Vercel Pro ก่อนเก็บเงิน
+
+**แผน: ฟีเจอร์ตามที่ผู้ใช้เลือก** — เปิดทีละโมดูลต่อ Workspace (ตาราง `eco_features(workspace_id, key, on, at)`) · หน้าตาที่ยังไม่เปิดแสดงเป็นกล่องเส้นประ "เปิดใช้" แทนข้อมูลตัวอย่าง · ลำดับแนะนำ: 1 ล้างข้อมูลตัวอย่างสำหรับผู้ใช้ใหม่ 2 ประชุมทีม/เทรน/สรุปลูกค้าด้วย Claude 3 เชิญสมาชิก + Workspace ร่วม 4 ชำระเงิน 5 เชื่อมแอปภายนอก
