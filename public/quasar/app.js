@@ -26,7 +26,7 @@ const aiErr = e => e?.name === 'AbortError' ? 'หยุดแล้ว' : e?.sa
 class ApiErr extends Error { constructor(status, d) { super(d?.say || d?.error || 'ระบบขัดข้อง'); this.status = status; this.code = d?.error; this.say = d?.say || (status >= 500 ? 'ระบบขัดข้อง ลองใหม่อีกครั้ง' : 'ทำไม่สำเร็จ'); } }
 async function api(method, path, body, signal) {
   let r; try { r = await fetch('/api/quasar/' + path, { method, signal, headers: body ? { 'content-type': 'application/json' } : {}, body: body && JSON.stringify(body) }); } catch (e) { if (e.name === 'AbortError') throw e; throw new ApiErr(0, { error: 'network', say: 'ต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง' }); }
-  if (r.status === 401) { location.href = '/login?next=/quasar'; throw new ApiErr(401, { say: 'ต้องเข้าสู่ระบบใหม่' }); }
+  if (r.status === 401) { location.href = '/login?next=/ghola'; throw new ApiErr(401, { say: 'ต้องเข้าสู่ระบบใหม่' }); }
   const d = await r.json().catch(() => null); if (!r.ok) throw new ApiErr(r.status, d); if (!d) throw new ApiErr(502); return d;
 }
 const askAi = (job, b, signal) => api('POST', 'ai/' + job, { rid: crypto.randomUUID(), ...b }, signal);
@@ -56,7 +56,7 @@ const idx = {}; // ดัชนีค้นความรู้ สร้าง
 const chunks = id => [...(S.know[id] || []).flatMap(chunk), ...setChunks(agentOf(id))];
 function finder(id) { const k = S.know[id] || [], key = k.map(x => x.id).join() + setsOf(agentOf(id)).map(x => x + (setBy(x).at || '')).join(); if (idx[id]?.key !== key) idx[id] = { key, f: AG.makeIndex(chunks(id)) }; return idx[id].f; }
 
-function logout() { location.href = '/logout?next=quasar'; }
+function logout() { location.href = '/logout?next=ghola'; }
 // บัญชีเดียวกับ QUARK: นับการใช้งานจากทุกแท็บของทั้งสองแอป (eco-active) ไม่งั้นแท็บนี้ที่เปิดทิ้งไว้จะพาอีกแอปหลุดไปด้วย
 const activeAt = t => { try { if (t) localStorage.setItem('eco-active', t); return +localStorage.getItem('eco-active') || 0; } catch { return 0; } };
 let idleT; const idleWait = ms => { clearTimeout(idleT); const m = S.profile?.idle ?? 30; if (S.open && m) idleT = setTimeout(() => { const left = activeAt() + m * 6e4 - Date.now(); S.train?.on ? idleReset() : left > 1000 ? idleWait(left) : logout(); }, ms ?? m * 6e4); }, idleReset = () => { activeAt(Date.now()); idleWait(); };
@@ -273,7 +273,7 @@ async function addSrc() {
 
 /* ---------- API Keys: เห็น key เต็มครั้งเดียว เก็บแค่ hash ---------- */
 const live = k => !k.off && (!k.exp || k.exp > Date.now());
-const scN = x => x === '*' ? 'ทุกความสามารถ' : scopeName(x), snippet = k => `<script type="module" src="${location.origin}/quasar/embed.js" data-key="${k}"></` + 'script>';
+const scN = x => x === '*' ? 'ทุกความสามารถ' : scopeName(x), snippet = k => `<script type="module" src="${location.origin}/ghola/embed.js" data-key="${k}"></` + 'script>';
 async function makeKey(a, name, o) { // o = { scopes, days } หรือ { origins, cap, days } สำหรับหน้าเว็บ
   let r; try { if (await flush(a) === false) return; r = await api('POST', `agents/${a.id}/keys`, { name, ...o }); } catch (e) { return toast(aiErr(e)); } const k = r.secret, page = !!o.origins; a.keys = r.keys; if (S.view === 'labs') sec('api');
   const d = $('#keyDlg'); d.innerHTML = `<div class="look">${pic(a)}<div><h2>${esc(a.name)}</h2><p class="mut">${esc(name)}${page ? ' · ' + esc(o.origins.join(', ')) : ''}</p></div></div>${page ? `<textarea id="secret" readonly aria-label="โค้ดฝังหน้าเว็บ" class="code sm">${esc(snippet(k))}</textarea>` : `<input id="secret" readonly aria-label="API Key" value="${k}">`}<p>แสดงครั้งเดียว ${page ? 'วางก่อน &lt;/body&gt;' : 'วางใน QUARK › Agents › Import › API key หรือใน server ของคุณ'}</p><div class="row"><button class="go" data-a="keyCopy">คัดลอก</button><button data-a="keyDone">เก็บแล้ว</button></div>`; paint(d); if (!d.open) d.showModal(); if (name === 'หลัก') { party(); d.classList.add('hop'); } else { d.classList.remove('hop'); party($('#secret')); }
@@ -460,7 +460,7 @@ function account(M) {
   ${block('ความปลอดภัย', 'ออกจากระบบเองเมื่อไม่ได้ใช้งาน', `<div class="opts">${Object.entries(IDLE).map(([k, n]) => `<button data-a="acIdle" data-v="${k}" aria-pressed="${+k === (p.idle ?? 30)}">${n}</button>`).join('')}</div>`)}
   ${block('API Keys', '', keys.map(({ a, k }) => `<div class="file"><span>${esc(a.name)} · ${esc(k.name)} <span class="mut">••••${esc(k.last4)}</span><small>${live(k) ? k.scopes.length + ' สิทธิ์ · ใช้งานได้' : k.off ? 'ยกเลิกแล้ว' : 'หมดอายุแล้ว'}</small></span>${live(k) ? `<button class="link" data-a="acKey" data-v="${a.id}|${esc(k.id)}">ยกเลิก</button>` : ''}</div>`).join('') || '<p class="mut">ยังไม่มี key</p>')}
   ${block('การแสดงผล', '', `<div class="opts"><button data-a="bg" data-v="white" aria-pressed="${document.body.dataset.bg === 'white'}">ขาว</button><button data-a="bg" data-v="black" aria-pressed="${document.body.dataset.bg === 'black'}">ดำ</button></div>`)}
-  ${block('ข้อมูลของคุณ', `${S.agents.length} agent ในบัญชี`, `<div><button data-a="acExport">ดาวน์โหลดข้อมูลทั้งหมด</button></div>${D ? `<form id="fDel" class="stack"><p>จะลบ agent ข้อมูลที่ใส่ ชุดข้อมูล key และตัวที่แบ่งปันใน Community ทั้งหมด กู้คืนไม่ได้ บัญชี QUARK ยังอยู่</p><label class="f" for="acDel">พิมพ์ ลบข้อมูล เพื่อยืนยัน<input id="acDel" autocomplete="off" required></label><div class="row"><button class="bad">ลบถาวร</button><button type="button" data-a="acDelNo">ยกเลิก</button></div></form>` : '<div><button class="bad" data-a="acDelAsk">ลบข้อมูล Quasar ทั้งหมด</button></div>'}`)}`; paint(M);
+  ${block('ข้อมูลของคุณ', `${S.agents.length} agent ในบัญชี`, `<div><button data-a="acExport">ดาวน์โหลดข้อมูลทั้งหมด</button></div>${D ? `<form id="fDel" class="stack"><p>จะลบ agent ข้อมูลที่ใส่ ชุดข้อมูล key และตัวที่แบ่งปันใน Community ทั้งหมด กู้คืนไม่ได้ บัญชี QUARK ยังอยู่</p><label class="f" for="acDel">พิมพ์ ลบข้อมูล เพื่อยืนยัน<input id="acDel" autocomplete="off" required></label><div class="row"><button class="bad">ลบถาวร</button><button type="button" data-a="acDelNo">ยกเลิก</button></div></form>` : '<div><button class="bad" data-a="acDelAsk">ลบข้อมูล GHOLA ทั้งหมด</button></div>'}`)}`; paint(M);
 }
 async function setProfile(d) { try { S.profile = { ...S.profile, ...(await api('PUT', 'profile', d)).me }; who(); return true; } catch (e) { toast(aiErr(e)); } }
 async function accSubmit(f) {
@@ -470,7 +470,7 @@ async function accSubmit(f) {
     if (f.id === 'fDel') {
       if ($('#acDel').value.trim() !== 'ลบข้อมูล') return toast('พิมพ์คำว่า ลบข้อมูล ให้ตรง'); S.train?.ctl.abort(); Object.values(pend).forEach(clearTimeout); Object.keys(pend).forEach(k => delete pend[k]); failed.clear();
       try { await api('DELETE', 'profile', { confirm: 'ลบข้อมูล' }); } catch (e) { return toast(aiErr(e)); }
-      Object.assign(S, { accDel: false, view: 'labs', cur: null, draft: null, set: null, col: null, talk: {}, undo: null, idea: '' }); S.draft = fresh(); S.know = { [S.draft.id]: [] }; await reload(); subLib(); toast('ลบข้อมูล Quasar แล้ว');
+      Object.assign(S, { accDel: false, view: 'labs', cur: null, draft: null, set: null, col: null, talk: {}, undo: null, idea: '' }); S.draft = fresh(); S.know = { [S.draft.id]: [] }; await reload(); subLib(); toast('ลบข้อมูล GHOLA แล้ว');
     }
   } finally { b.disabled = false; }
 }

@@ -1,4 +1,4 @@
-// ฐานข้อมูลของ Quasar: ทุกคำสั่งผูกกับ account_id ของผู้ที่ล็อกอิน
+// ฐานข้อมูลของ GHOLA: ทุกคำสั่งผูกกับ account_id ของผู้ที่ล็อกอิน
 import type pg from 'pg';
 import { AG } from '../../../public/quasar/engine.js';
 import { norm, chunk, rowChunks, meta, SCOPES, type Agent } from './core.ts';

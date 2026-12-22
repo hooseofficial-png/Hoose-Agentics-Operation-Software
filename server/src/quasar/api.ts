@@ -1,4 +1,4 @@
-// API ของ Quasar ทั้งหมด (ตัวรับ HTTP อยู่ที่ app/api/quasar) · ไม่ผูกกับ Next จึงทดสอบกับ Postgres จริงได้ตรง ๆ
+// API ของ GHOLA ทั้งหมด (ตัวรับ HTTP อยู่ที่ app/api/quasar) · ไม่ผูกกับ Next จึงทดสอบกับ Postgres จริงได้ตรง ๆ
 import { randomBytes, createHash } from 'node:crypto';
 import { AG } from '../../../public/quasar/engine.js';
 import { norm, buildPrompt, clean, hide, str, meta, WORK, SITS, PEOPLE, GROUPS, HATS, OUTFITS, TOOLS, EXTRAS, AXES, COLORS, SKILLS, MODSK, SETMAX } from './core.ts';
@@ -106,7 +106,7 @@ async function pubAgent({ db, u, p, b }: C) {
 }
 async function unpubAgent({ db, u, p }: C) { const r = await db.query('delete from qs_public_agents where agent_id = $1 and account_id = $2', [id(p[1]), u.id]); if (!r.rowCount) throw new Err(404, 'not_found', 'ตัวนี้ไม่ได้เป็น Public'); return ok({ ok: true }); }
 async function community({ db, u }: C) {
-  const A = (await db.query(`select p.id, p.account_id, p.spec, p.score, p.published_at, coalesce(f.handle, 'Quasar') as by, (select count(*)::int from qs_reactions r where r.public_id = p.id and kind = 'like') as likes, (select count(*)::int from qs_reactions r where r.public_id = p.id and kind = 'copy') as copies, exists (select 1 from qs_reactions r where r.public_id = p.id and kind = 'like' and r.account_id = $1) as liked from qs_public_agents p left join qs_profiles f on f.account_id = p.account_id order by p.published_at desc limit 300`, [u.id])).rows;
+  const A = (await db.query(`select p.id, p.account_id, p.spec, p.score, p.published_at, coalesce(f.handle, 'GHOLA') as by, (select count(*)::int from qs_reactions r where r.public_id = p.id and kind = 'like') as likes, (select count(*)::int from qs_reactions r where r.public_id = p.id and kind = 'copy') as copies, exists (select 1 from qs_reactions r where r.public_id = p.id and kind = 'like' and r.account_id = $1) as liked from qs_public_agents p left join qs_profiles f on f.account_id = p.account_id order by p.published_at desc limit 300`, [u.id])).rows;
   const D = (await db.query("select p.dataset_id, p.account_id, p.name, p.descr, p.rows, p.published_at, coalesce(f.handle, 'ไม่ระบุ') as by from qs_public_datasets p left join qs_profiles f on f.account_id = p.account_id order by p.published_at desc limit 100")).rows;
   return ok({ agents: A.map((x) => ({ key: x.id, mine: x.account_id === u.id, uid: x.account_id ? sha(x.account_id).slice(0, 12) : 'quasar', by: x.by, score: x.score ?? 0, likes: x.likes, copies: x.copies, liked: x.liked, a: { ...norm({ ...x.spec, id: x.account_id ? x.id : 'tpl' + sha(x.id).slice(0, 8) }), at: ms(x.published_at) } })),
     sets: D.map((x) => ({ id: x.dataset_id, key: 'pub.' + x.dataset_id, mine: x.account_id === u.id, by: x.by, name: x.name, desc: x.descr, at: ms(x.published_at), ...meta(x.rows) })) });
@@ -197,7 +197,7 @@ async function getLinks({ db, u }: C) { // ให้ QUARK อัปเดตช
 export async function brainFor(db: Pool, account: string, link: unknown, text: string, at: string): Promise<{ brain: any } | { off: string }> {
   if (!UUID.test(String(link))) return { off: 'ลิงก์ไม่ถูกต้อง' };
   const k = (await db.query('select k.id, k.agent_id, k.scopes from qs_links l join qs_agent_keys k on k.id = l.key_id where l.id = $1 and l.account_id = $2 and k.revoked_at is null and (k.expires_at is null or k.expires_at > now())', [link, account])).rows[0], o = k && await ownerOf(db, k.agent_id); if (!o) return { off: 'key ถูกยกเลิกหรือหมดอายุ' };
-  const a = await agent(db, o.id, k.agent_id); if (!a.active) return { off: 'ปิดใช้งานอยู่ใน Quasar' };
+  const a = await agent(db, o.id, k.agent_id); if (!a.active) return { off: 'ปิดใช้งานอยู่ใน GHOLA' };
   const can = grant(k.scopes, a), know = can.includes('ws:read') ? (await brain(db, a.id)).ctx(text, 3) : ''; await place(db, k.id, 'QUARK · ' + (at || 'Workspace')); await db.query('update qs_agents set uses = uses + 1 where id = $1', [a.id]);
   return { brain: { role: a.role, rules: a.rules, voice: a.voice, lessons: a.train.lessons, knowledge: know } };
 }
@@ -219,7 +219,7 @@ const R: [string, RegExp, (c: C) => Promise<Res>][] = [
   ['GET', /^community$/, community], ['GET', /^community\/sets\/[^/]+$/, pubRows], ['PUT', /^community\/react$/, react],
   ['POST', /^ai\/[a-z]+$/, async (c) => { const f = Object.hasOwn(AI, c.p[1]) ? AI[c.p[1]] : null; if (!f) throw new Err(404, 'not_found', 'ไม่รู้จักคำสั่งนี้'); await gate(c); return f(c); }],
 ];
-const fault = (e: any): Res => { if (e instanceof Err) return { status: e.status, body: { error: e.code, say: e.message } }; console.error('[quasar]', e); return { status: 500, body: { error: 'server', say: 'ระบบขัดข้อง ลองใหม่อีกครั้ง' } }; };
+const fault = (e: any): Res => { if (e instanceof Err) return { status: e.status, body: { error: e.code, say: e.message } }; console.error('[ghola]', e); return { status: 500, body: { error: 'server', say: 'ระบบขัดข้อง ลองใหม่อีกครั้ง' } }; };
 const scrub = (b: any) => { const t = JSON.stringify(b ?? {}); return t.includes('\\u0000') ? JSON.parse(t.replace(/(?<!\\)((?:\\\\)*)\\u0000/g, '$1')) : b ?? {}; }; // Postgres ไม่รับอักขระ NUL
 export async function handle(db: Pool, env: Env, u: User, method: string, path: string[], q = new URLSearchParams(), b: any = {}): Promise<Res> {
   try { const s = path.join('/'), hit = R.filter((r) => r[1].test(s)), r = hit.find((x) => x[0] === method); if (!r) return hit.length ? { status: 405, body: { error: 'method', say: 'ใช้คำสั่งนี้ไม่ได้' } } : { status: 404, body: { error: 'not_found', say: 'ไม่พบหน้านี้' } }; return await r[2]({ db, env, u, b: scrub(b), q, p: path }); } catch (e) { return fault(e); }

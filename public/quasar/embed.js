@@ -1,7 +1,7 @@
-/* ฝัง agent จาก Quasar ในหน้าเว็บ: <script type="module" src="https://…/quasar/embed.js" data-key="hoose_pk_…"></script>
+/* ฝัง agent จาก GHOLA ในหน้าเว็บ: <script type="module" src="https://…/ghola/embed.js" data-key="hoose_pk_…"></script>
    ดึงหน้าตา ความสามารถ และโค้ดล่าสุดจาก Lab ทุกครั้งที่เปิดหน้า */
 import { AG } from './engine.js';
-const tag = document.querySelector('script[src*="/quasar/embed.js"][data-key]'), KEY = tag?.dataset.key, API = new URL('/api/quasar/v1/agent', import.meta.url).href;
+const tag = document.querySelector('script[src*="/embed.js"][data-key]'), KEY = tag?.dataset.key, API = new URL('/api/ghola/v1/agent', import.meta.url).href;
 const call = async (method, body) => { let r; try { r = await fetch(API, { method, headers: { authorization: 'Bearer ' + KEY, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) }); } catch { throw Error('เชื่อมต่อ agent ไม่ได้ ตรวจว่าเว็บนี้อยู่ในรายการที่อนุญาต'); } const d = await r.json(); if (!r.ok) throw Error(d.error); return d; };
 const el = (t, css, text) => { const e = document.createElement(t); e.style.cssText = css; if (text) e.textContent = text; return e; };
 function chatBox(a) { // Agentics: ปุ่มหน้าตัวละคร กดแล้วคุย
@@ -15,9 +15,9 @@ function chatBox(a) { // Agentics: ปุ่มหน้าตัวละคร
 }
 async function start() {
   const a = await call('GET'); if (a.kind !== 'mod') return chatBox(a);
-  const host = document.querySelector(tag.dataset.host || '#quasar') || document.body.appendChild(el('div', 'position:fixed;left:0;right:0;bottom:0;height:0;z-index:2147483000'));
-  const mod = new AG.AgentMod(host, a, { onAsk: async ({ question }) => (await call('POST', { input: question })).output, onEvent: e => dispatchEvent(new CustomEvent('quasar', { detail: e })) });
-  for (const c of a.code) try { await (0, eval)(`(async (mod, host, ask) => {\n${c.code}\n})`)(mod, host, async t => (await call('POST', { input: t })).output); } catch (e) { console.error(`[quasar] โค้ด ${c.name}:`, e); }
-  window.quasar = mod;
+  const host = document.querySelector(tag.dataset.host || '#ghola') || document.body.appendChild(el('div', 'position:fixed;left:0;right:0;bottom:0;height:0;z-index:2147483000'));
+  const mod = new AG.AgentMod(host, a, { onAsk: async ({ question }) => (await call('POST', { input: question })).output, onEvent: e => dispatchEvent(new CustomEvent('ghola', { detail: e })) });
+  for (const c of a.code) try { await (0, eval)(`(async (mod, host, ask) => {\n${c.code}\n})`)(mod, host, async t => (await call('POST', { input: t })).output); } catch (e) { console.error(`[ghola] โค้ด ${c.name}:`, e); }
+  window.ghola = mod;
 }
-if (!KEY) console.error('[quasar] ใส่ data-key ในแท็ก script'); else start().catch(e => console.error('[quasar]', e.message));
+if (!KEY) console.error('[ghola] ใส่ data-key ในแท็ก script'); else start().catch(e => console.error('[ghola]', e.message));

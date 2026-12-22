@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import { Logo } from '../components/Logo';
 export default function Login() {
   const [mode, setMode] = useState<'in' | 'up'>('in'), [email, setEmail] = useState(''), [name, setName] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [google, setGoogle] = useState('/api/auth/google');
-  useEffect(() => { if (new URLSearchParams(location.search).get('next') === '/quasar') setGoogle('/api/auth/google?next=quasar'); const e = new URLSearchParams(location.search).get('err'); const M: Record<string, string> = { google_off: 'เข้าด้วย Google ยังไม่เปิดใช้', google_cancel: 'ยกเลิกการเข้าด้วย Google', google_email: 'บัญชี Google นี้ยังไม่ยืนยันอีเมล', google_state: 'คำขอหมดอายุ ลองกดใหม่อีกครั้ง' }; if (e) setErr(M[e] ?? 'เข้าด้วย Google ไม่สำเร็จ ลองใหม่'); if (new URLSearchParams(location.search).get('msg') === 'guard') setErr('เข้าสู่ระบบอีกครั้งเพื่อยืนยันตัวตน แล้วระบบจะรีเซ็ต Passcode ยามให้'); }, []);
+  useEffect(() => { if (new URLSearchParams(location.search).get('next') === '/ghola') setGoogle('/api/auth/google?next=ghola'); const e = new URLSearchParams(location.search).get('err'); const M: Record<string, string> = { google_off: 'เข้าด้วย Google ยังไม่เปิดใช้', google_cancel: 'ยกเลิกการเข้าด้วย Google', google_email: 'บัญชี Google นี้ยังไม่ยืนยันอีเมล', google_state: 'คำขอหมดอายุ ลองกดใหม่อีกครั้ง' }; if (e) setErr(M[e] ?? 'เข้าด้วย Google ไม่สำเร็จ ลองใหม่'); if (new URLSearchParams(location.search).get('msg') === 'guard') setErr('เข้าสู่ระบบอีกครั้งเพื่อยืนยันตัวตน แล้วระบบจะรีเซ็ต Passcode ยามให้'); }, []);
   const go = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(''); setBusy(true);
     const r = await fetch('/api/auth/' + (mode === 'in' ? 'login' : 'signup'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, name, password: pw }) }).catch(() => null);
-    setBusy(false); if (r?.ok) { location.href = new URLSearchParams(location.search).get('next') === '/quasar' ? '/quasar' : '/'; return; } setErr((await r?.json().catch(() => null))?.error ?? 'ต่อระบบไม่ได้ ลองใหม่');
+    setBusy(false); if (r?.ok) { location.href = new URLSearchParams(location.search).get('next') === '/ghola' ? '/ghola' : '/'; return; } setErr((await r?.json().catch(() => null))?.error ?? 'ต่อระบบไม่ได้ ลองใหม่');
   };
   return (<main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
     <form onSubmit={go} className="card" style={{ width: '100%', maxWidth: 400, display: 'flex', flexDirection: 'column', gap: 12 }}>

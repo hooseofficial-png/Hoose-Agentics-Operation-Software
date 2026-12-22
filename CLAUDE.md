@@ -18,16 +18,17 @@
 
 **มาตรฐาน**
 - Stack: Next.js 16 · Node 22 · Postgres 17 (Neon) ผ่าน `pg` · Claude API · Vercel · ไม่เพิ่ม dependency ถ้าไม่จำเป็น
-- Database: ตารางขึ้นต้น `eco_` (Ecosystem) หรือ `qs_` (Quasar) · foreign key + `on delete cascade` · check constraint · index ทุก foreign key ที่ใช้ค้น · เปิด RLS ทุกตาราง
+- Database: ตารางขึ้นต้น `eco_` (Ecosystem) หรือ `qs_` (GHOLA) · foreign key + `on delete cascade` · check constraint · index ทุก foreign key ที่ใช้ค้น · เปิด RLS ทุกตาราง
 - API: JSON · `401` ไม่ล็อกอิน · `403` ไม่มีสิทธิ์หรือ origin ผิด · `404` ไม่มีหรือไม่ใช่ของบัญชีนี้ · `400` ข้อมูลผิด · `409` ชนกัน · `429` ถี่เกิน · `502/503/504` ฝั่ง AI · error มี `say` เป็นภาษาไทยที่ผู้ใช้อ่านได้
 - Security: เก็บ key เป็น hash · ปิดข้อมูลส่วนตัวที่ server · Prompt อยู่ที่ server · ความลับอยู่ใน Vercel env เท่านั้น
 - Definition of Done: เทสต์ผ่านกับ Postgres จริง + `npm run build` ผ่าน + migration ลง production + ตรวจบนเว็บจริง + รายงานครบ 6 หัวข้อ
 
-## Quasar (`/quasar`) · สร้าง สอน และแบ่งปัน agent
-- บัญชี ฐานข้อมูล และ credits ชุดเดียวกับ Ecosystem · หน้า `app/quasar/route.ts` → `public/quasar/` (engine.js วาดตัวละคร + ตัวค้น · data.js กติกาและ Prompt ที่ server ใช้ร่วม · app.js หน้าจอ)
+## GHOLA (`/ghola`) · สร้าง สอน และแบ่งปัน agent
+- **ชื่อเดิม Quasar** (เจ้าของเปลี่ยน 22 ธ.ค. 2026) · โฟลเดอร์ `quasar`, ตาราง `qs_*` และ `/api/quasar` ภายในยังใช้ชื่อเดิม · `/ghola` `/api/ghola` ชี้มาที่เดียวกันใน `next.config.mjs` · ข้อความที่ผู้ใช้เห็นต้องเป็น GHOLA เท่านั้น
+- บัญชี ฐานข้อมูล และ credits ชุดเดียวกับ Ecosystem · หน้า `app/ghola/route.ts` → `public/quasar/` (engine.js วาดตัวละคร + ตัวค้น · data.js กติกาและ Prompt ที่ server ใช้ร่วม · app.js หน้าจอ)
 - Server: `server/src/quasar/` api.ts (เส้นทาง + validation) · store.ts (SQL) · sandbox.ts + net.ts (โค้ดของเจ้าของ) · train.ts (เทรนทีละขั้น) · claude.ts (เรียก Claude ผ่าน `eco_ai_begin/end`) · SQL `008_quasar.sql` `009_quasar_link.sql`
 - เทรน: `POST agents/:id/train` แล้วเรียก `POST agents/:id/train/:run` ซ้ำจนจบ · ข้อสอบและคะแนนทำที่ server เท่านั้น · lease 75 วิ กันทำซ้อน · ปิดหน้าแล้วทำต่อได้
-- API ภายนอก: `GET|POST /api/quasar/v1/agent` ด้วย `Bearer hoose_ag_…` · สิทธิ์จริง = ของ key ∩ ของ agent · 30 ครั้ง/นาที
+- API ภายนอก: `GET|POST /api/ghola/v1/agent` ด้วย `Bearer hoose_ag_…` · สิทธิ์จริง = ของ key ∩ ของ agent · 30 ครั้ง/นาที
 - ใครใช้ AI ได้: `qs_settings.ai_plans` (ตอนนี้ `{owner}`) · เปิดเพิ่ม: `update qs_settings set ai_plans = '{owner,plus,ent}'` · ราคาใน `eco_ai_actions` แถว `qs_*`
 - **Lab = สมอง** (`009_quasar_link.sql`): แก้ใน Lab แล้วทุกที่ที่เชื่อมด้วย key ใช้ของใหม่ทันที · key scope `*` = ความสามารถทั้งหมดของ agent ตอนนั้น · key ที่เลือกสิทธิ์เองจะคงที่
 - เลเวล: ใช้งาน 1 งาน = 10 XP, เทรนที่ดีขึ้น = 30 XP, Lv = ⌊√(XP/30)⌋+1 · "ใช้อยู่ที่" มาจาก `qs_key_places` (การเรียกจริง) · Inactive = ทุกที่เรียกไม่ได้ (403 `inactive`)
@@ -74,7 +75,7 @@ server/
   sql/004_sources.sql    แหล่งข้อมูลที่เชื่อมจริง (ลิงก์, Webhook)
   sql/005_oauth.sql      token OAuth ที่เข้ารหัสแล้ว
   sql/007_ai_result.sql  ช่องเก็บคำตอบประชุมทีมใน eco_ai_calls
-  sql/009_quasar_link.sql  Quasar รอบ 2
+  sql/009_quasar_link.sql  GHOLA รอบ 2
   sql/010_files_guard.sql  eco_files (เข้ารหัส) และ eco_guard_pins
   test/*.test.ts         53 เทสต์ (Postgres ในเครื่อง)
 scripts/build-proto.mjs  ตอน build: design/prototype/*.dc.html → public/proto/*.json + จุดต่อ AI จริง (HOOKS, TPL)
@@ -187,4 +188,4 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - **สรุปลูกค้า:** `folders[].sum` · ถ้าไม่มีไฟล์ใหม่หลังสรุป งานใน Pool ใช้สรุปแทนการอ่านทุกไฟล์
 - **Passcode:** `eco_guard_pins` · รหัส SHA-256 เดิมใน `lock.hash` ถูกรับมาอัตโนมัติและเปลี่ยนเป็น scrypt เมื่อใส่ถูกครั้งแรก · การล็อกกล่องยังเป็นการบังหน้าจอ ไม่ได้กันข้อมูลที่ API
 - **ปิดหน้า API Keys** (เดิมเป็นภาพ key สมมติ ไม่มีระบบจริง) ลิงก์เก่าพาไปหน้า Connect · เปิดใหม่ได้เมื่อมีตารางและ API จริง
-- **ออกจากระบบเองของ Quasar** นับการใช้งานรวม QUARK ผ่าน localStorage `eco-active` (บัญชีและ session เดียวกัน)
+- **ออกจากระบบเองของ GHOLA** นับการใช้งานรวม QUARK ผ่าน localStorage `eco-active` (บัญชีและ session เดียวกัน)

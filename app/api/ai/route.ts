@@ -23,8 +23,8 @@ export const POST = (req: Request) => run(async () => {
   const ws = await one('select id, name from eco_workspaces where id = $1', [u.workspace]);
   const clients = clientIds.length ? await all('select name from eco_clients where workspace_id = $1 and id = any($2::uuid[])', [u.workspace, clientIds]) : [];
   const proto = b.proto && typeof b.proto === 'object' ? b.proto : null;
-  // Agent ที่เชื่อมด้วย key จาก Quasar: ดึงหน้าที่ บทเรียน และความรู้ล่าสุดจาก Lab ทุกครั้งที่ทำงาน
-  if (Array.isArray(proto?.agents)) await Promise.all(proto.agents.slice(0, 12).map(async (a: any) => { const link = a?.qs; if (!link) return; const at = String(a.at || ws?.name || '').slice(0, 60); delete a.qs; delete a.at; const r = await brainFor(db, u.id, link, text, at); if ('brain' in r) a.brain = r.brain; else a.note = 'ใช้สมองจาก Quasar ไม่ได้: ' + r.off; }));
+  // Agent ที่เชื่อมด้วย key จาก GHOLA: ดึงหน้าที่ บทเรียน และความรู้ล่าสุดจาก Lab ทุกครั้งที่ทำงาน
+  if (Array.isArray(proto?.agents)) await Promise.all(proto.agents.slice(0, 12).map(async (a: any) => { const link = a?.qs; if (!link) return; const at = String(a.at || ws?.name || '').slice(0, 60); delete a.qs; delete a.at; const r = await brainFor(db, u.id, link, text, at); if ('brain' in r) a.brain = r.brain; else a.note = 'ใช้สมองจาก GHOLA ไม่ได้: ' + r.off; }));
   const context = proto ? { workspace: ws?.name, ...proto } : { workspace: ws?.name, agents: AGENTS.filter((a) => keys.includes(a.key)).map(({ key, name, role, duty }) => ({ key, name, role, duty })), clients: clients.map((c) => c.name) };
   const r: any = await think(db, process.env as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: u.workspace, action: action as Action, text, context, files });
   return r.ok ? json(r) : json({ error: r.reason, say: SAY[r.reason] ?? 'ทำไม่สำเร็จ' }, HTTP[r.reason] ?? 502);

@@ -100,7 +100,7 @@ function agentJson(a) {
 }
 const modCore = a => `const CONFIG = ${JSON.stringify(config(a), null, 2)};\n\n${AgenticsFactory.toString()}\nconst ENGINE = AgenticsFactory();\n`;
 function modJs(a) {
-  return `/* ${a.name.replace(/\*\//g, '')} · สร้างจาก Quasar · ไม่ต้องลงไลบรารีเพิ่ม
+  return `/* ${a.name.replace(/\*\//g, '')} · สร้างจาก GHOLA · ไม่ต้องลงไลบรารีเพิ่ม
 
    import { mount } from './${slug(a)}.mod.js';
    const mod = mount(document.querySelector('#workspace'), {
@@ -141,7 +141,7 @@ function zip(files) {
 }
 
 const clientJs = (a, origin) => `/* เรียก ${a.name.replace(/\*\//g, '')} จากแอปอื่น · ใช้ฝั่ง server เท่านั้น อย่าใส่ key ในหน้าเว็บ */
-const URL_ = '${origin}/api/quasar/v1/agent';
+const URL_ = '${origin}/api/ghola/v1/agent';
 const KEY = process.env.HOOSE_AGENT_KEY;    // hoose_ag_... · HOOSE_APP = ชื่อแอปนี้ จะแสดงใน Collection
 const call = async (method, body) => {
   const r = await fetch(URL_, { method, headers: { authorization: 'Bearer ' + KEY, 'content-type': 'application/json', 'x-hoose-app': encodeURIComponent(process.env.HOOSE_APP || '') }, body: body && JSON.stringify(body) });

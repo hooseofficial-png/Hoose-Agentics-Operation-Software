@@ -52,7 +52,7 @@ function knows(key: string, max: number) {
   const v = store().get(), own = key.startsWith('a:') ? v.assets.find((a: any) => 'a:' + a.id === key)?.prompt : v.mem?.[key]?.text, mine = v.data.filter((d: any) => d.to.includes(key));
   return clip([own, ...mine.flatMap((d: any) => [...(d.learned ?? []), ...(d.avoid ?? []).map((t: string) => 'ห้าม: ' + t)]), ...mine.filter((d: any) => !d.learned?.length && d.text).map((d: any) => clip(d.text, 400))].filter(Boolean).join('\n'), max);
 }
-// Agent ที่มาจาก Quasar: key เต็มส่งไปตรวจที่ server ครั้งเดียว ในเบราว์เซอร์เก็บแค่รหัสลิงก์
+// Agent ที่มาจาก GHOLA: key เต็มส่งไปตรวจที่ server ครั้งเดียว ในเบราว์เซอร์เก็บแค่รหัสลิงก์
 const qsOf = (key: string) => (store()?.get().assets ?? []).find((a: any) => 'a:' + a.id === key)?.qs;
 const qsTag = (key: string) => { const qs = qsOf(key), st = store(); return qs ? { qs, at: st.list().find((x: any) => x.id === st.cur())?.name ?? '' } : {}; };
 // แหล่งอ้างอิงของผลงาน: ไฟล์ที่อัปโหลดส่งเป็น id · โน้ตและลิงก์ส่งข้อความ · ลูกค้าที่สรุปแล้วใช้สรุปแทนไฟล์
@@ -187,13 +187,13 @@ export function installReal() {
     async qsLink(key: string, secret: string) {
       const id = key.replace(/^a:/, ''), st = store(), ws = st.list().find((x: any) => x.id === st.cur())?.name ?? '';
       const { ok, b } = await api('/api/quasar/links', { json: { key: secret, place: ws } });
-      if (!ok) { st.set((v: any) => ({ assets: v.assets.filter((x: any) => x.id !== id), teams: Object.fromEntries(Object.entries(v.teams ?? {}).map(([k, t]: any) => [k, { ...t, slots: t.slots.filter((s: any) => s.key !== key) }])) })); toast('เชื่อม Quasar ไม่สำเร็จ: ' + (b.say ?? 'ลองใหม่'), 'bad'); return; }
-      patchIn('assets', id, (x) => ({ ...x, qs: b.id, duty: b.role, prompt: b.role, can: b.can })); toast('เชื่อม ' + b.name + ' จาก Quasar แล้ว');
+      if (!ok) { st.set((v: any) => ({ assets: v.assets.filter((x: any) => x.id !== id), teams: Object.fromEntries(Object.entries(v.teams ?? {}).map(([k, t]: any) => [k, { ...t, slots: t.slots.filter((s: any) => s.key !== key) }])) })); toast('เชื่อม GHOLA ไม่สำเร็จ: ' + (b.say ?? 'ลองใหม่'), 'bad'); return; }
+      patchIn('assets', id, (x) => ({ ...x, qs: b.id, duty: b.role, prompt: b.role, can: b.can })); toast('เชื่อม ' + b.name + ' จาก GHOLA แล้ว');
     },
     // เปิดแอปแล้วอัปเดตชื่อ หน้าที่ และความสามารถตามที่แก้ใน Lab
     async qsSync() {
       const st = store(); if (!(st?.get().assets ?? []).some((a: any) => a.qs)) return; const r = await fetch('/api/quasar/links', { cache: 'no-store' }).catch(() => null); if (!r?.ok) return; const { links } = await r.json();
-      for (const a of st.get().assets.filter((x: any) => x.qs)) { const l = links.find((x: any) => x.id === a.qs), on = !!l?.live && l.active; if (l && (a.name !== l.name || a.duty !== l.role || JSON.stringify(a.can) !== JSON.stringify(l.can))) patchIn('assets', a.id, (x) => ({ ...x, name: l.name, duty: l.role, prompt: l.role, can: l.can })); if (!on && a.qsOn !== false) note('Quasar: ' + a.name + (l?.live ? ' ปิดใช้งานอยู่' : ' ใช้ไม่ได้ key ถูกยกเลิกหรือหมดอายุ'), 'warn', 'Data'); if (a.qsOn !== on) patchIn('assets', a.id, (x) => ({ ...x, qsOn: on })); }
+      for (const a of st.get().assets.filter((x: any) => x.qs)) { const l = links.find((x: any) => x.id === a.qs), on = !!l?.live && l.active; if (l && (a.name !== l.name || a.duty !== l.role || JSON.stringify(a.can) !== JSON.stringify(l.can))) patchIn('assets', a.id, (x) => ({ ...x, name: l.name, duty: l.role, prompt: l.role, can: l.can })); if (!on && a.qsOn !== false) note('GHOLA: ' + a.name + (l?.live ? ' ปิดใช้งานอยู่' : ' ใช้ไม่ได้ key ถูกยกเลิกหรือหมดอายุ'), 'warn', 'Data'); if (a.qsOn !== on) patchIn('assets', a.id, (x) => ({ ...x, qsOn: on })); }
     },
     // ลองคิดตาม Process: หน้าโครงสร้างเรียกซ้ำจนกว่าจะได้คำตอบ
     proc(r: any) { const q = meetAsk(r.req); if (!q) return; const x = store().get().run; if (x?.req?.requestId !== r.req.requestId || x.done || x.err) return; const c = q.ok ? compose(r.base, r.req.proto.agents, q.data) : null; store().set((v: any) => ({ run: { ...v.run, ...(c ? { done: c.out } : { err: q.ok ? 'Claude คิดแล้วแต่ไม่ได้ข้อสรุป ลองใส่โจทย์ให้ละเอียดขึ้น' : q.say }) } })); },
