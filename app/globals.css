@@ -1,0 +1,27 @@
+:root{--bg:#F6F6F8;--card:#fff;--line:#ECECF0;--ink:#18181B;--mut:#5E6068;--acc:#6E56CF;--red:#D93036;--ok:#1B7F51}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,'Noto Sans Thai',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--acc);text-decoration:none}
+button{font:inherit;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:1200px;margin:0 auto;padding:24px 20px 80px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 1px 2px rgba(16,16,24,.04);padding:20px}
+.btn{min-height:40px;padding:0 16px;border:0;border-radius:12px;background:var(--ink);color:#fff;font-weight:600}
+.btn2{min-height:40px;padding:0 14px;border:1px solid #E1E1E6;border-radius:12px;background:#fff;color:var(--ink);font-weight:500}
+.inp{width:100%;min-height:44px;padding:10px 12px;border:1px solid #E1E1E6;border-radius:12px;background:#fff;color:var(--ink);font:16px/1.4 inherit}
+textarea.inp{min-height:110px;resize:vertical}
+.mut{color:var(--mut)}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink)}
+.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+h1{font-size:30px;line-height:1.2;margin:0 0 4px;font-weight:600;letter-spacing:-.01em}
+h2{font-size:15px;margin:0 0 10px;font-weight:600}
+.grid{display:grid;gap:16px}
+.err{color:var(--red);font-weight:500}
+.okc{color:var(--ok);font-weight:500}
+header.top{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header.top .in{max-width:1200px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav.tabs{display:flex;gap:2px;padding:4px;border-radius:14px;background:#F0F0F3;overflow-x:auto}
+nav.tabs a{padding:8px 12px;border-radius:10px;color:#3A3D44;font-weight:500;white-space:nowrap}
+nav.tabs a[aria-current=page]{background:var(--ink);color:#fff}
+@media (max-width:640px){h1{font-size:24px}.wrap{padding:16px 14px 60px}}

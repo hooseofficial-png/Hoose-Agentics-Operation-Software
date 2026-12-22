@@ -1,0 +1,21 @@
+// สั่ง AI จริง: ตรวจผู้ใช้ → สร้างบริบทจาก Pool ฝั่ง server → brain หัก credits และเรียก Claude
+import { json, guard, body } from '@/lib/http';
+import { db, all, one } from '@/lib/db';
+import { think, type Action } from '@/server/src/brain';
+import { AGENTS, ACTIONS } from '@/lib/agents';
+
+const HTTP: Record<string, number> = { off: 503, plan: 403, credits: 402, budget: 503, duplicate: 409, too_long: 413, empty: 400, bad_file: 400, unknown_action: 400, no_account: 403, refused: 422, cut: 422, claude: 502, timeout: 504, bad_answer: 502 };
+const SAY: Record<string, string> = { off: 'เจ้าของยังไม่ได้เปิด AI', plan: 'แพ็กเกจนี้ยังใช้คำสั่งนี้ไม่ได้ อัปเกรดเป็น Plus เพื่อสร้างของใหม่', credits: 'credits ไม่พอ', budget: 'งบ AI ของระบบเดือนนี้เต็มแล้ว', duplicate: 'ส่งคำขอนี้ไปแล้ว', too_long: 'ข้อความยาวเกินไป', empty: 'พิมพ์คำสั่งก่อน', refused: 'Claude ไม่ตอบคำขอนี้ credits คืนแล้ว', cut: 'คำตอบยาวเกิน ลองแบ่งงานให้เล็กลง credits คืนแล้ว', claude: 'ต่อ Claude ไม่ได้ credits คืนแล้ว', timeout: 'Claude ตอบช้าเกินไป credits คืนแล้ว', bad_answer: 'คำตอบผิดรูปแบบ credits คืนแล้ว' };
+
+export async function POST(req: Request) {
+  const g = await guard(req, true); if (g.res) return g.res; const u = g.user;
+  const b = await body(req), action = String(b.action ?? ''), text = String(b.text ?? '').slice(0, 8000), rid = String(b.requestId ?? '');
+  if (!ACTIONS.some((a) => a.id === action) || !/^[\w-]{8,64}$/.test(rid)) return json({ error: 'bad_request' }, 400);
+  const keys: string[] = Array.isArray(b.pool) ? b.pool.filter((k: unknown) => typeof k === 'string').slice(0, 12) : [];
+  const clientIds: string[] = Array.isArray(b.clients) ? b.clients.filter((k: unknown) => typeof k === 'string').slice(0, 5) : [];
+  const ws = await one('select id, name from eco_workspaces where id = $1', [u.workspace]);
+  const clients = clientIds.length ? await all('select name from eco_clients where workspace_id = $1 and id = any($2::uuid[])', [u.workspace, clientIds]) : [];
+  const context = { workspace: ws?.name, agents: AGENTS.filter((a) => keys.includes(a.key)).map(({ key, name, role, duty }) => ({ key, name, role, duty })), clients: clients.map((c) => c.name) };
+  const r: any = await think(db, process.env as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: u.workspace, action: action as Action, text, context });
+  return r.ok ? json(r) : json({ error: r.reason, say: SAY[r.reason] ?? 'ทำไม่สำเร็จ' }, HTTP[r.reason] ?? 502);
+}
