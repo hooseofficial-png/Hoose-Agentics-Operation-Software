@@ -44,8 +44,8 @@ const TPL = {
 const tpl = (name, t) => { for (const [a, b] of TPL[name] ?? []) { if (!t.includes(a)) throw new Error('template hook not found in ' + name); t = t.split(a).join(b); } return t; };
 // ทุกไฟล์ที่มีโค้ดร่วม: Workspace ใหม่ว่างเปล่า ไม่มี Agents ต้องกดเปิดใช้เอง (ต้องเจอครบทุกไฟล์)
 const FRESH = [
-  ["const isOff = (key) => !!(Store.get().off ?? {})[key];", "const isOff = (key) => { const v = Store.get(); return !!(v.off ?? {})[key] || (key !== 'janitor' && !(v.hired ?? {})[key] && BASE.some((p) => p.key === key)); };"],
-  ["return { off: on ? off : { ...off, [key]: Date.now() } }; });", "return { off: on ? off : { ...off, [key]: Date.now() }, hired: { ...(v.hired ?? {}), [key]: on } }; });"],
+  // ทุกตัวในชุดตั้งต้น รวม Software mod (Janitor, Security guard) ปิดจนกว่าจะกดเปิดในหน้า Agents
+  ["return !!(v.off ?? {})[key] || (SOFT.has(key) && !(v.hired ?? {})[key]); };", "return !!(v.off ?? {})[key] || (!(v.hired ?? {})[key] && BASE.some((p) => p.key === key)); };"],
 ];
 const hook = (name, js) => { if (js.includes('const inside = (el, e)')) for (const [a, b] of FRESH) { if (!js.includes(a)) throw new Error('fresh hook not found in ' + name + ': ' + a.slice(0, 50)); js = js.split(a).join(b); } for (const [a, b] of HOOKS[name] ?? []) { const n = js.split(a).length - 1; if (n < 1) throw new Error('hook not found in ' + name + ': ' + a.slice(0, 60)); js = js.split(a).join(b); } for (const [a, b] of SHARED) if (js.includes(a)) { seenHook.add(a); js = js.split(a).join(b); } return js; };
 HOOKS.Top = [["wide: this.props.full", "av: window.__ecoMe ?? '', wide: this.props.full"], [' · อุปกรณ์อื่นเป็นตัวอย่างในต้นแบบ', '']];

@@ -81,12 +81,14 @@ const Store = window.__hooseEco4 ?? (window.__hooseEco4 = (() => {
 })());
 const edit = (id, x) => Store.set((v) => ({ assets: v.assets.map((a) => a.id === id ? { ...a, ...x } : a) }));
 const freeTint = () => { const used = Store.get().assets.filter((a) => a.kind === 'agent').map((a) => a.tint); return TINTS.find((t) => !used.includes(t)) ?? TINTS[used.length % TINTS.length]; };
-const BASE = TEAM.flatMap((g) => g.duties.map((d) => ({ key: d.id, name: d.name, th: d.th, can: d.can, app: g.id, gear: d.gear, tint: '', group: g.name, own: false, gen: 0 }))).concat({ key: 'janitor', name: 'Janitor', th: 'เก็บกวาดไฟล์ขยะที่ค้างเกิน 2 วัน', can: ['ลบของในถังที่ค้างเกิน 2 วัน', 'ย้ายไฟล์ที่ไม่มีใครใช้ลงถัง'], app: 'siite', gear: '', tint: '#5B6B8C', group: 'Janitor', own: false, gen: 0 });
+const BASE = TEAM.flatMap((g) => g.duties.map((d) => ({ key: d.id, name: d.name, th: d.th, can: d.can, app: g.id, gear: d.gear, tint: '', group: g.name, own: false, gen: 0 }))).concat({ key: 'janitor', name: 'Janitor', th: 'เก็บกวาดไฟล์ขยะที่ค้างเกิน 2 วัน', can: ['ลบของในถังที่ค้างเกิน 2 วัน', 'ย้ายไฟล์ที่ไม่มีใครใช้ลงถัง'], app: 'siite', gear: '', tint: '#5B6B8C', group: 'Software mod', soft: true, own: false, gen: 0 }, { key: 'guard', name: 'Security guard', th: 'เดินตรวจทุกหน้า ล็อกกล่อง และเฝ้าการเข้าบัญชี', can: ['ล็อกกล่องด้วย Passcode 4 หน้า', 'หาไฟล์และข้อความน่าสงสัย', 'ดูอุปกรณ์ที่เข้าบัญชี'], app: 'siite', gear: '', tint: '#D93036', group: 'Software mod', soft: true, own: false, gen: 0 });
+// Software mods: helpers that live on the screen (Janitor, Security guard). Inactive until turned on in Agents, never put in teams.
+const SOFT = new Set(['janitor', 'guard']);
 const mine = () => Store.get().assets.filter((a) => a.kind === 'agent' && !(a.job === 'make' && a.ai && a.ai !== 'done')).map((a) => ({ key: 'a:' + a.id, id: a.id, name: a.name, th: a.duty || 'สร้างเอง', can: a.can ?? [], app: a.app ?? 'siite', gear: a.gear ?? '', tint: a.tint || '#A7ACB8', group: a.mod ? 'Mod' : 'จาก Sandbox', own: true, mod: !!a.mod, gen: a.gen ?? 1, asset: a }));
 const crewAll = () => [...mine(), ...BASE];
-const people = () => crewAll().filter((p) => p.key !== 'janitor' && !isOff(p.key));
+const people = () => crewAll().filter((p) => !SOFT.has(p.key) && !isOff(p.key));
 const who = (key) => crewAll().find((p) => p.key === key);
-const face = (p, mood) => ({ face: true, ic: false, app: p.app, tint: p.tint ?? '', gear: p.gear ?? '', mood: mood ?? 'happy', d: '' });
+const face = (p, mood) => p.key === 'guard' ? { face: false, ic: false, gd: true, app: 'siite', tint: '', gear: '', mood: 'happy', d: '' } : ({ face: true, ic: false, gd: false, app: p.app, tint: p.tint ?? '', gear: p.gear ?? '', mood: mood ?? 'happy', d: '' });
 const icon = (d) => ({ face: false, ic: true, app: 'siite', tint: '', gear: '', mood: 'happy', d });
 const pic = (a) => a.kind === 'agent' ? face({ app: a.app ?? 'siite', tint: a.tint || '#A7ACB8', gear: a.gear }) : icon((KIND[a.kind] ?? KIND.file)[1]);
 const dataOf = (key) => Store.get().data.filter((d) => d.to.includes(key));
@@ -153,7 +155,7 @@ const addAgent = (text) => { const k = skills(text).slice(0, 3), id = newId(), p
 const tell = (name, detail) => { try { window.dispatchEvent(new CustomEvent(name, { detail })); } catch (e) {} };
 // ---- how strong an Agent is: a base profile, then what it was taught and how often it worked
 const STAT = { c: 'ครีเอทีฟ', a: 'วิเคราะห์', s: 'สื่อสาร', m: 'ลงมือทำ', p: 'ความเร็ว', q: 'ละเอียด' }, SK = ['c', 'a', 's', 'm', 'p', 'q'];
-const PROF = { janitor: [30, 52, 40, 84, 86, 90], creative: [86, 48, 70, 50, 62, 40], script: [76, 50, 82, 60, 60, 58], art: [82, 46, 62, 66, 50, 70], producer: [44, 60, 70, 78, 66, 74], editor: [66, 44, 50, 84, 72, 70], econ: [46, 88, 66, 40, 44, 76], forecast: [36, 86, 50, 48, 56, 80], pitch: [64, 62, 84, 64, 60, 60], planner: [42, 72, 64, 58, 66, 82], tracker: [32, 64, 62, 56, 78, 80], style: [62, 80, 44, 58, 50, 76], label: [34, 70, 38, 70, 64, 86], trainer: [48, 84, 40, 72, 46, 74], personal: [46, 58, 80, 54, 80, 60], team: [44, 46, 88, 56, 74, 58], remind: [30, 44, 66, 58, 88, 72], control: [30, 72, 46, 64, 60, 90], sysreport: [32, 78, 60, 52, 66, 82], recruit: [46, 60, 86, 52, 64, 62], people: [44, 50, 84, 54, 58, 72], web: [62, 60, 44, 86, 68, 66], api: [44, 72, 40, 84, 66, 76], dataeng: [34, 82, 36, 78, 58, 86] };
+const PROF = { janitor: [30, 52, 40, 84, 86, 90], guard: [34, 46, 72, 80, 92, 88], creative: [86, 48, 70, 50, 62, 40], script: [76, 50, 82, 60, 60, 58], art: [82, 46, 62, 66, 50, 70], producer: [44, 60, 70, 78, 66, 74], editor: [66, 44, 50, 84, 72, 70], econ: [46, 88, 66, 40, 44, 76], forecast: [36, 86, 50, 48, 56, 80], pitch: [64, 62, 84, 64, 60, 60], planner: [42, 72, 64, 58, 66, 82], tracker: [32, 64, 62, 56, 78, 80], style: [62, 80, 44, 58, 50, 76], label: [34, 70, 38, 70, 64, 86], trainer: [48, 84, 40, 72, 46, 74], personal: [46, 58, 80, 54, 80, 60], team: [44, 46, 88, 56, 74, 58], remind: [30, 44, 66, 58, 88, 72], control: [30, 72, 46, 64, 60, 90], sysreport: [32, 78, 60, 52, 66, 82], recruit: [46, 60, 86, 52, 64, 62], people: [44, 50, 84, 54, 58, 72], web: [62, 60, 44, 86, 68, 66], api: [44, 72, 40, 84, 66, 76], dataeng: [34, 82, 36, 78, 58, 86] };
 const BELIEF = { c: 'งานต้องแปลกพอให้คนหยุดดู', a: 'ต้องมีตัวเลขก่อนลงมือ', s: 'คนฟังต้องเข้าใจในประโยคเดียว', m: 'ทำของจริงให้เห็นก่อนคุยต่อ', p: 'ปล่อยให้เร็ว แล้วแก้จากของจริง', q: 'ตรวจให้ครบก่อนส่งทุกครั้ง' };
 const BWORD = { c: /สร้างสรรค์|ครีเอทีฟ|แปลก|creative|จินตนาการ|แหวก/i, a: /ตัวเลข|ข้อมูล|วิเคราะห์|หลักฐาน|วัดผล/, s: /สื่อสาร|เข้าใจ|คนฟัง|เล่าเรื่อง|พูดคุย/, m: /ลงมือ|ของจริง|ต้นแบบ|ใช้ได้จริง|ปฏิบัติ/, p: /เร็ว|ทันที|ด่วน|สั้น/, q: /ละเอียด|รอบคอบ|ตรวจ|คุณภาพ|มาตรฐาน/ };
 const mind = (key) => ({ uses: 0, good: 0, belief: '', short: [], ...(Store.get().mind ?? {})[key] });
@@ -237,8 +239,8 @@ const accessOf = (id) => ({ read: false, act: false, ...(Store.get().access ?? {
 const ruleOf = (id) => { const x = RULES.find((y) => y.id === id); return x.lock ? 'ask' : Store.get().rules?.[id] ?? x.base; };
 // ---- on and off: a resting Agent keeps its level and memory but is not picked for work
 const DAY = 86400000;
-const isOff = (key) => !!(Store.get().off ?? {})[key];
-const setOn = (key, on) => Store.set((v) => { const { [key]: _, ...off } = v.off ?? {}; return { off: on ? off : { ...off, [key]: Date.now() } }; });
+const isOff = (key) => { const v = Store.get(); return !!(v.off ?? {})[key] || (SOFT.has(key) && !(v.hired ?? {})[key]); };
+const setOn = (key, on) => Store.set((v) => { const { [key]: _, ...off } = v.off ?? {}; return { off: on ? off : { ...off, [key]: Date.now() }, hired: { ...(v.hired ?? {}), [key]: on } }; });
 const teamOf = (key) => Object.values(Store.get().teams).find((t) => t.slots.some((s) => s.key === key));
 const chiefOf = (key) => Object.values(Store.get().teams).find((t) => t.slots.find((s) => s.id === t.lead)?.key === key);
 const chiefName = (t) => t?.chief || 'Chief';
@@ -294,7 +296,7 @@ const CTRL = ['planner', 'producer', 'tracker', 'control', 'team', 'trainer'];
 const RANKS = [['chief', 'Chief', 'หัวหน้าทีม รายงานตรงถึงคุณ'], ['lead', 'ควบคุมงาน', 'วางแผน ตามงาน และคุมคุณภาพ'], ['staff', 'พนักงาน', 'ลงมือทำงานเฉพาะทาง']];
 const rankOf = (key) => { const c = chiefOf(key); return c && inUse(c.id) ? 'chief' : (Store.get().rank ?? {})[key] ?? (CTRL.includes(key) ? 'lead' : 'staff'); };
 const LINES = [['siite', 'Production', '#0000FF'], ['train', 'R&D · Training', '#7BF652'], ['pm', 'Project management', '#ED2B83'], ['staff', 'ธุรกิจและการขาย', '#F52232'], ['zemo', 'Assistance', '#EC6E34'], ['admin', 'ดูแลระบบ', '#8235E8'], ['hr', 'Human resource', '#965B36'], ['tech', 'เทคนิค', '#000000']].map(([id, name, c]) => ({ id, name, c }));
-const lineOf = (p) => { let x = p, n = 0; while (x?.own && n++ < 5) x = who(x.asset.parts?.[0]?.key); return LINES.find((l) => l.id === (p.key === 'janitor' ? 'admin' : (x ?? p).app)) ?? LINES[0]; };
+const lineOf = (p) => { let x = p, n = 0; while (x?.own && n++ < 5) x = who(x.asset.parts?.[0]?.key); return LINES.find((l) => l.id === (SOFT.has(p.key) ? 'admin' : (x ?? p).app)) ?? LINES[0]; };
 // ---- the Janitor's inspection: real checks on what a box holds, each with a question and a fix that can be done at once
 const boxes = (o) => ({ jan: { open: false, msgs: [], q: [], fixed: 0, ...Store.get().jan, ...o } });
 const janSay = (...m) => Store.set((v) => boxes({ open: true, msgs: [...(v.jan?.msgs ?? []), ...m].slice(-30) }));
@@ -302,7 +304,7 @@ const bestFlow = (p) => { const v = Store.get(), fs = Object.values(v.flows).fil
 const bestTeam = (p) => { const v = Store.get(), ts = Object.values(v.teams).filter((t) => inUse(t.id)); return ts.find((t) => teamKeys(t).some((k) => who(k)?.app === p.app)) ?? ts[0]; };
 const later = (what) => ({ t: 'ฝากใน My jobs', do: 'job', what });
 function checkAgent(key) {
-  const p = who(key), out = []; if (!p || key === 'janitor') return out; const n = p.name;
+  const p = who(key), out = []; if (!p || SOFT.has(key)) return out; const n = p.name;
   if (isOff(key)) return [{ text: n + ' ปิดอยู่', q: 'เปิดให้กลับมาทำงานไหม', fix: [{ t: 'เปิดใช้', do: 'on', key }] }];
   if (!dataOf(key).length && !taught(key)) out.push({ text: n + ' ยังไม่มีความรู้ พลังจึงเป็น 0', q: 'จะเติมข้อมูลให้ตอนนี้ไหม', fix: [{ t: 'ไปเติมข้อมูล', do: 'go', page: 'Data', key }, later('เติมความรู้ให้ ' + n)] });
   const t = teamOf(key), f = boundTo(key); if (!t) { const b = bestTeam(p); out.push({ text: n + ' ยังไม่อยู่ในทีมไหน', q: 'ให้เข้าทีมไหม', fix: [...(b ? [{ t: 'ใส่ทีม ' + b.name, do: 'join', team: b.id, key }] : []), later('หาทีมให้ ' + n)] }); }
