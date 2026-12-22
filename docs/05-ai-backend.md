@@ -39,3 +39,9 @@
 - เปลี่ยน `max_in`, `max_out` หรือ credits ในตาราง ต้องรันเทสต์ต้นทุนใหม่
 
 อ้างอิง (ตรวจ 22 ธ.ค. 2026): [ราคา](https://platform.claude.com/docs/en/about-claude/pricing) · [เวอร์ชัน API](https://platform.claude.com/docs/en/api/versioning) · [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
+
+## อัปเดต 22 ธ.ค. 2026 (ดู research/05 และ 07)
+- งานอ่านและสกัดข้อมูล `ask` `act` `train` `client_sum` ใช้ Haiku 5.5 · งานคิดและสร้างใช้ Sonnet 5.5 · บัญชีเจ้าของใช้ Opus 5.5
+- Prompt caching: กฎ → งานนี้ → `<context>` → ไฟล์ REF → คำขอ · ติด `cache_control` ท้ายส่วนที่ซ้ำ
+- คิดเงินตาม usage จริงรวม cache (`cache_creation_input_tokens`, `cache_read_input_tokens`) · จองงบด้วยราคาเขียน cache เพื่อไม่ให้เกินเพดาน
+- งานใหม่: `agent` `train` `client_sum` `pool` `act` · เทสต์ 18/18

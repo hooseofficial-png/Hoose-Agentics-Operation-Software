@@ -34,18 +34,18 @@ create table if not exists eco_ai_actions (
 );
 insert into eco_ai_actions values
   ('ask',    2,  false, 8000, 2000),
-  ('think',  8,  false, 6000, 2000),
+  ('think',  8,  false, 4800, 2000),
   ('create', 10, true,  6000, 2500),
-  ('refine', 5,  true,  4000, 1200),
+  ('refine', 5,  true,  3200, 1200),
   ('team',   15, false, 8000, 4000),
   ('deliver',     10, true, 6000,  2500),  -- Presentation สัญญา เอกสาร จาก Pool
-  ('deliver_ref', 20, true, 20000, 4000),  -- เหมือนกัน แต่อ่านไฟล์อ้างอิงด้วย
-  ('fix',         5,  true, 5000,  1000),  -- ผู้ใช้บอกให้แก้ ตอบเฉพาะส่วนที่เปลี่ยน
+  ('deliver_ref', 20, true, 16000, 4000),  -- เหมือนกัน แต่อ่านไฟล์อ้างอิงด้วย
+  ('fix',         5,  true, 4000,  1000),  -- ผู้ใช้บอกให้แก้ ตอบเฉพาะส่วนที่เปลี่ยน
   ('agent',       10, true, 3000,  2000),  -- สร้าง Agent ใหม่ (≈0.88 บาท)
-  ('train',       20, true, 30000, 1500),  -- เทรน Agent ต่อ 1 ไฟล์ (≈2.55 บาท)
-  ('client_sum',  40, true, 60000, 2500),  -- สรุปลูกค้าทั้งโฟลเดอร์ (≈4.93 บาท)
-  ('pool',        30, true, 40000, 3000),  -- ผสมของใน Pool (≈3.74 บาท)
-  ('act',         20, true, 8000,  1000)   -- ผู้ช่วยกลางลงมือทำ สูงสุด 3 รอบ (≈2.65 บาท)
+  ('train',       20, true, 30000, 1500),  -- เทรน Agent ต่อ 1 ไฟล์ · Haiku (≈0.15 บาท)
+  ('client_sum',  40, true, 60000, 2500),  -- สรุปลูกค้าทั้งโฟลเดอร์ · Haiku (≈0.30 บาท)
+  ('pool',        30, true, 36000, 3000),  -- ผสมของใน Pool (≈4.08 บาท)
+  ('act',         20, true, 8000,  1000)   -- ผู้ช่วยกลางลงมือทำ · Haiku (≈0.05 บาท ต่อรอบ)
 on conflict (id) do nothing;
 
 create table if not exists eco_ai_settings (
