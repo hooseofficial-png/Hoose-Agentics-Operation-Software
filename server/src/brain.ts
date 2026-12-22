@@ -1,6 +1,6 @@
 // สมองของ QUARK: ทุกความคิดของผู้ช่วยกลาง Chief และ Agents ผ่านไฟล์นี้ไฟล์เดียว
 // AI "เสนอ" เท่านั้น แอปต้องตรวจสิทธิ์และขออนุมัติจากคนก่อนลงมือจริง
-export type Action = 'ask' | 'think' | 'create' | 'refine' | 'team' | 'deliver' | 'deliver_ref' | 'fix' | 'agent' | 'train' | 'client_sum' | 'pool' | 'act' | 'brief' | 'run';
+export type Action = 'ask' | 'think' | 'create' | 'refine' | 'team' | 'deliver' | 'deliver_ref' | 'fix' | 'agent' | 'train' | 'client_sum' | 'pool' | 'act' | 'brief' | 'run' | 'meet';
 // ไฟล์อ้างอิง: PDF ส่งทั้งไฟล์ ปิดบังเลขข้างในไม่ได้ แอปต้องบอกผู้ใช้ก่อนส่ง · ข้อความปิดบังให้เอง
 export type File = { ref: number; name: string; pdf?: string; text?: string };
 export type Db = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> };
@@ -16,7 +16,7 @@ export const PRICE: Record<string, [number, number, number, number]> = { 'claude
 export const usd = (model: string, i: number, o: number, w = 0, r = 0) => { const p = PRICE[model]; return (i * p[0] + o * p[1] + w * p[2] + r * p[3]) / 1e6; };
 // งานอ่านและสกัดข้อมูลใช้ Haiku (ถูกกว่า Sonnet 20 เท่า) · งานคิดและสร้างใช้ Sonnet · บัญชีเจ้าของใช้ Opus
 // ออฟฟิศ: วางโครงห้อง (brief) ใช้ Haiku · รันงานละเอียดของห้อง (run) ใช้ Sonnet ผ่านคิว Batch ลด 50% ทุกแพ็กเกจ แม้บัญชีเจ้าของ เพื่อประหยัดที่สุด
-const LIGHT: Action[] = ['ask', 'act', 'train', 'client_sum', 'brief'];
+const LIGHT: Action[] = ['ask', 'act', 'train', 'client_sum', 'brief', 'meet'];
 export const pickModel = (action: Action, plan: string) => LIGHT.includes(action) ? 'claude-haiku-5-5' : action === 'run' || plan !== 'owner' ? 'claude-sonnet-5-5' : 'claude-opus-5-5';
 // ความละเอียดในการคิด: งานรันของห้องคิดละเอียดขึ้น (ไม่รีบ ไปทางคิวประหยัด) · งานอื่นคิดน้อยเพื่อประหยัด
 export const effortOf = (action: Action) => action === 'run' ? 'medium' : 'low';
@@ -37,6 +37,7 @@ export const SHAPE = {
   client_sum: O({ say: S('สรุปลูกค้าใน 2-3 ประโยค'), company: S('ธุรกิจและขนาด'), brand: S('แบรนด์และ CI'), audience: S('กลุ่มลูกค้า'), framework: S('วิธีทำงานหรือ framework ที่ลูกค้าใช้'), past: L(S(''), 'งานเก่าที่เกี่ยวข้อง'), gaps: L(S(''), 'ข้อมูลที่ยังขาด') }),
   fix: O({ say: S('แก้อะไรไปบ้าง'), changes: L(O({ do: { type: 'string', enum: ['replace', 'add', 'remove'] }, at: { type: 'integer', description: 'ลำดับหัวข้อ เริ่มที่ 1' }, section: PART }), 'เฉพาะหัวข้อที่เปลี่ยน') }),
   brief: O({ summary: S('ห้องนี้จะช่วยให้ Objective สำเร็จอย่างไร 1-2 ประโยค'), steps: L(S(''), 'ขั้นตอน 3-6 ข้อ เรียงลำดับ'), ctas: L(S(''), 'สิ่งที่ต้องขอจากคนก่อนเริ่ม 1-3 ข้อ เป็นคำถามสั้น'), assign: L(O({ key: S('key ของ Agent จากบริบท'), task: S('งานของคนนี้ 1 ประโยค') }), 'แบ่งงานให้ Agents ในห้องทุกคน') }),
+  meet: O({ turns: L(O({ room: S('ชื่อฝ่ายที่พูด ตรงกับบริบท'), kind: { type: 'string', enum: ['present', 'risk', 'question', 'answer'] }, text: S('สิ่งที่พูด 1-2 ประโยค') }), 'ลำดับการพูดในที่ประชุม ทุกฝ่ายเสนออย่างน้อย 1 ครั้ง'), items: L(O({ title: S('ชื่อข้อเสนอสั้น'), from: S('ชื่อฝ่าย'), detail: S('รายละเอียดที่ให้คนตัดสิน'), risk: S('ความเสี่ยงที่ฝ่ายอื่นทัก ไม่มีให้เว้นว่าง') }), 'ข้อเสนอที่รอคนตัดสิน') }),
   run: O({ summary: S('สรุปผลงานของห้อง 2-4 ประโยค'), files: L(O({ name: S('ชื่อไฟล์สั้น'), by: S('ชื่อ Agent ที่ทำ'), text: S('เนื้อหาเต็มของไฟล์ ใช้ได้จริง') }), 'ไฟล์ละ 1 งานตามที่แบ่งไว้') }),
   team: O({ turns: L(O({ agent: S('key จากบริบท'), idea: S('ความคิดของคนนี้'), from: S('อิงข้อมูลหรือ Process ไหน') })), title: S('ชื่อผลงาน'), result: L(S('')), mix: L(O({ agent: S('key'), pct: { type: 'integer', description: 'สัดส่วน รวมกัน 100' } })), report: S('Chief รายงานเจ้าของ 1 ประโยค') }),
 } as Record<Action, any>;
@@ -55,6 +56,7 @@ export const JOB: Record<Action, string> = {
   client_sum: 'อ่านทุกไฟล์ของลูกค้าใน REF แล้วสรุปตามหัวข้อ หัวข้อที่ไฟล์ไม่ได้บอกให้ตอบเป็นข้อความว่าง (past เป็นรายการว่าง) แล้วใส่ชื่อหัวข้อนั้นใน gaps ห้ามเดา',
   pool: 'ผสมทุกอย่างใน Pool ตามลำดับ Process ถ้ามี แล้วทำผลงานที่ส่งลูกค้าได้',
   brief: 'วางโครงงานของห้องนี้จาก Objective ที่คนตั้ง ให้สั้นที่สุดที่ยังครบ: สรุป ขั้นตอน สิ่งที่ต้องขอจากคน และแบ่งงานให้ Agents ในห้อง · ห้ามเริ่มทำงานจริง',
+  meet: 'จำลองการประชุมใหญ่: ตัวแทนแต่ละฝ่ายในบริบทนำเสนอจากงานของฝ่ายตัวเอง ถามตอบกัน ฝ่ายกฎหมายหรือฝ่ายที่ดูแลความเสี่ยงทักข้อเสนอที่อาจผิดกฎหมายหรืออ่อนไหว (เช่น เชื้อชาติ ศาสนา การนำเข้า) · ห้ามตัดสินใจแทนคน ให้สรุปเป็นข้อเสนอให้คนตัดสิน · สั้นและตรงประเด็น',
   run: 'ทำงานของห้องตาม Outline ที่คนอนุมัติแล้วอย่างละเอียด ใช้ Prompt ของห้องและไฟล์แนบ แยกผลเป็นไฟล์ตามคนทำ เนื้อหาต้องใช้ได้จริง ห้ามแต่งข้อเท็จจริงที่ไม่มีในข้อมูล ถ้าขาดให้เขียนไว้ในไฟล์ว่าขาดอะไร',
   team: 'จำลองการประชุมของ Agents ในบริบท แต่ละคนคิดจากบทบาท ข้อมูล และ Process ของตัวเอง แย้งกันได้ แล้วหัวหน้าสรุป',
 };

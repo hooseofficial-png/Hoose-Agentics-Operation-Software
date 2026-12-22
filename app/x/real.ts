@@ -134,6 +134,7 @@ export function installReal() {
   w.__ecoOffice = {
     brief: (q: any) => post('/api/office/brief', { ...q, requestId: rid() }),
     run: (q: any) => { const id = rid(); return post('/api/office/run', { ...q, requestId: id }).then((j) => j.id); },
+    meet: (q: any) => post('/api/office/meet', { ...q, requestId: rid() }),
     status: (id: string) => fetch('/api/office/status?id=' + encodeURIComponent(id), { cache: 'no-store' }).then((r) => r.json()).then((j) => j.state === 'done' ? { state: 'done', files: [...(j.data?.files ?? []), { name: '99 · สรุปห้อง', by: 'ทีม', text: j.data?.summary ?? '' }] } : j.state === 'failed' ? (toast('คิวงานของห้องล้มเหลว · คืน credits แล้ว ลองอนุมัติใหม่', 'bad'), { state: 'failed' }) : { state: 'run' }),
   };
   // ระหว่างที่คำขอยังส่งไม่ถึง server ให้ถามก่อนปิดหน้า · หลังจากนั้นกลับมารับคำตอบได้
