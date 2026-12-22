@@ -14,6 +14,11 @@ const HOOKS = {
     ['this.round(a, { body, extra: [...(a.extra ?? []), t] }, t.slice(0, 40));', 'this.round(a, { body, extra: [...(a.extra ?? []), t] }, t.slice(0, 40)); window.__ecoReal?.fix(a.id, t);'],
   ],
   Data: [
+    // key จาก Quasar: ตรวจกับ server แล้วเชื่อมจริง (app/x/real.ts qsCheck / qsLink)
+    ["m = key ? s.nm.trim() && s.key.trim().length > 7 ?", "m = key && s.qs ? s.qs : key ? s.nm.trim() && s.key.trim().length > 7 && !/^hoose_/.test(s.key.trim()) ?"],
+    ["src = key ? { type: 'API',", "src = key && s.qs ? { type: 'Quasar', src: 'Lv ' + s.qs.level, tail: s.key.trim().slice(-4) } : key ? { type: 'API',"],
+    ["key: s.key, setKey: set('key'),", "key: s.key, setKey: (e) => { const k = e.target.value.trim(); this.setState({ key: e.target.value, qs: null, modMsg: '' }); if (/^hoose_\\w{43,}$/.test(k)) window.__ecoReal?.qsCheck(k).then(({ ok, b }) => { if (this.state.key.trim() !== k) return; this.setState(ok ? { qs: { ...readMod(JSON.stringify({ name: b.name, description: b.role, prompt: b.role })), tools: b.can, perms: [], bad: false, version: String(b.ver), level: b.level } } : { modMsg: b.say ?? 'key ไม่ถูกต้อง' }); }); },"],
+    ["const id = installMod(m, src, s.team); this.setState({ imp: false,", "const id = installMod(m, src, s.team); if (key && s.qs) window.__ecoReal?.qsLink(id, s.key.trim()); this.setState({ qs: null, imp: false,"],
     ["tag: off ? ('ปิดเมื่อ ' + ago(offs[x.key])).replace('เมื่อ เมื่อ', 'เมื่อ') + ' · ใช้ไป ' + mind(x.key).uses + ' ครั้ง'", "tag: off ? (offs[x.key] ? ('ปิดเมื่อ ' + ago(offs[x.key])).replace('เมื่อ เมื่อ', 'เมื่อ') + ' · ใช้ไป ' + mind(x.key).uses + ' ครั้ง' : 'ยังไม่ได้เพิ่มเข้า Workspace นี้ · เปิดเพื่อเพิ่ม')"],
   ],
   Copilot: [
@@ -40,7 +45,7 @@ const TPL = {
   Copilot: [['โหมดกฎ รอต่อ Claude', 'ถามแล้ว Claude ตอบ']],
   Account: [['ต้นแบบ ยังไม่เก็บเงินจริง · จำนวน credits ต่อครั้งเป็นค่าที่เสนอ', 'ยังไม่เปิดรับชำระเงิน'], ['ต้นแบบนี้จำค่าไว้เท่านั้น', 'ตอนนี้จำค่าไว้เท่านั้น'], ['ต้นแบบ · จำไว้ในเบราว์เซอร์นี้', SAVED]],
   Collection: [['ต้นแบบ จำไว้ในเบราว์เซอร์นี้', 'จำไว้ในเบราว์เซอร์นี้']],
-  Data: [['ต้นแบบนี้ไม่เก็บ key', 'ตอนนี้ไม่เก็บ key'], ['ต้นแบบ · ไฟล์ไม่ถูกอัปโหลด จำเฉพาะชื่อ · ข้อความจำไว้ในเบราว์เซอร์นี้', 'ไฟล์ไม่ถูกอัปโหลด จำเฉพาะชื่อ · ข้อความ' + SAVED]],
+  Data: [['ต้นแบบนี้ไม่เก็บ key จำแค่ 4 ตัวท้าย และยังไม่ได้ต่อกับผู้ให้บริการจริง', 'key จาก Quasar วางแล้วใช้ได้ทันที ไม่ต้องกรอกช่องอื่น · ไม่เก็บ key'], ['placeholder="วาง key"', 'placeholder="hoose_ag_…"'], ['ต้นแบบ · ไฟล์ไม่ถูกอัปโหลด จำเฉพาะชื่อ · ข้อความจำไว้ในเบราว์เซอร์นี้', 'ไฟล์ไม่ถูกอัปโหลด จำเฉพาะชื่อ · ข้อความ' + SAVED]],
   Jobs: [['ต้นแบบ · คำถามชุดแรกเป็นตัวอย่าง · คำตอบจำไว้ในเบราว์เซอร์นี้', 'คำตอบ' + SAVED]],
   Library: [['ต้นแบบ · “ใช้จริง” แสดงใน Overview แต่ยังไม่สั่งงาน AI · จำไว้ในเบราว์เซอร์นี้', '“ใช้จริง” แสดงใน Overview แต่ยังไม่สั่งงาน AI · ' + SAVED]],
   Sandbox: [['ต้นแบบ · ผลงานเป็นโครงร่าง เนื้อหาจริงและการอ่าน PDF เริ่มเมื่อต่อ Claude', 'Claude เขียนเนื้อหา · ยังอ่าน PDF ไม่ได้']],

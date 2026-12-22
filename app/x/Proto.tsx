@@ -41,7 +41,7 @@ function LiveSlot() {
 export function Proto({ name, user }: { name: string; user: { id: string; owner: boolean } }) {
   const [ready, setReady] = useState(false), [err, setErr] = useState('');
   const own = name === 'Connect';
-  useEffect(() => { let live = true; (setOwner(user.owner), installReal(), bootSync(user.id)).then(() => own ? Promise.all([prepare('Top'), prepare('Copilot')]).then(() => undefined) : prepare(name)).then(() => { watch(); guardReset(); if (live) setReady(true); setTimeout(() => hello(user.id), 300); }, (e) => live && setErr(String(e))); return () => { live = false; }; }, [name, user.id, user.owner, own]);
+  useEffect(() => { let live = true; (setOwner(user.owner), installReal(), bootSync(user.id)).then(() => own ? Promise.all([prepare('Top'), prepare('Copilot')]).then(() => undefined) : prepare(name)).then(() => { watch(); guardReset(); if (live) setReady(true); (window as any).__ecoReal?.qsSync(); setTimeout(() => hello(user.id), 300); }, (e) => live && setErr(String(e))); return () => { live = false; }; }, [name, user.id, user.owner, own]);
   if (err) return <p style={{ padding: 24, font: '14px Inter, sans-serif' }}>เปิดหน้านี้ไม่ได้: {err}</p>;
   if (!ready) return <div aria-busy="true" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F6F6F8', color: '#5E6068', font: '14px Inter, sans-serif' }}>กำลังเปิด…</div>;
   if (own) { const T = component('Top'), Co = component('Copilot'); return <div style={{ minHeight: '100vh', background: '#F6F6F8' }}>{T && <T page="Connect" width="1280" />}<Connect />{Co && <Co page="Connect" />}</div>; }

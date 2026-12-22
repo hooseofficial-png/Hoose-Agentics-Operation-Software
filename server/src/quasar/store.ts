@@ -12,14 +12,18 @@ export async function tx<T>(db: Pool, fn: (c: pg.PoolClient) => Promise<T>): Pro
 
 const ms = (d: any) => d ? new Date(d).getTime() : 0;
 const AGENT = `select a.*, coalesce((select array_agg(d.dataset_id order by d.n) from qs_agent_datasets d where d.agent_id = a.id), '{}') as sets,
-  (select json_agg(json_build_object('id', k.id, 'name', k.name, 'last4', k.last4, 'scopes', k.scopes, 'at', extract(epoch from k.created_at) * 1000, 'exp', coalesce(extract(epoch from k.expires_at) * 1000, 0), 'off', k.revoked_at is not null) order by k.created_at desc) from qs_agent_keys k where k.agent_id = a.id) as keys,
+  (select json_agg(json_build_object('id', k.id, 'name', k.name, 'last4', k.last4, 'scopes', k.scopes, 'at', extract(epoch from k.created_at) * 1000, 'exp', coalesce(extract(epoch from k.expires_at) * 1000, 0), 'off', k.revoked_at is not null, 'origins', k.origins, 'places', (select coalesce(json_agg(json_build_object('p', p.place, 'n', p.n, 'at', extract(epoch from p.last_at) * 1000) order by p.last_at desc), '[]') from qs_key_places p where p.key_id = k.id)) order by k.created_at desc) from qs_agent_keys k where k.agent_id = a.id) as keys,
   (select json_agg(r order by r.at desc) from (select extract(epoch from created_at) * 1000 as at, before, after, epochs, (result->>'test')::int as test, result->'wtl' as wtl, coalesce((result->>'drop')::boolean, false) as drop from qs_train_runs where agent_id = a.id and status = 'done' order by created_at desc limit 10) r) as runs,
   (select result->'exam' from qs_train_runs where agent_id = a.id and status = 'done' order by created_at desc limit 1) as exam,
+  (select json_agg(json_build_object('id', c.id, 'name', c.name, 'about', c.about, 'side', c.side, 'code', c.code, 'runs', c.runs, 'err', c.last_error) order by c.created_at) from qs_codes c where c.agent_id = a.id) as codes,
+  (select count(*)::int from qs_train_runs where agent_id = a.id and status = 'done' and not coalesce((result->>'drop')::boolean, false) and not coalesce((result->>'same')::boolean, false)) as wins,
   (select id from qs_train_runs where agent_id = a.id and status = 'running') as running
   from qs_agents a`;
 export const toAgent = (r: any): Agent => {
   const a = norm({ ...r.spec, id: r.id, name: r.name, kind: r.kind, brief: r.brief, sets: r.sets, keys: r.keys ?? [], train: { mine: r.spec.mine, lessons: r.lessons, runs: r.runs ?? [], exam: r.exam ?? [] } });
-  return { ...a, at: ms(r.updated_at), ver: r.ver, running: r.running ?? null };
+  // Level ใช้กติกาเดียวกับ QUARK: งานสำเร็จ 10 XP · เทรนแล้วเก่งขึ้นจริง 30 XP
+  const xp = r.uses * 10 + r.wins * 30, level = Math.floor(Math.sqrt(xp / 30)) + 1;
+  return { ...a, at: ms(r.updated_at), ver: r.ver, running: r.running ?? null, active: r.active, uses: r.uses, level, next: 30 * level * level - xp, codes: r.codes ?? [] };
 };
 export const agents = async (db: Pool, u: string) => (await db.query(AGENT + ' where a.account_id = $1 order by a.updated_at desc', [u])).rows.map(toAgent);
 export async function agent(db: { query: any }, u: string, id: string): Promise<Agent> { const r = (await db.query(AGENT + ' where a.account_id = $1 and a.id = $2', [u, id])).rows[0]; if (!r) throw new Err(404, 'not_found', 'ไม่พบ agent นี้ในบัญชีของคุณ'); return toAgent(r); }

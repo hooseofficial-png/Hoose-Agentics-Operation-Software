@@ -25,10 +25,15 @@
 
 ## Quasar (`/quasar`) · สร้าง สอน และแบ่งปัน agent
 - บัญชี ฐานข้อมูล และ credits ชุดเดียวกับ Ecosystem · หน้า `app/quasar/route.ts` → `public/quasar/` (engine.js วาดตัวละคร + ตัวค้น · data.js กติกาและ Prompt ที่ server ใช้ร่วม · app.js หน้าจอ)
-- Server: `server/src/quasar/` api.ts (เส้นทาง + validation) · store.ts (SQL) · train.ts (เทรนทีละขั้น) · claude.ts (เรียก Claude ผ่าน `eco_ai_begin/end`) · SQL `008_quasar.sql`
+- Server: `server/src/quasar/` api.ts (เส้นทาง + validation) · store.ts (SQL) · sandbox.ts + net.ts (โค้ดของเจ้าของ) · train.ts (เทรนทีละขั้น) · claude.ts (เรียก Claude ผ่าน `eco_ai_begin/end`) · SQL `008_quasar.sql` `009_quasar_link.sql`
 - เทรน: `POST agents/:id/train` แล้วเรียก `POST agents/:id/train/:run` ซ้ำจนจบ · ข้อสอบและคะแนนทำที่ server เท่านั้น · lease 75 วิ กันทำซ้อน · ปิดหน้าแล้วทำต่อได้
 - API ภายนอก: `GET|POST /api/quasar/v1/agent` ด้วย `Bearer hoose_ag_…` · สิทธิ์จริง = ของ key ∩ ของ agent · 30 ครั้ง/นาที
 - ใครใช้ AI ได้: `qs_settings.ai_plans` (ตอนนี้ `{owner}`) · เปิดเพิ่ม: `update qs_settings set ai_plans = '{owner,plus,ent}'` · ราคาใน `eco_ai_actions` แถว `qs_*`
+- **Lab = สมอง** (`009_quasar_link.sql`): แก้ใน Lab แล้วทุกที่ที่เชื่อมด้วย key ใช้ของใหม่ทันที · key scope `*` = ความสามารถทั้งหมดของ agent ตอนนั้น · key ที่เลือกสิทธิ์เองจะคงที่
+- เลเวล: ใช้งาน 1 งาน = 10 XP, เทรนที่ดีขึ้น = 30 XP, Lv = ⌊√(XP/30)⌋+1 · "ใช้อยู่ที่" มาจาก `qs_key_places` (การเรียกจริง) · Inactive = ทุกที่เรียกไม่ได้ (403 `inactive`)
+- เข้า QUARK: Agents › Import › API key วาง `hoose_ag_…` → `api/quasar/links` เก็บแค่รหัสลิงก์ใน `asset.qs` ไม่เก็บ key · `/api/ai` ดึงสมองล่าสุดผ่าน `brainFor`
+- หน้าเว็บอื่น: key `hoose_pk_…` ผูก origin + เพดานต่อวัน · ฝังด้วย `public/quasar/embed.js` · server อื่นส่ง header `x-hoose-app` บอกชื่อแอป
+- โค้ดของเจ้าของ (`qs_codes`, เฉพาะ `ai_plans`): `server` รันใน QuickJS (`sandbox.ts` 16 MB, ไม่เห็น env/ไฟล์/DB, fetch ผ่าน `net.ts` กัน SSRF) agent เรียกเองได้ ≤2 ครั้งต่องาน · `page` รันในเว็บที่ฝัง Mod · ไม่ออก Community
 - โมเดล Sonnet 5.5 ทุกแพ็กเกจ · ตัวตั้งต้น 6 ตัวอยู่ในตาราง `qs_public_agents` ไม่ได้ฝังในโค้ด
 
 ## ระบบที่ขึ้นอยู่จริง
@@ -119,7 +124,7 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` `004` `005` `006` `007` และ `008` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` และ `009` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 ## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
 **ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/agent/think) · แก้ใหม่ (fix) · ตัวชมพูตอบคำถาม (ask) · ประชุมทีม (team) · AI เปิดแล้ว (เพดาน $50/เดือน)

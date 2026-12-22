@@ -19,7 +19,7 @@ async function refresh() {
 const toBody = (w: any, parts: any[]) => (w.sections ?? []).map((s: any) => ({ t: s.title, p: (s.points ?? []).join(' · '), who: parts.find((p) => p.key === s.who)?.name ?? s.who ?? '', ref: s.ref ? 'REF ' + s.ref : '' }));
 function context(a: any, its: any[]) {
   let room = 9000; const files = its.filter((x) => x.type === 'src').map((x) => { const t = clip(x.x?.text ?? '', Math.max(0, Math.min(3000, room))); room -= t.length; return { ref: its.filter((y) => y.type === 'src').indexOf(x) + 1, name: x.name, via: x.via, text: t }; });
-  return { kind: a.kind, client: a.client, process: a.proc, chain: a.chain, agents: (a.parts ?? []).map((p: any) => ({ key: p.key, name: p.name, note: p.note })), steps: (a.body ?? []).map((b: any) => b.t), files, structure: structure() };
+  return { kind: a.kind, client: a.client, process: a.proc, chain: a.chain, agents: (a.parts ?? []).map((p: any) => ({ key: p.key, name: p.name, note: p.note, ...qsTag(p.key) })), steps: (a.body ?? []).map((b: any) => b.t), files, structure: structure() };
 }
 // ผังโครงสร้างของ Workspace: Agents อ่านก่อนลงมือ เพื่อทำตาม Process ที่ถูกต้อง
 function structure() {
@@ -28,6 +28,9 @@ function structure() {
   const links = (o.links ?? []).slice(0, 60).map((l: any) => clip(by[l.a] ?? '?', 40) + ' → ' + clip(by[l.b] ?? '?', 40));
   return boxes.length ? { boxes, links } : undefined;
 }
+// Agent ที่มาจาก Quasar: key เต็มส่งไปตรวจที่ server ครั้งเดียว ในเบราว์เซอร์เก็บแค่รหัสลิงก์
+const qsOf = (key: string) => (store()?.get().assets ?? []).find((a: any) => 'a:' + a.id === key)?.qs;
+const qsTag = (key: string) => { const qs = qsOf(key), st = store(); return qs ? { qs, at: st.list().find((x: any) => x.id === st.cur())?.name ?? '' } : {}; };
 const SAY: Record<string, string> = { off: 'AI ยังปิดอยู่ เจ้าของเปิดได้ที่หน้าบัญชี', credits: 'credits ไม่พอ', plan: 'แพ็กเกจนี้ยังสร้างของใหม่ไม่ได้', budget: 'งบ AI เดือนนี้เต็มแล้ว', too_long: 'ข้อมูลยาวเกิน ลองลดไฟล์ใน Pool' };
 export function installReal() {
   const w = window as any; if (w.__ecoReal) return;
@@ -55,7 +58,7 @@ export function installReal() {
     // ทีมประชุม: Claude คิดแทนทุก Agent จากบทบาท ข้อมูล และ Process ของแต่ละคน · ไม่สำเร็จก็ไม่แต่งบทสนทนาขึ้นมาแทน
     // คำขอเก็บไว้ใน meet.req พร้อม id เดียว เปลี่ยนหน้าระหว่างรอแล้วหน้าใหม่รับคำตอบต่อได้โดยไม่หัก credits ซ้ำ
     plan(q: any) {
-      const agents = q.agents.map((a: any) => ({ ...a, lead: a.key === q.head, learned: clip(a.learned, 1500), steps: a.steps.slice(0, 12).map((t: string) => clip(t, 160)), data: a.data.slice(0, 6).map((t: string) => clip(t, 600)) }));
+      const agents = q.agents.map((a: any) => ({ ...a, ...qsTag(a.key), lead: a.key === q.head, learned: clip(a.learned, 1500), steps: a.steps.slice(0, 12).map((t: string) => clip(t, 160)), data: a.data.slice(0, 6).map((t: string) => clip(t, 600)) }));
       return { action: 'team', text: q.prompt, requestId: rid(), proto: { team: q.team.name, goal: q.team.goal, ...(q.before ? { before: { team: q.before.by, name: q.before.name, result: q.before.lines } } : {}), agents } };
     },
     async meet(m: any) {
@@ -77,6 +80,18 @@ export function installReal() {
       const turns = said.map((t: any) => ({ key: t.agent, attr: at(t.agent), text: t.idea + (t.from ? ' (จาก ' + t.from + ')' : '') }));
       store().set((v: any) => { const { req, ...x } = v.meet; return { meet: { ...x, wait: false, t: Date.now(), i: 0, turns, out: { ...x.out, name: d.title || x.out.name, mix, lines: d.result, report: d.report, ai: true } } }; });
       refresh();
+    },
+    qsCheck: (key: string) => post('/api/quasar/links/check', { key }),
+    async qsLink(key: string, secret: string) {
+      const id = key.replace(/^a:/, ''), st = store(), ws = st.list().find((x: any) => x.id === st.cur())?.name ?? '';
+      const { ok, b } = await post('/api/quasar/links', { key: secret, place: ws });
+      if (!ok) { st.set((v: any) => ({ assets: v.assets.filter((x: any) => x.id !== id), teams: Object.fromEntries(Object.entries(v.teams ?? {}).map(([k, t]: any) => [k, { ...t, slots: t.slots.filter((s: any) => s.key !== key) }])) })); toast('เชื่อม Quasar ไม่สำเร็จ: ' + (b.say ?? 'ลองใหม่'), 'bad'); return; }
+      patch(id, (x) => ({ ...x, qs: b.id, duty: b.role, prompt: b.role, can: b.can })); toast('เชื่อม ' + b.name + ' จาก Quasar แล้ว');
+    },
+    // เปิดแอปแล้วอัปเดตชื่อ หน้าที่ และความสามารถตามที่แก้ใน Lab
+    async qsSync() {
+      const st = store(); if (!(st?.get().assets ?? []).some((a: any) => a.qs)) return; const r = await fetch('/api/quasar/links', { cache: 'no-store' }).catch(() => null); if (!r?.ok) return; const { links } = await r.json();
+      for (const a of st.get().assets.filter((x: any) => x.qs)) { const l = links.find((x: any) => x.id === a.qs), on = !!l?.live && l.active; if (l && (a.name !== l.name || a.duty !== l.role || JSON.stringify(a.can) !== JSON.stringify(l.can))) patch(a.id, (x) => ({ ...x, name: l.name, duty: l.role, prompt: l.role, can: l.can })); if (!on && a.qsOn !== false) note('Quasar: ' + a.name + (l?.live ? ' ปิดใช้งานอยู่' : ' ใช้ไม่ได้ key ถูกยกเลิกหรือหมดอายุ'), 'warn', 'Data'); if (a.qsOn !== on) patch(a.id, (x) => ({ ...x, qsOn: on })); }
     },
     async fix(id: string, text: string) {
       const a = store()?.get().assets.find((x: any) => x.id === id); if (!a?.body) return;

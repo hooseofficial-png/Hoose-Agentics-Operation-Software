@@ -50,7 +50,7 @@ function norm(a, E = AG) {
     behaviors: Object.fromEntries(Object.keys(SITS).map(k => { const d = B.behaviors[k], x = b[k] || {}; return [k, { face: pick(x.face, E.FACES, d.face), pose: pick(x.pose, E.POSES, d.pose), line: typeof x.line === 'string' ? x.line.slice(0, 120) : d.line }]; })),
     policy: Object.fromEntries(Object.keys(POLICY).map(k => [k, p[k] === undefined ? true : p[k] === true])),
     train: { lessons: (Array.isArray(tr.lessons) ? tr.lessons : []).map(x => str(x, 400)).filter(Boolean).slice(0, 12), runs: (Array.isArray(tr.runs) ? tr.runs : []).slice(0, 10), mine: str(tr.mine, 8000), exam: (Array.isArray(tr.exam) ? tr.exam : []).slice(0, 60) },
-    keys: (Array.isArray(a.keys) ? a.keys : []).slice(0, 20).map(k => ({ id: str(k.id, 40), name: str(k.name, 40), last4: str(k.last4, 4), scopes: (Array.isArray(k.scopes) ? k.scopes : []).filter(s => typeof s === 'string' && scopeName(s)), at: Number(k.at) || 0, exp: Number(k.exp) || 0, off: k.off === true })),
+    keys: (Array.isArray(a.keys) ? a.keys : []).slice(0, 20).map(k => ({ id: str(k.id, 40), name: str(k.name, 40), last4: str(k.last4, 4), scopes: (Array.isArray(k.scopes) ? k.scopes : []).filter(s => typeof s === 'string' && (s === '*' || scopeName(s))), at: Number(k.at) || 0, exp: Number(k.exp) || 0, off: k.off === true, origins: (Array.isArray(k.origins) ? k.origins : []).map(o => str(o, 120)), places: (Array.isArray(k.places) ? k.places : []).slice(0, 20).map(p => ({ p: str(p.p, 120), n: Number(p.n) || 0, at: Number(p.at) || 0 })) })),
     sets: (Array.isArray(a.sets) ? a.sets : []).filter(x => typeof x === 'string' && /^[\w-]{3,40}$/.test(x)).slice(0, 6),
     brief: a.brief?.sum ? { sum: str(a.brief.sum, 500), good: (Array.isArray(a.brief.good) ? a.brief.good : []).map(x => str(x, 200)).filter(Boolean).slice(0, 5), fit: (Array.isArray(a.brief.fit) ? a.brief.fit : []).map(x => ({ p: str(x?.p, 120), why: str(x?.why, 240) })).filter(x => x.p).slice(0, 5), not: (Array.isArray(a.brief.not) ? a.brief.not : []).map(x => str(x, 120)).filter(Boolean).slice(0, 4) } : null,
     from: a.from ? { by: str(a.from.by, 40), name: str(a.from.name, 40) } : null, at: Number(a.at) || Date.now(),
@@ -118,11 +118,11 @@ export function mount(host, options) { return new ENGINE.AgentMod(host, CONFIG, 
 export default CONFIG;
 `;
 }
-const demoHtml = a => `<!DOCTYPE html>
+const demoHtml = (a, code = '') => `<!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Agent demo</title>
 <style>body{margin:0;font-family:Inter,'Noto Sans Thai',system-ui,sans-serif;background:#fff;color:#18181b/*f4f4f7*/}#ws{height:100vh;position:relative;overflow:hidden}nav{padding:16px;display:flex;gap:8px;flex-wrap:wrap}nav button{font:500 15px system-ui;min-height:44px;padding:0 18px;border:1px solid #e6e6eb;border-radius:999px;background:#fff}</style></head>
 <body><div id="ws"><nav><button onclick="mod.lock()">ล็อก</button><button onclick="mod.auth('ก่อนลบไฟล์')">ยืนยันตัวตน</button><button onclick="mod.scan()">ส่องข้อมูลลับ</button><button onclick="mod.play('alert')">เตือน</button></nav></div>
-<script>\n${modCore(a).replace(/<(?=\/?script|!--)/gi, '\\x3c')}\nwindow.mod = new ENGINE.AgentMod(document.getElementById('ws'), CONFIG, { onEvent: e => console.log(e) });\n</script></body></html>`;
+<script>\n${modCore(a).replace(/<(?=\/?script|!--)/gi, '\\x3c')}\nwindow.mod = new ENGINE.AgentMod(document.getElementById('ws'), CONFIG, { onEvent: e => console.log(e) });${code ? `\n(async (mod, host, ask) => {\n${code.replace(/<(?=\/?script|!--)/gi, '\\x3c')}\n})(mod, document.getElementById('ws'), async () => 'คำตอบตัวอย่าง').catch(e => { const p = document.createElement('p'); p.style.cssText = 'color:#b4232c;padding:0 16px'; p.textContent = e.message; document.body.append(p); });` : ''}\n</script></body></html>`;
 const jsonl = a => (a.train.exam || []).filter(x => Number(x.score) >= 8 && x.ans).map(x => JSON.stringify({ messages: [{ role: 'system', content: buildPrompt(a) }, { role: 'user', content: x.q }, { role: 'assistant', content: x.ans }], split: x.set })).join('\n');
 
 /* zip แบบไม่บีบอัด */
@@ -142,14 +142,14 @@ function zip(files) {
 
 const clientJs = (a, origin) => `/* เรียก ${a.name.replace(/\*\//g, '')} จากแอปอื่น · ใช้ฝั่ง server เท่านั้น อย่าใส่ key ในหน้าเว็บ */
 const URL_ = '${origin}/api/quasar/v1/agent';
-const KEY = process.env.HOOSE_AGENT_KEY;    // hoose_ag_...
+const KEY = process.env.HOOSE_AGENT_KEY;    // hoose_ag_... · HOOSE_APP = ชื่อแอปนี้ จะแสดงใน Collection
 const call = async (method, body) => {
-  const r = await fetch(URL_, { method, headers: { authorization: 'Bearer ' + KEY, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  const r = await fetch(URL_, { method, headers: { authorization: 'Bearer ' + KEY, 'content-type': 'application/json', 'x-hoose-app': encodeURIComponent(process.env.HOOSE_APP || '') }, body: body && JSON.stringify(body) });
   const d = await r.json(); if (!r.ok) throw new Error(d.error); return d;
 };
 export const info = () => call('GET');                        // ความสามารถและสิทธิ์ของ key นี้
-export const run = (fn, input) => call('POST', { fn, input }); // fn: ${a.skills.filter(k => WORK[k]).join(', ') || 'chat'}
-// const { output } = await run('chat', 'สวัสดี');
+export const run = (input, fn) => call('POST', { input, fn }); // ไม่ใส่ fn = ทำตามหน้าที่ · fn: ${[...a.skills.filter(k => WORK[k]), ...(a.codes || []).filter(c => c.side === 'server').map(c => 'code:' + c.name)].join(', ') || 'chat'}
+// const { output } = await run('สวัสดี');
 `;
 
 /* ---------- ชุดข้อมูล: แถว = [ข้อความ, label, ตรวจแล้ว 1/0] · 30% กันไว้เป็นข้อสอบ ---------- */
