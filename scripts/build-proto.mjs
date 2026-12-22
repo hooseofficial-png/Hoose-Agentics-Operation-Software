@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 const SRC = 'design/prototype', OUT = 'public/proto', PRIV = 'private/proto';
 for (const d of [OUT, PRIV]) { rmSync(d, { recursive: true, force: true }); mkdirSync(d, { recursive: true }); }
 // หน้าที่เปิดได้ในแอป (ตรงกับ PAGES ใน app/[page]/page.tsx) · ส่งออกเฉพาะหน้าเหล่านี้กับชิ้นส่วนที่ใช้
-const PAGES = ['Main', 'Sandbox', 'Structure', 'Data', 'Library', 'Problems', 'Jobs', 'Account', 'Connect', 'Collection', 'ClaudeLink'];
+const PAGES = ['Main', 'Sandbox', 'Structure', 'Data', 'Library', 'Office', 'Problems', 'Jobs', 'Account', 'Connect', 'Collection', 'ClaudeLink'];
 const names = [], defs = {}, seenHook = new Set();
 // จุดต่อ AI จริง: ต้นแบบสร้างร่างจากกฎทันที แล้วแอปจริงส่งให้ Claude เขียนทับ
 const HOOKS = {

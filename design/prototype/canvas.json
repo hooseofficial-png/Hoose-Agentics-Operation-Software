@@ -1,324 +1,342 @@
 {
-  "v": 3,
-  "attachments": {},
-  "boards": {
-    "Account.dc.html": {
-      "expand": "fill",
-      "h": 1956,
-      "is_interactive": true,
-      "title": "ตั้งค่าบัญชี · สิทธิ์ผู้ช่วยกลาง",
-      "w": 1440,
-      "x": 13680,
-      "y": 0
-    },
-    "ApiKeys.dc.html": {
-      "expand": "fill",
-      "h": 1180,
-      "is_interactive": true,
-      "title": "ตั้งค่าบัญชี · API Keys",
-      "w": 1440,
-      "x": 1520,
-      "y": 3100
-    },
-    "Chiefs.dc.html": {
-      "h": 340,
-      "is_interactive": true,
-      "title": "Chiefs · รายงานบน Overview",
-      "w": 1216,
-      "x": 3360,
-      "y": 5340
-    },
-    "ClaudeLink.dc.html": {
-      "h": 420,
-      "is_interactive": true,
-      "title": "ClaudeLink · โปรเจกต์จาก Claude Code",
-      "w": 1216,
-      "x": 4720,
-      "y": 5580
-    },
-    "Collection.dc.html": {
-      "expand": "fill",
-      "h": 640,
-      "is_interactive": true,
-      "title": "ตั้งค่าบัญชี · Agents Collection",
-      "w": 1440,
-      "x": 3040,
-      "y": 3100
-    },
-    "Command.dc.html": {
-      "h": 93,
-      "is_interactive": true,
-      "title": "Command · สั่งงานบน Overview",
-      "w": 1376,
-      "x": 2880,
-      "y": 5130
-    },
-    "Connect.dc.html": {
-      "expand": "fill",
-      "h": 1410,
-      "is_interactive": true,
-      "title": "Connect · เลือกแอป",
-      "w": 1440,
-      "x": 0,
-      "y": 3100
-    },
-    "Copilot.dc.html": {
-      "h": 640,
-      "is_interactive": true,
-      "title": "Copilot · ผู้ช่วยกลางและ Smart chat",
-      "w": 400,
-      "x": 2880,
-      "y": 5340
-    },
-    "Data.dc.html": {
-      "expand": "fill",
-      "h": 1040,
-      "is_interactive": true,
-      "title": "Agents · เลือก เทรน และ Import",
-      "w": 1440,
-      "x": 10640,
-      "y": 0
-    },
-    "Elements.dc.html": {
-      "expand": "fill",
-      "h": 3590,
-      "is_interactive": true,
-      "title": "Elements · คาแรกเตอร์",
-      "w": 1440,
-      "x": 0,
-      "y": 4860
-    },
-    "Foundations.dc.html": {
-      "h": 1120,
-      "title": "Foundations · Tokens",
-      "w": 880,
-      "x": 470,
-      "y": 1640
-    },
-    "Janitor.dc.html": {
-      "h": 120,
-      "is_interactive": true,
-      "title": "Janitor · ตัวเก็บกวาด",
-      "w": 320,
-      "x": 3360,
-      "y": 5760
-    },
-    "Jobs.dc.html": {
-      "expand": "fill",
-      "h": 1010,
-      "is_interactive": true,
-      "title": "My jobs · เรื่องที่รอคนตัดสินใจ",
-      "w": 1440,
-      "x": 12160,
-      "y": 0
-    },
-    "Library.dc.html": {
-      "expand": "fill",
-      "h": 720,
-      "is_interactive": true,
-      "title": "Library",
-      "w": 1440,
-      "x": 9120,
-      "y": 0
-    },
-    "LiveRow.dc.html": {
-      "h": 40,
-      "is_interactive": true,
-      "title": "LiveRow · Sandbox material",
-      "w": 1216,
-      "x": 2880,
-      "y": 4860
-    },
-    "Loading.dc.html": {
-      "expand": "fill",
-      "h": 1720,
-      "title": "Skeleton loader · Full",
-      "w": 1440,
-      "x": 4560,
-      "y": 0
-    },
-    "Main.dc.html": {
-      "expand": "fill",
-      "h": 2512,
-      "is_interactive": true,
-      "title": "Full · Overview",
-      "w": 1440,
-      "x": 1520,
-      "y": 0
-    },
-    "Mascot.dc.html": {
-      "h": 320,
-      "title": "Mascot · component",
-      "w": 320,
-      "x": 1520,
-      "y": 4860
-    },
-    "Mobile.dc.html": {
-      "h": 844,
-      "title": "Mobile · (v2 เดิม)",
-      "w": 390,
-      "x": 0,
-      "y": 1640
-    },
-    "Notification.dc.html": {
-      "h": 620,
-      "is_interactive": true,
-      "title": "Notification · Pop-up",
-      "w": 880,
-      "x": 1920,
-      "y": 4860
-    },
-    "Problems.dc.html": {
-      "expand": "fill",
-      "h": 840,
-      "title": "ปัญหา",
-      "w": 1440,
-      "x": 3040,
-      "y": 0
-    },
-    "RolePattern.dc.html": {
-      "h": 108,
-      "title": "RolePattern · component",
-      "w": 320,
-      "x": 1520,
-      "y": 5460
-    },
-    "Sandbox.dc.html": {
-      "expand": "fill",
-      "h": 1260,
-      "is_interactive": true,
-      "title": "Sandbox Lab · Pool ผสมทุกอย่าง",
-      "w": 1440,
-      "x": 6080,
-      "y": 0
-    },
-    "Shimeji.dc.html": {
-      "h": 642,
-      "is_interactive": true,
-      "title": "Element · Shimeji (Janitor)",
-      "w": 1100,
-      "x": 4720,
-      "y": 4860
-    },
-    "Starter.dc.html": {
-      "expand": "fill",
-      "h": 800,
-      "is_interactive": true,
-      "title": "Starter · เริ่มจากศูนย์",
-      "w": 1440,
-      "x": 0,
-      "y": 0
-    },
-    "Structure.dc.html": {
-      "expand": "fill",
-      "h": 1180,
-      "is_interactive": true,
-      "title": "โครงสร้าง · จัดรูปแบบ และการทำงาน",
-      "w": 1440,
-      "x": 7600,
-      "y": 0
-    },
-    "Toast.dc.html": {
-      "h": 120,
-      "title": "Toast · component",
-      "w": 320,
-      "x": 1520,
-      "y": 5260
-    },
-    "Top.dc.html": {
-      "h": 69,
-      "is_interactive": true,
-      "title": "Top · แถบบนทุกหน้า",
-      "w": 1376,
-      "x": 2880,
-      "y": 4980
-    }
+ "v": 3,
+ "attachments": {},
+ "boards": {
+  "Account.dc.html": {
+   "expand": "fill",
+   "h": 1956,
+   "is_interactive": true,
+   "title": "ตั้งค่าบัญชี · สิทธิ์ผู้ช่วยกลาง",
+   "w": 1440,
+   "x": 13680,
+   "y": 0
   },
-  "createdOnFiles": {
-    "at": "2026-12-15T06:14:21Z",
-    "v": 1
+  "ApiKeys.dc.html": {
+   "expand": "fill",
+   "h": 1180,
+   "is_interactive": true,
+   "title": "ตั้งค่าบัญชี · API Keys",
+   "w": 1440,
+   "x": 1520,
+   "y": 3100
   },
-  "designSystems": [],
-  "launch": {
-    "view": "canvas"
+  "Chiefs.dc.html": {
+   "h": 340,
+   "is_interactive": true,
+   "title": "Chiefs · รายงานบน Overview",
+   "w": 1216,
+   "x": 3360,
+   "y": 5340
   },
-  "noteOrder": [
-    "t1",
-    "t2",
-    "n1",
-    "t3",
-    "t4"
-  ],
-  "notes": {
-    "n1": {
-      "fill": "blue",
-      "text": "v5\n· Accent ม่วง #6E56CF + ปุ่มหลักดำ แยกจากเว็บ HOOSE (น้ำเงิน #0D00FF)\n· กล่องมุมโค้ง 20 · ไทล์ 16\n· Nav 2 แถว: หน้า + ส่วนในหน้า\n· กล่อง Module: sparkline แทนคำสถานะ · ปัญหา = ไอคอนสามเหลี่ยมแดงนับตามจำนวน (isotype)\n· ปัญหาตามแหล่ง: ตัวเลขใหญ่-เล็กตามจำนวน (scale contrast)",
-      "w": 390,
-      "x": 0,
-      "y": 2520
-    },
-    "t1": {
-      "kind": "title1",
-      "maxW": 8000,
-      "text": "Version 1 (อนุมัติ 16 ธ.ค. 2026) · Starter → Full → ปัญหา → Loading",
-      "w": 240,
-      "x": 0,
-      "y": -300
-    },
-    "t2": {
-      "kind": "title1",
-      "maxW": 1350,
-      "text": "Mobile & Tokens",
-      "w": 240,
-      "x": 0,
-      "y": 1380
-    },
-    "t3": {
-      "kind": "title1",
-      "maxW": 2960,
-      "text": "Onboarding · Starter → Connect → API Keys",
-      "w": 240,
-      "x": 0,
-      "y": 2840
-    },
-    "t4": {
-      "kind": "title1",
-      "maxW": 2800,
-      "text": "Elements · สี = ความสามารถ",
-      "x": 0,
-      "y": 4600
-    }
+  "ClaudeLink.dc.html": {
+   "h": 420,
+   "is_interactive": true,
+   "title": "ClaudeLink · โปรเจกต์จาก Claude Code",
+   "w": 1216,
+   "x": 4720,
+   "y": 5580
   },
-  "order": [
-    "Starter.dc.html",
-    "Main.dc.html",
-    "Problems.dc.html",
-    "Mobile.dc.html",
-    "Foundations.dc.html",
-    "Loading.dc.html",
-    "Connect.dc.html",
-    "ApiKeys.dc.html",
-    "Elements.dc.html",
-    "Mascot.dc.html",
-    "Sandbox.dc.html",
-    "Data.dc.html",
-    "Notification.dc.html",
-    "Toast.dc.html",
-    "RolePattern.dc.html",
-    "Structure.dc.html",
-    "LiveRow.dc.html",
-    "Library.dc.html",
-    "Jobs.dc.html",
-    "Account.dc.html",
-    "Chiefs.dc.html",
-    "Janitor.dc.html",
-    "Top.dc.html",
-    "Command.dc.html",
-    "Copilot.dc.html",
-    "Shimeji.dc.html",
-    "Collection.dc.html",
-    "ClaudeLink.dc.html"
-  ],
-  "pages": [],
-  "title": "QUARK Dashboard · UX/UI Version 1"
+  "Collection.dc.html": {
+   "expand": "fill",
+   "h": 640,
+   "is_interactive": true,
+   "title": "ตั้งค่าบัญชี · Agents Collection",
+   "w": 1440,
+   "x": 3040,
+   "y": 3100
+  },
+  "Command.dc.html": {
+   "h": 93,
+   "is_interactive": true,
+   "title": "Command · สั่งงานบน Overview",
+   "w": 1376,
+   "x": 2880,
+   "y": 5130
+  },
+  "Connect.dc.html": {
+   "expand": "fill",
+   "h": 1410,
+   "is_interactive": true,
+   "title": "Connect · เลือกแอป",
+   "w": 1440,
+   "x": 0,
+   "y": 3100
+  },
+  "Copilot.dc.html": {
+   "h": 640,
+   "is_interactive": true,
+   "title": "Copilot · ผู้ช่วยกลางและ Smart chat",
+   "w": 400,
+   "x": 2880,
+   "y": 5340
+  },
+  "Data.dc.html": {
+   "expand": "fill",
+   "h": 1040,
+   "is_interactive": true,
+   "title": "Agents · เลือก เทรน และ Import",
+   "w": 1440,
+   "x": 10640,
+   "y": 0
+  },
+  "Elements.dc.html": {
+   "expand": "fill",
+   "h": 3590,
+   "is_interactive": true,
+   "title": "Elements · คาแรกเตอร์",
+   "w": 1440,
+   "x": 0,
+   "y": 4860
+  },
+  "Foundations.dc.html": {
+   "h": 1120,
+   "title": "Foundations · Tokens",
+   "w": 880,
+   "x": 470,
+   "y": 1640
+  },
+  "Janitor.dc.html": {
+   "h": 120,
+   "is_interactive": true,
+   "title": "Janitor · ตัวเก็บกวาด",
+   "w": 320,
+   "x": 3360,
+   "y": 5760
+  },
+  "Jobs.dc.html": {
+   "expand": "fill",
+   "h": 1010,
+   "is_interactive": true,
+   "title": "My jobs · เรื่องที่รอคนตัดสินใจ",
+   "w": 1440,
+   "x": 12160,
+   "y": 0
+  },
+  "Library.dc.html": {
+   "expand": "fill",
+   "h": 720,
+   "is_interactive": true,
+   "title": "Library",
+   "w": 1440,
+   "x": 9120,
+   "y": 0
+  },
+  "LiveRow.dc.html": {
+   "h": 40,
+   "is_interactive": true,
+   "title": "LiveRow · Sandbox material",
+   "w": 1216,
+   "x": 2880,
+   "y": 4860
+  },
+  "Loading.dc.html": {
+   "expand": "fill",
+   "h": 1720,
+   "title": "Skeleton loader · Full",
+   "w": 1440,
+   "x": 4560,
+   "y": 0
+  },
+  "Main.dc.html": {
+   "expand": "fill",
+   "h": 2512,
+   "is_interactive": true,
+   "title": "Full · Overview",
+   "w": 1440,
+   "x": 1520,
+   "y": 0
+  },
+  "Mascot.dc.html": {
+   "h": 320,
+   "title": "Mascot · component",
+   "w": 320,
+   "x": 1520,
+   "y": 4860
+  },
+  "Mobile.dc.html": {
+   "h": 844,
+   "title": "Mobile · (v2 เดิม)",
+   "w": 390,
+   "x": 0,
+   "y": 1640
+  },
+  "Notification.dc.html": {
+   "h": 620,
+   "is_interactive": true,
+   "title": "Notification · Pop-up",
+   "w": 880,
+   "x": 1920,
+   "y": 4860
+  },
+  "Problems.dc.html": {
+   "expand": "fill",
+   "h": 840,
+   "title": "ปัญหา",
+   "w": 1440,
+   "x": 3040,
+   "y": 0
+  },
+  "RolePattern.dc.html": {
+   "h": 108,
+   "title": "RolePattern · component",
+   "w": 320,
+   "x": 1520,
+   "y": 5460
+  },
+  "Sandbox.dc.html": {
+   "expand": "fill",
+   "h": 1260,
+   "is_interactive": true,
+   "title": "Sandbox Lab · Pool ผสมทุกอย่าง",
+   "w": 1440,
+   "x": 6080,
+   "y": 0
+  },
+  "Shimeji.dc.html": {
+   "h": 642,
+   "is_interactive": true,
+   "title": "Element · Shimeji (Janitor)",
+   "w": 1100,
+   "x": 4720,
+   "y": 4860
+  },
+  "Starter.dc.html": {
+   "expand": "fill",
+   "h": 800,
+   "is_interactive": true,
+   "title": "Starter · เริ่มจากศูนย์",
+   "w": 1440,
+   "x": 0,
+   "y": 0
+  },
+  "Structure.dc.html": {
+   "expand": "fill",
+   "h": 1180,
+   "is_interactive": true,
+   "title": "โครงสร้าง · จัดรูปแบบ และการทำงาน",
+   "w": 1440,
+   "x": 7600,
+   "y": 0
+  },
+  "Toast.dc.html": {
+   "h": 120,
+   "title": "Toast · component",
+   "w": 320,
+   "x": 1520,
+   "y": 5260
+  },
+  "Top.dc.html": {
+   "h": 69,
+   "is_interactive": true,
+   "title": "Top · แถบบนทุกหน้า",
+   "w": 1376,
+   "x": 2880,
+   "y": 4980
+  },
+  "Office.dc.html": {
+   "expand": "fill",
+   "h": 1300,
+   "is_interactive": true,
+   "title": "V2 · ออฟฟิศ · Agents ทำงานบนแผนที่ (ปัญหาเป็นแท็บย่อย)",
+   "w": 1440,
+   "x": 15200,
+   "y": 0
+  }
+ },
+ "createdOnFiles": {
+  "at": "2026-12-15T06:14:21Z",
+  "v": 1
+ },
+ "designSystems": [],
+ "launch": {
+  "view": "canvas"
+ },
+ "noteOrder": [
+  "t1",
+  "t2",
+  "n1",
+  "t3",
+  "t4",
+  "n-v2"
+ ],
+ "notes": {
+  "n1": {
+   "fill": "blue",
+   "text": "v5\n· Accent ม่วง #6E56CF + ปุ่มหลักดำ แยกจากเว็บ HOOSE (น้ำเงิน #0D00FF)\n· กล่องมุมโค้ง 20 · ไทล์ 16\n· Nav 2 แถว: หน้า + ส่วนในหน้า\n· กล่อง Module: sparkline แทนคำสถานะ · ปัญหา = ไอคอนสามเหลี่ยมแดงนับตามจำนวน (isotype)\n· ปัญหาตามแหล่ง: ตัวเลขใหญ่-เล็กตามจำนวน (scale contrast)",
+   "w": 390,
+   "x": 0,
+   "y": 2520
+  },
+  "t1": {
+   "kind": "title1",
+   "maxW": 8000,
+   "text": "Version 1 (อนุมัติ 16 ธ.ค. 2026) · Starter → Full → ปัญหา → Loading",
+   "w": 240,
+   "x": 0,
+   "y": -300
+  },
+  "t2": {
+   "kind": "title1",
+   "maxW": 1350,
+   "text": "Mobile & Tokens",
+   "w": 240,
+   "x": 0,
+   "y": 1380
+  },
+  "t3": {
+   "kind": "title1",
+   "maxW": 2960,
+   "text": "Onboarding · Starter → Connect → API Keys",
+   "w": 240,
+   "x": 0,
+   "y": 2840
+  },
+  "t4": {
+   "kind": "title1",
+   "maxW": 2800,
+   "text": "Elements · สี = ความสามารถ",
+   "x": 0,
+   "y": 4600
+  },
+  "n-v2": {
+   "fill": "purple",
+   "text": "Version 2 · ออฟฟิศ (อ้างอิงแนวคิด Gather 2.0)\n· แทนเมนู “ปัญหา” ด้วย “ออฟฟิศ” · ปัญหาเป็นแท็บย่อยในหน้านี้ + บอร์ดปัญหาบนแผนที่\n· แผนที่สูงสุด 2 แผนที่ · ห้องทีม / ห้องประชุม / โต๊ะกลาง · กด “จัดออฟฟิศ” ลากย้าย ลากมุมขยาย\n· + ทีม: Marketing, Finance, Production, Product Design, Sales ฯลฯ หรือพิมพ์ชื่อเอง\n· Agent ที่เปิดใช้หล่นลงโต๊ะในทีมของตัวเอง เดินส่งงานต่อตามลำดับทีมใน “โครงสร้าง” ประชุมทีม และเก็บงานที่ Library\n· กด Agent ดูงานและขั้นตอนตาม Process · Agent ที่รอคำตอบใน My jobs ยืนรอพร้อมป้าย !\n· ยังไม่ได้ขึ้นแอปจริง (อยู่ใน branch design-v2)",
+   "w": 440,
+   "x": 15200,
+   "y": 1360
+  }
+ },
+ "order": [
+  "Starter.dc.html",
+  "Main.dc.html",
+  "Office.dc.html",
+  "Problems.dc.html",
+  "Mobile.dc.html",
+  "Foundations.dc.html",
+  "Loading.dc.html",
+  "Connect.dc.html",
+  "ApiKeys.dc.html",
+  "Elements.dc.html",
+  "Mascot.dc.html",
+  "Sandbox.dc.html",
+  "Data.dc.html",
+  "Notification.dc.html",
+  "Toast.dc.html",
+  "RolePattern.dc.html",
+  "Structure.dc.html",
+  "LiveRow.dc.html",
+  "Library.dc.html",
+  "Jobs.dc.html",
+  "Account.dc.html",
+  "Chiefs.dc.html",
+  "Janitor.dc.html",
+  "Top.dc.html",
+  "Command.dc.html",
+  "Copilot.dc.html",
+  "Shimeji.dc.html",
+  "Collection.dc.html",
+  "ClaudeLink.dc.html"
+ ],
+ "pages": [],
+ "title": "QUARK Dashboard · UX/UI Version 2"
 }
