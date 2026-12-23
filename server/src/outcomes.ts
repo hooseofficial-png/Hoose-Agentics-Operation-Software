@@ -65,10 +65,17 @@ export async function recall(db: Q, request: string) {
   const r = (await db.query('select r.body, o.kind from eco_outcome_rounds r join eco_outcomes o on o.id = r.outcome_id where r.request_id = $1', [request])).rows[0]; if (!r) return null; const b = r.body as Body;
   return r.kind === 'flow' ? { ...b, steps: b.sections.map((s) => ({ name: s.title, how: s.points.join('\n') })), decide: b.decide ?? '' } : b;
 }
-// ชิ้นเดียวกันมีงาน Claude เปิดได้งานเดียว (018) · จองก่อนหัก credits
-export async function claim(db: Q, at: Space, me: string, item: unknown, request: string) {
-  if (item === undefined || item === null) return;
-  const holder = (await db.query('select eco_asset_take($1,$2,$3,$4) as h', [at.id, aid(item), request, me])).rows[0].h; if (!holder) return;
+// งานที่ผูกกับของชิ้นหนึ่ง → ชื่อที่ใช้จอง · ข้อมูลเทรนและโฟลเดอร์ลูกค้ามี : นำหน้า จึงไม่มีทางชนกับรหัสผลงาน · งานที่ไม่ต้องจองได้ null
+export function slotOf(action: string, item: unknown, asset: Asset | null = null): string | null {
+  if (item === undefined || item === null) return null;
+  const kind = action === 'train' ? 'data:' : action === 'client_sum' ? 'folder:' : '';
+  if (kind) { if (typeof item !== 'string' || !/^[\w-]{1,60}$/.test(item)) throw new Err(400, 'item', 'รหัสข้อมูลไม่ถูกต้อง'); return kind + item; }
+  return asset || ['fix', 'refine', 'agent'].includes(action) ? aid(item) : null;
+}
+// ชิ้นเดียวกันมีงาน Claude เปิดได้งานเดียว (018) · จองก่อนหัก credits · slot มาจาก slotOf
+export async function claim(db: Q, at: Space, me: string, slot: string | null, request: string) {
+  if (slot === null) return;
+  const holder = (await db.query('select eco_asset_take($1,$2,$3,$4) as h', [at.id, slot, request, me])).rows[0].h; if (!holder) return;
   const who = holder === me ? 'คุณ' : ((await db.query('select name from eco_users where id = $1', [holder])).rows[0]?.name || 'สมาชิกอีกคน') + ' ';
   throw new Err(409, 'busy', who + 'กำลังสั่งชิ้นนี้อยู่ รอให้เสร็จก่อน · ครั้งนี้ไม่หัก credits');
 }
