@@ -4,5 +4,5 @@ import { canSeal } from '@/lib/seal';
 import { PROV, ready } from '@/lib/oauth';
 export async function GET(req: Request) {
   const g = await guard(req); if (g.res) return g.res; const owner = g.user.plan === 'owner', base = new URL(req.url).origin;
-  return json({ seal: canSeal(), apps: Object.fromEntries(Object.entries(PROV).map(([k, v]) => [k, { ready: ready(k) && canSeal(), ...(owner ? { console: v.console, callback: base + '/api/oauth/' + k + '/callback', ...(k === 'google' ? { login: base + '/api/auth/google/callback' } : {}), env: 'OAUTH_' + k.toUpperCase() + '_ID / OAUTH_' + k.toUpperCase() + '_SECRET' + (k === 'vercel' ? ' / OAUTH_VERCEL_SLUG' : '') } : {}) }])) });
+  return json({ seal: canSeal(), apps: Object.fromEntries(Object.entries(PROV).map(([k, v]) => [k, { ready: ready(k) && canSeal(), ...(owner ? { console: v.console, callback: base + '/api/oauth/' + k + '/callback', ...(k === 'google' ? { login: base + '/api/auth/google/callback' } : {}), env: 'OAUTH_' + k.toUpperCase() + '_ID / OAUTH_' + k.toUpperCase() + '_SECRET' + (k === 'vercel' ? ' / OAUTH_VERCEL_SLUG' : k === 'google' ? ' / OAUTH_GOOGLE_CONNECT=1 (หลัง Google ตรวจแอปแล้ว)' : '') } : {}) }])) });
 }

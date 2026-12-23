@@ -195,7 +195,7 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - **ออกจากระบบเองของ GHOLA** มีผลเฉพาะ GHOLA ไม่ทำให้ QUARK หลุด
 
 ## Round 23 Dec 2026 (สมัครและเข้าสู่ระบบ)
-- **QUARK กับ GHOLA เป็นคนละแอป แยกกัน 100%** (เจ้าของย้ำ 23 ธ.ค. 2026) · ห้ามเอาชื่อ GHOLA มาใส่ในหน้า อีเมล หรือข้อตกลงของ QUARK และกลับกัน · Google Login ใช้คนละ client: QUARK = `OAUTH_GOOGLE_*`, GHOLA = `OAUTH_GHOLA_*` · ตอนนี้ตารางบัญชียังเป็นชุดเดียวกัน (`eco_users`)
+- **QUARK กับ GHOLA เป็นคนละแอป แยกกัน 100%** (เจ้าของย้ำ 23 ธ.ค. 2026) · ห้ามเอาชื่อ GHOLA มาใส่ในหน้า อีเมล หรือข้อตกลงของ QUARK และกลับกัน · Google Login ใช้คนละ client: QUARK = `OAUTH_GOOGLE_*` (โปรเจกต์ Google Cloud `quark-518604` ของ zhoujirapat@gmail.com), GHOLA = `OAUTH_GHOLA_*` · ปุ่มเชื่อม Drive/Calendar ในหน้า Connect เปิดแยกด้วย `OAUTH_GOOGLE_CONNECT=1` หลัง Google ตรวจแอปแล้ว · ตอนนี้ตารางบัญชียังเป็นชุดเดียวกัน (`eco_users`)
 - Terms of Service และนโยบาย: เป็นลิงก์เล็กกดเพื่ออ่าน ไม่โชว์เด่น
 - **สมัครทุกทางผ่าน `join()` ใน `lib/auth.ts`** หรือ `googleUser()` · ห้ามเพิ่มผู้ใช้ด้วย SQL ตรงจากที่อื่น
 - **Credits ฟรีให้หลังยืนยันอีเมลเท่านั้น** ครั้งเดียวต่อคน: `eco_free_grants` เก็บ hash ของอีเมลแบบมาตรฐาน (`eco_email_key` ตัด +tag และจุดของ Gmail) · ลบบัญชีแล้วสมัครใหม่ก็ไม่ได้ซ้ำ · บัญชีก่อน 011 บันทึกว่าได้แล้ว

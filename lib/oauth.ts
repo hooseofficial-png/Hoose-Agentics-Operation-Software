@@ -5,7 +5,7 @@ type Got = { title: string; text: string };
 export type Prov = { name: string; console: string; auth: string; token: string; scope?: string; sep?: string; pkce?: boolean; basic?: boolean; json?: boolean; params?: Record<string, string>; fetch: (t: Tok) => Promise<Got>; label?: (t: Tok) => Promise<string> };
 const up = (p: string) => p.toUpperCase();
 export const creds = (p: string) => ({ id: process.env['OAUTH_' + up(p) + '_ID'] ?? '', secret: process.env['OAUTH_' + up(p) + '_SECRET'] ?? '' });
-export const ready = (p: string) => { const c = creds(p); return !!(PROV[p] && c.id && c.secret && (p !== 'vercel' || process.env.OAUTH_VERCEL_SLUG)); };
+export const ready = (p: string) => { const c = creds(p); return !!(PROV[p] && c.id && c.secret && (p !== 'vercel' || process.env.OAUTH_VERCEL_SLUG) && (p !== 'google' || process.env.OAUTH_GOOGLE_CONNECT === '1')); }; // Google: ล็อกอินใช้ได้ทันที แต่การอ่าน Drive/Calendar ต้องให้ Google ตรวจแอปก่อน จึงเปิดแยก
 const get = async (url: string, h: Record<string, string>, init: RequestInit = {}) => { const r = await fetch(url, { ...init, headers: { accept: 'application/json', 'user-agent': 'QUARK/1.0', ...h, ...(init.headers as any) }, signal: AbortSignal.timeout(12000) }); if (!r.ok) throw new Error(url.split('/')[2] + ' ตอบ ' + r.status); return r.json(); };
 const bearer = (t: Tok) => ({ authorization: 'Bearer ' + t.access });
 const lines = (title: string, rows: string[]) => ({ title, text: (rows.length ? rows : ['(ยังไม่มีข้อมูล)']).join('\n').slice(0, 20000) });
