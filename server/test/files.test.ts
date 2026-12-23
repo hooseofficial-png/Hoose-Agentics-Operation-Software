@@ -19,7 +19,7 @@ before(async () => {
   assert.match(base, /localhost|127\.0\.0\.1/, 'ทดสอบกับฐานข้อมูลในเครื่องเท่านั้น'); root = new pg.Pool({ connectionString: base }); await root.query('create database ' + name);
   const u = new URL(base); u.pathname = '/' + name; db = new pg.Pool({ connectionString: u.toString() });
   // 010 รันสองครั้ง: ต้องรันซ้ำได้
-  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard', '010_files_guard']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
+  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard', '010_files_guard', '011_auth']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
 });
 after(async () => { await db.end(); await root.query('drop database ' + name); await root.end(); });
 

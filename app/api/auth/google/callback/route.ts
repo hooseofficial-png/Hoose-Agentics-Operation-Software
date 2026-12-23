@@ -1,10 +1,11 @@
 // กลับจาก Google: ตรวจ state → แลก code → อ่านอีเมลที่ Google ยืนยันแล้ว → เข้าสู่ระบบ หรือสมัครให้ถ้ายังไม่มีบัญชี
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { randomBytes } from 'node:crypto';
 import { creds } from '@/lib/oauth';
-import { one } from '@/lib/db';
-import { signUp, startSession } from '@/lib/auth';
+import { db, one } from '@/lib/db';
+import { startSession } from '@/lib/auth';
+import { googleUser } from '@/server/src/account';
+import { Err } from '@/server/src/space';
 import { gholaIn } from '@/lib/ghola';
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams, jar = await cookies(), st = jar.get('eco_g')?.value; const lab = jar.get('eco_n')?.value === 'ghola'; const back = (_: Request, e: string) => NextResponse.redirect(new URL((lab ? '/ghola' : '/login') + '?err=' + e, req.url)); jar.delete({ name: 'eco_g', path: '/api/auth/google' }); jar.delete({ name: 'eco_n', path: '/api/auth/google' });
@@ -16,11 +17,10 @@ export async function GET(req: Request) {
     if (!t.access_token) return back(req, 'google_token');
     const me = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { authorization: 'Bearer ' + t.access_token }, signal: AbortSignal.timeout(10000) }).then((r) => r.json());
     if (!me.email || me.email_verified !== true) return back(req, 'google_email');
-    let u = await one('select id from eco_users where lower(email) = lower($1)', [me.email]), fresh = false;
-    if (!u) { const id = await signUp(String(me.email).toLowerCase(), String(me.name ?? me.email.split('@')[0]).slice(0, 60), randomBytes(32).toString('base64url')); if (!id) return back(req, 'google_fail'); u = { id }; fresh = true; }
-    if (lab) await gholaIn(u.id); else await startSession(u.id);
-    if (lab) return NextResponse.redirect(new URL('/ghola', req.url));
+    const u = await googleUser(db, { email: String(me.email), name: String(me.name ?? me.email.split('@')[0]).slice(0, 60) }, process.env.OWNER_EMAIL);
+    if (lab) { await gholaIn(u.id); return NextResponse.redirect(new URL('/ghola', req.url)); }
+    await startSession(u.id);
     const has = await one('select 1 from eco_app_state where account_id = $1', [u.id]);
-    return NextResponse.redirect(new URL(fresh || !has ? '/start' : '/Main.dc.html', req.url));
-  } catch { return back(req, 'google_fail'); }
+    return NextResponse.redirect(new URL((u.fresh || !has ? '/start' : '/Main.dc.html') + (u.reclaimed ? '?pw=off' : ''), req.url));
+  } catch (e) { return back(req, e instanceof Err ? 'google_' + e.code : 'google_fail'); }
 }

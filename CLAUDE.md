@@ -45,7 +45,7 @@
 | เว็บ | https://hoose-ecosystem.vercel.app (Vercel team `hooseofficial`, project `hoose-ecosystem`, ภูมิภาค sin1) |
 | Deploy | push เข้า `main` ของ repo นี้ → Vercel build และขึ้นเอง |
 | ฐานข้อมูล | Neon project `hoose-ecosystem` (id `spring-hall-64029453`, aws-ap-southeast-1, Postgres 17) |
-| ตัวแปรบน Vercel | `DATABASE_URL`, `ANTHROPIC_API_KEY`, `OWNER_EMAIL`, `TOKEN_KEY` (เข้ารหัส token และไฟล์ ห้ามเปลี่ยน) · **ห้ามใส่ค่าในโค้ดหรือแชต** |
+| ตัวแปรบน Vercel | `DATABASE_URL`, `ANTHROPIC_API_KEY`, `OWNER_EMAIL`, `TOKEN_KEY` (เข้ารหัส token และไฟล์ ห้ามเปลี่ยน) · ยังไม่ใส่: `RESEND_API_KEY` + `MAIL_FROM` (อีเมล), `OAUTH_GOOGLE_ID` + `OAUTH_GOOGLE_SECRET` (Google Login) · **ห้ามใส่ค่าในโค้ดหรือแชต** |
 | ต้นแบบหน้าตา | https://claude.ai/artifact/DAgyaKvBHw43JBJ1X4ukqC (Design canvas) = `design/prototype/` |
 
 ## โครงไฟล์
@@ -79,7 +79,9 @@ server/
   sql/007_ai_result.sql  ช่องเก็บคำตอบประชุมทีมใน eco_ai_calls
   sql/009_quasar_link.sql  GHOLA รอบ 2
   sql/010_files_guard.sql  eco_files (เข้ารหัส) และ eco_guard_pins
-  test/*.test.ts         53 เทสต์ (Postgres ในเครื่อง)
+  sql/011_auth.sql       ยืนยันอีเมล ลิงก์ตั้งรหัสใหม่ จำกัดจำนวนครั้ง และค่ารับสมัคร
+  src/account.ts         สมัคร ยืนยัน ลืมรหัส Google และ limit (ไม่ผูกกับ Next) · src/mail.ts ส่งอีเมลผ่าน Resend
+  test/*.test.ts         68 เทสต์ (Postgres ในเครื่อง)
 scripts/build-proto.mjs  ตอน build: design/prototype/*.dc.html → public/proto/*.json + จุดต่อ AI จริง (HOOKS, TPL)
 design/prototype/        **ต้นฉบับหน้าตาทั้งหมด** แก้หน้าตาที่นี่ แล้ว build
 public/_blob/            โลโก้แอปที่ต้นแบบใช้ (ชื่อไฟล์ = id ในต้นแบบ + .png)
@@ -133,7 +135,7 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` และ `010` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` และ `011` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 ## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
 **ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/deliver_ref/agent/think) · แก้ใหม่ (fix/refine) · เทรน Agent (train) · สรุปลูกค้า (client_sum) · ลองคิดตาม Process และประชุมทีม (team) · ตัวชมพูตอบคำถาม (ask) · AI เปิดแล้ว (เพดาน $50/เดือน)
@@ -191,3 +193,14 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - **Passcode:** `eco_guard_pins` · รหัส SHA-256 เดิมใน `lock.hash` ถูกรับมาอัตโนมัติและเปลี่ยนเป็น scrypt เมื่อใส่ถูกครั้งแรก · การล็อกกล่องยังเป็นการบังหน้าจอ ไม่ได้กันข้อมูลที่ API
 - **ปิดหน้า API Keys** (เดิมเป็นภาพ key สมมติ ไม่มีระบบจริง) ลิงก์เก่าพาไปหน้า Connect · เปิดใหม่ได้เมื่อมีตารางและ API จริง
 - **ออกจากระบบเองของ GHOLA** มีผลเฉพาะ GHOLA ไม่ทำให้ QUARK หลุด
+
+## Round 23 Dec 2026 (สมัครและเข้าสู่ระบบ)
+- **สมัครทุกทางผ่าน `join()` ใน `lib/auth.ts`** (QUARK และ GHOLA) หรือ `googleUser()` · ห้ามเพิ่มผู้ใช้ด้วย SQL ตรงจากที่อื่น
+- **Credits ฟรีให้หลังยืนยันอีเมลเท่านั้น** ครั้งเดียวต่อคน: `eco_free_grants` เก็บ hash ของอีเมลแบบมาตรฐาน (`eco_email_key` ตัด +tag และจุดของ Gmail) · ลบบัญชีแล้วสมัครใหม่ก็ไม่ได้ซ้ำ · บัญชีก่อน 011 บันทึกว่าได้แล้ว
+- `user.trusted` = ยืนยันอีเมลแล้ว หรือบัญชีก่อน 011 หรือแพ็กเกจเสียเงิน · ยังไม่ trusted: credits 0, อัปโหลดไฟล์ไม่ได้ (403 `verify`), มีแถบ `VerifyBar` บนทุกหน้า
+- สิทธิ์ `owner` ให้ตอนยืนยันอีเมลที่ตรงกับ `OWNER_EMAIL` ไม่ใช่ตอนสมัคร
+- ลิงก์ในอีเมล: token อยู่หลัง `#` · DB เก็บแค่ sha256 · ยืนยัน 24 ชม. / ตั้งรหัส 30 นาที · ใช้ครั้งเดียว · ตั้งรหัสใหม่แล้วออกทุกเครื่อง
+- เข้าด้วย Google ในบัญชีที่ไม่เคยยืนยันอีเมล: ยกเลิกรหัสและ session เก่า (กันคนแอบสมัครไว้ก่อน)
+- จำกัดด้วย `eco_hit`: สมัคร 8/ชม. และ 15/วัน ต่อ IP · ล็อกอิน 40/15 นาที ต่อ IP · ลืมรหัส 10/ชม. ต่อ IP และ 3/ชม. ต่ออีเมล · key เป็น HMAC ไม่เก็บ IP จริง
+- เจ้าของคุมที่ Connect › การสมัคร (`/api/admin/signup`): เปิด/ปิด, จำนวนต่อวัน, ชื่อและอีเมลติดต่อที่ใช้ใน `/terms` `/privacy`
+- แก้ข้อความใน `/terms` หรือ `/privacy` ในเรื่องสำคัญ ให้เปลี่ยน `TERMS` ใน `account.ts` ด้วย

@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   const p = await one('select credits from eco_plans where id = $1', [u.plan]);
   const shared = lite ? [] : (await joined(u.id)).filter((m) => m.data).map((m) => ({ id: sid(m.owner_id, m.space_id), name: m.name || 'Workspace ร่วม', owner: m.owner_name, data: m.data, ver: m.ver }));
   const vers = lite ? [] : (await hosted(u.id)).map((h) => ({ id: h.space_id, ver: h.ver ?? 0 }));
-  return json({ data: s?.data ?? null, shared, vers, plan: u.plan, creditsLeft: u.credits_left, planCredits: p?.credits ?? 0, email: u.email, name: u.name });
+  return json({ data: s?.data ?? null, shared, vers, plan: u.plan, creditsLeft: u.credits_left, planCredits: p?.credits ?? 0, email: u.email, name: u.name, trusted: u.trusted });
 }
 async function save(req: Request) {
   const g = await guard(req, true); if (g.res) return g.res;

@@ -2,6 +2,7 @@
 // หน้า Connect ของจริง: เชื่อม Claude, รับ Webhook (LINE OA, n8n, ระบบอื่น) และอ่านลิงก์ข้อมูล · ข้อมูลที่เข้ามาใช้ใน Pool ได้ทันที
 import { useCallback, useEffect, useState } from 'react';
 import { celebrate, toast } from './fx';
+import { Signups } from './Signups';
 const B = (id: string) => '/_blob/' + id + '.png';
 type App = { id: string; name: string; sub: string; how: 'oauth' | 'key' | 'webhook' | 'claude'; logo?: string; hook?: boolean };
 const GROUPS: [string, App[]][] = [
@@ -73,6 +74,7 @@ export function Connect() {
             {a.how === 'key' && <span style={{ fontSize: 12, color: '#6F727A' }}>ระบบนี้ไม่มีปุ่ม Authorize ต้องใช้ API key · การเก็บ key แบบเข้ารหัสเปิดในรอบถัดไป ตอนนี้ใช้ “เชื่อมด้วยลิงก์” แทนได้</span>}
           </div>); })}
       </div></section>)}
+    {ai && !ai.notOwner && <Signups />}
     {oa && Object.values(oa.apps ?? {}).some((x: any) => x.callback && !x.ready) && <Setup apps={oa.apps} />}
   </main>);
 }

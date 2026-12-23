@@ -1,18 +1,16 @@
 // เข้าสู่ระบบด้วยอีเมลและรหัสผ่าน · เก็บรหัสเป็น scrypt · cookie เก็บ token สุ่ม ฐานข้อมูลเก็บแค่ hash
-import { randomBytes, createHash, randomUUID } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
 import { cookies, headers } from 'next/headers';
 import { db, one } from './db';
-import { hashPass, checkPass } from './pass';
-export { hashPass, checkPass };
+import { Err } from '@/server/src/space';
+import { createUser, passUser, limit, ipOf, okEmail, okPass, makeToken, tidy } from '@/server/src/account';
+import { sendMail, mailReady } from '@/server/src/mail';
 
 export const COOKIE = 'eco_s';
 const DAYS = 30;
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
 
-export const okEmail = (e: string) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(e);
-export const okPass = (p: string) => typeof p === 'string' && p.length >= 8 && p.length <= 200;
-
-export type User = { id: string; email: string; name: string; plan: string; credits_left: number; workspace: string };
+export type User = { id: string; email: string; name: string; plan: string; credits_left: number; workspace: string; verified: boolean; trusted: boolean };
 
 export async function startSession(userId: string, cookie = COOKIE) {
   const token = randomBytes(32).toString('base64url'), h = await headers();
@@ -25,35 +23,32 @@ export async function currentUser(cookie = COOKIE): Promise<User | null> {
   const t = (await cookies()).get(cookie)?.value; if (!t) return null;
   const u = await one<User>(`update eco_user_sessions s set seen_at = now() from eco_users u join eco_accounts a on a.id = u.id
     where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id
-    returning u.id, u.email, u.name, a.plan, a.credits_left, (select w.id from eco_workspaces w where w.owner_id = u.id order by created_at limit 1) as workspace`, [sha(t)]);
+    returning u.id, u.email, u.name, a.plan, a.credits_left, u.verified_at is not null as verified,
+      (u.verified_at is not null or a.plan <> 'free' or exists (select 1 from eco_free_grants f where f.account_id = u.id)) as trusted, (select w.id from eco_workspaces w where w.owner_id = u.id order by created_at limit 1) as workspace`, [sha(t)]);
   return u ?? null;
 }
 
 // เพิ่งเข้าสู่ระบบ (รหัสผ่านหรือ Google) ภายใน 5 นาที · ใช้ยืนยันตัวตนก่อนรีเซ็ตรหัสยาม
 export async function isFresh() { const t = (await cookies()).get(COOKIE)?.value; if (!t) return false; return !!(await one("select 1 from eco_user_sessions where token_hash = $1 and created_at > now() - interval '5 minutes'", [sha(t)])); }
 
-// สมัคร: บัญชี + ผู้ใช้ + Workspace แรก ในครั้งเดียว · อีเมลเจ้าของ (OWNER_EMAIL) ได้ Unlock Premium
-export async function signUp(email: string, name: string, pw: string) {
-  const id = randomUUID(), owner = (process.env.OWNER_EMAIL ?? '').toLowerCase() === email.toLowerCase(), hash = await hashPass(pw), c = await db.connect();
-  try {
-    await c.query('begin');
-    if ((await c.query('select 1 from eco_users where lower(email) = lower($1)', [email])).rowCount) { await c.query('rollback'); return null; }
-    await c.query('insert into eco_accounts (id, plan, credits_left) values ($1, $2, $3)', [id, owner ? 'owner' : 'free', owner ? 0 : 100]);
-    await c.query('insert into eco_users (id, email, name, pass_hash) values ($1,$2,$3,$4)', [id, email.toLowerCase(), name.slice(0, 60), hash]);
-    const ws = 'ws_' + randomBytes(6).toString('hex');
-    await c.query('insert into eco_workspaces (id, name, owner_id) values ($1,$2,$3)', [ws, (name || 'Workspace') .slice(0, 50) + ' Workspace', id]);
-    await c.query("insert into eco_members values ($1,$2,'owner')", [ws, id]);
-    await c.query('commit'); return id;
-  } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
+// สมัครด้วยอีเมล ใช้ร่วมกันทั้ง QUARK และ GHOLA: จำกัดต่อ IP → สร้างบัญชี → ส่งลิงก์ยืนยัน (ส่งไม่ได้ก็ยังสมัครได้ กดส่งใหม่ในแอป)
+export async function join(req: Request, b: any, terms?: string): Promise<{ id: string; mailed: boolean }> {
+  const email = String(b.email ?? '').trim(), pw = b.password;
+  if (!okEmail(email)) throw new Err(400, 'email', 'อีเมลไม่ถูกต้อง'); if (!okPass(pw)) throw new Err(400, 'password', 'รหัสผ่านต้องยาว 8 ถึง 200 ตัว');
+  const ip = ipOf(req.headers), say = 'สมัครจากที่นี่หลายครั้งแล้ว ลองใหม่ภายหลัง'; await limit(db, 'up_h', ip, 8, 3600, say); await limit(db, 'up_d', ip, 15, 86400, say);
+  const id = await createUser(db, { email, name: String(b.name ?? ''), pw, terms, owner: process.env.OWNER_EMAIL }); await tidy(db);
+  return { id, mailed: await sendVerify(req, { id, email }).then(() => true, () => false) };
 }
+export async function enter(req: Request, b: any) { await limit(db, 'in', ipOf(req.headers), 40, 900, 'ลองเข้าสู่ระบบถี่เกินไป รอ 15 นาทีแล้วลองใหม่'); return passUser(db, String(b.email ?? '').trim(), String(b.password ?? '').slice(0, 200)); }
 
-// ล็อกอิน: ผิด 5 ครั้งล็อก 15 นาที
-export async function logIn(email: string, pw: string, start: (id: string) => Promise<void> = startSession): Promise<'ok' | 'bad' | 'locked'> {
-  const u = await one<{ id: string; pass_hash: string; locked: boolean }>('select id, pass_hash, coalesce(locked_until > now(), false) as locked from eco_users where lower(email) = lower($1)', [email]);
-  if (!u) { await hashPass(pw); return 'bad'; }
-  if (u.locked) return 'locked';
-  if (!(await checkPass(pw, u.pass_hash))) { await db.query("update eco_users set fails = fails + 1, locked_until = case when fails + 1 >= 5 then now() + interval '15 minutes' end where id = $1", [u.id]); return 'bad'; }
-  await db.query('update eco_users set fails = 0, locked_until = null where id = $1', [u.id]); await start(u.id); return 'ok';
+// ลิงก์ในอีเมลชี้มาที่เว็บจริงเสมอ ไม่เชื่อ host ที่ส่งมากับคำขอ · token อยู่หลัง # จึงไม่ติดไปใน log
+const site = (req: Request) => process.env.APP_URL ?? (process.env.VERCEL_ENV === 'production' && process.env.VERCEL_PROJECT_PRODUCTION_URL ? 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL : process.env.VERCEL_URL ? 'https://' + process.env.VERCEL_URL : new URL(req.url).origin);
+export async function sendVerify(req: Request, u: { id: string; email: string }) {
+  if (!mailReady(process.env as any)) throw new Err(503, 'mail_off', 'ระบบส่งอีเมลยังไม่เปิด');
+  await sendMail(process.env as any, { to: u.email, subject: 'ยืนยันอีเมลของคุณกับ QUARK', lines: ['กดปุ่มด้านล่างเพื่อยืนยันอีเมลและรับ credits ฟรี', 'ลิงก์นี้ใช้ได้ 24 ชั่วโมง'], button: 'ยืนยันอีเมล', url: site(req) + '/verify#' + await makeToken(db, u.id, 'verify') });
+}
+export async function sendReset(req: Request, u: { id: string; email: string }) {
+  await sendMail(process.env as any, { to: u.email, subject: 'ตั้งรหัสผ่าน QUARK ใหม่', lines: ['มีคำขอตั้งรหัสผ่านใหม่ให้บัญชีนี้', 'ลิงก์นี้ใช้ได้ 30 นาที และใช้ได้ครั้งเดียว'], button: 'ตั้งรหัสผ่านใหม่', url: site(req) + '/reset#' + await makeToken(db, u.id, 'reset') });
 }
 
 // คำขอที่เปลี่ยนข้อมูลต้องมาจากเว็บเราเอง

@@ -27,7 +27,7 @@ export const POST = (req: Request) => run(async () => {
   if (Array.isArray(proto?.agents)) await Promise.all(proto.agents.slice(0, 12).map(async (a: any) => { const link = a?.qs; if (!link) return; const at = String(a.at || ws?.name || '').slice(0, 60); delete a.qs; delete a.at; const r = await brainFor(db, u.id, link, text, at); if ('brain' in r) a.brain = r.brain; else a.note = 'ใช้สมองจาก GHOLA ไม่ได้: ' + r.off; }));
   const context = proto ? { workspace: ws?.name, ...proto } : { workspace: ws?.name, agents: AGENTS.filter((a) => keys.includes(a.key)).map(({ key, name, role, duty }) => ({ key, name, role, duty })), clients: clients.map((c) => c.name) };
   const r: any = await think(db, process.env as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: u.workspace, action: action as Action, text, context, files });
-  return r.ok ? json(r) : json({ error: r.reason, say: SAY[r.reason] ?? 'ทำไม่สำเร็จ' }, HTTP[r.reason] ?? 502);
+  return r.ok ? json(r) : json({ error: r.reason, say: r.reason === 'credits' && !u.trusted ? 'ยืนยันอีเมลก่อน เพื่อรับ 100 credits ฟรี' : SAY[r.reason] ?? 'ทำไม่สำเร็จ' }, HTTP[r.reason] ?? 502);
 });
 
 export const GET = (req: Request) => run(async () => {

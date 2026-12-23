@@ -37,6 +37,7 @@ export async function bootSync(userId: string) {
   if (s.data || s.shared?.length) { const d = JSON.stringify(mergeShared(s.data ?? { cur: '', list: [], spaces: {} }, s.shared ?? [])); localStorage.setItem(KEY, d); last = d; localStorage.removeItem('eco-fresh'); }
   // บัญชีใหม่: Workspace แรกว่างเปล่า ไม่มีข้อมูลตัวอย่างและไม่มี Agents จนกว่าจะกดเพิ่มเอง
   else if (!localStorage.getItem(KEY)) localStorage.setItem('eco-fresh', ((s.name || '').trim() || 'My') + ' Workspace');
+  (window as any).__ecoTrusted = s.trusted !== false;
   (window as any).__ecoMe = [...String(s.name || s.email || '').trim()].slice(0, 2).join('').toUpperCase();
   // แพ็กเกจและ credits จริงจาก server
   let acct: any = {}; try { acct = JSON.parse(localStorage.getItem('page:hoose-acct') ?? '{}'); } catch {}

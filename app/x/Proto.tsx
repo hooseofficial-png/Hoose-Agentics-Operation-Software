@@ -8,6 +8,7 @@ import { installReal } from './real';
 import { celebrate, toast } from './fx';
 import { Connect } from './Connect';
 import { LiveBoard } from './Live';
+import { VerifyBar } from './Verify';
 // งานเสร็จ → 🎉 ฉลองเล็กๆ: ของใหม่เข้า Library, AI เขียนเสร็จ, ทีมส่งผลงาน, Workspace ใหม่, Process ใหม่, ตั้งรหัสยาม, ข้อมูลลูกค้าครบ
 function watch() {
   const st = (window as any).__hooseEco4; if (!st || (window as any).__ecoWatch) return; (window as any).__ecoWatch = true;
@@ -41,9 +42,10 @@ function LiveSlot() {
 export function Proto({ name, user }: { name: string; user: { id: string; owner: boolean } }) {
   const [ready, setReady] = useState(false), [err, setErr] = useState('');
   const own = name === 'Connect';
-  useEffect(() => { let live = true; (setOwner(user.owner), installReal(), bootSync(user.id)).then(() => own ? Promise.all([prepare('Top'), prepare('Copilot')]).then(() => undefined) : prepare(name)).then(() => { watch(); guardReset(); (window as any).__ecoReal.resume(); if (live) setReady(true); (window as any).__ecoReal?.qsSync(); setTimeout(() => hello(user.id), 300); }, (e) => live && setErr(String(e))); return () => { live = false; }; }, [name, user.id, user.owner, own]);
+  useEffect(() => { let live = true; (setOwner(user.owner), installReal(), bootSync(user.id)).then(() => own ? Promise.all([prepare('Top'), prepare('Copilot')]).then(() => undefined) : prepare(name)).then(() => { watch(); guardReset(); (window as any).__ecoReal.resume(); if (live) setReady(true); (window as any).__ecoReal?.qsSync(); setTimeout(() => hello(user.id), 300); if (new URLSearchParams(location.search).get('pw') === 'off') { history.replaceState(null, '', location.pathname); toast('ยืนยันอีเมลด้วย Google แล้ว · รหัสผ่านเดิมถูกยกเลิก ตั้งใหม่ได้จาก “ลืมรหัสผ่าน”'); } }, (e) => live && setErr(String(e))); return () => { live = false; }; }, [name, user.id, user.owner, own]);
   if (err) return <p style={{ padding: 24, font: '14px Inter, sans-serif' }}>เปิดหน้านี้ไม่ได้: {err}</p>;
   if (!ready) return <div aria-busy="true" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F6F6F8', color: '#5E6068', font: '14px Inter, sans-serif' }}>กำลังเปิด…</div>;
-  if (own) { const T = component('Top'), Co = component('Copilot'); return <div style={{ minHeight: '100vh', background: '#F6F6F8' }}>{T && <T page="Connect" width="1280" />}<Connect />{Co && <Co page="Connect" />}</div>; }
-  const C = component(name); return C ? <>{<C />}{name === 'Main' && <LiveSlot />}</> : <p>ไม่พบหน้า {name}</p>;
+  const bar = (window as any).__ecoTrusted === false ? <VerifyBar /> : null;
+  if (own) { const T = component('Top'), Co = component('Copilot'); return <div style={{ minHeight: '100vh', background: '#F6F6F8' }}>{bar}{T && <T page="Connect" width="1280" />}<Connect />{Co && <Co page="Connect" />}</div>; }
+  const C = component(name); return C ? <>{bar}{<C />}{name === 'Main' && <LiveSlot />}</> : <p>ไม่พบหน้า {name}</p>;
 }

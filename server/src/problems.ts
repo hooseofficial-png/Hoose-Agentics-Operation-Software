@@ -15,8 +15,9 @@ export async function problems(db: Q, u: { id: string; plan: string }, ws: unkno
     if (b && !b.enabled) out.push({ id: 'ai:off', level: 'high', source: 'Claude', text: 'AI ปิดอยู่ทั้งระบบ', at: null, page: 'Connect' });
     else if (b && b.used >= b.cap * 0.8) out.push({ id: 'ai:cap', level: b.used >= b.cap ? 'high' : 'mid', source: 'งบ AI', text: 'ใช้ไป $' + b.used.toFixed(2) + ' จาก $' + b.cap + ' ของเดือนนี้', at: null, page: 'Connect' });
   } else {
-    const c = (await db.query('select a.credits_left n, p.credits t from eco_accounts a join eco_plans p on p.id = a.plan where a.id = $1', [u.id])).rows[0];
-    if (c && c.n <= c.t * 0.1) out.push({ id: 'credits', level: c.n ? 'mid' : 'high', source: 'credits', text: c.n ? 'credits เหลือ ' + c.n : 'credits หมดแล้ว', at: null, page: 'Account' });
+    const c = (await db.query("select a.credits_left n, p.credits t, a.plan = 'free' and not exists (select 1 from eco_free_grants f where f.account_id = a.id) as fresh from eco_accounts a join eco_plans p on p.id = a.plan where a.id = $1", [u.id])).rows[0];
+    if (c?.fresh && !c.n) out.push({ id: 'verify', level: 'mid', source: 'บัญชี', text: 'ยืนยันอีเมลเพื่อรับ 100 credits ฟรี', at: null, page: 'Account' });
+    else if (c && c.n <= c.t * 0.1) out.push({ id: 'credits', level: c.n ? 'mid' : 'high', source: 'credits', text: c.n ? 'credits เหลือ ' + c.n : 'credits หมดแล้ว', at: null, page: 'Account' });
   }
   const g = (await db.query('select fails, locked_until, updated_at from eco_guard_pins where owner_id = $1 and space_id = $2 and (locked_until > now() or fails >= 3)', [s.owner, s.space])).rows[0];
   if (g) out.push({ id: 'guard', level: 'high', source: 'Security guard', text: 'มีคนใส่ Passcode ผิด ' + g.fails + ' ครั้งติดกัน', at: g.updated_at, page: 'Account' });
