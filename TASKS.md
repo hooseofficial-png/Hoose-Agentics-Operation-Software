@@ -12,7 +12,7 @@
 |---|---|---|---|---|---|---|
 | **P0** | | | | | | |
 | QA-01 | CI ทุก PR บนฐานทิ้งได้ | PR #6 | ผ่าน | — | — | — |
-| QA-02 | Staging ที่ใช้ฐานแยก | กำลังทำ | — | PR #29 | — | Preview ใช้ `DATABASE_URL` ของ Neon project `hoose-ecosystem-staging` (ฐานว่าง ไม่มีข้อมูลลูกค้า) แยกจาก production แล้ว · ผล E2E ดูท้ายไฟล์ |
+| QA-02 | Staging ที่ใช้ฐานแยก | PR #29 (ยังไม่รวม) | ผ่าน | ผ่าน ยกเว้น Import และงาน Claude | — | ฐาน `hoose-ecosystem-staging` · Preview ลง migration เองตอน build · รายละเอียดท้ายไฟล์ |
 | Q-01 | ตรวจสิทธิ์และจับคู่ Workspace | PR #7 | ผ่าน | ยัง | ตรวจแล้ว 2 Workspace (014 ลงแล้ว) | — |
 | Q-02 | ไม่เขียนทับ กู้ร่างได้ | PR #7 | ผ่าน | ยัง | บันทึกรุ่นเก่าถูกปฏิเสธ | ยังไม่ลองสองเครื่องจริงพร้อมกัน |
 | Q-03 | ยืนยันบัญชี เครดิตครั้งเดียว | 1e5ff81 | ผ่าน | ยัง | Google Login | อีเมลจริง (ต้องตั้ง Resend) |
@@ -43,7 +43,7 @@
 5. สาขาเก่าที่รวมแล้วหรือถูกแทน: `design-v2`, `quasar-next`, `quasar-production`, `claude/real-app-privacy-team-meeting`, `pr1` · ยังไม่ลบ รอเจ้าของสั่ง
 6. หน้า `/ghola` ยังอยู่ใน deployment เดียวกับ QUARK
 7. ชุดเบราว์เซอร์อยู่ในเครื่องผู้พัฒนา ยังไม่อยู่ใน CI (R-01) · ชุดซิงก์เคยหมดเวลา 2 ครั้งเพราะเทสต์ไม่คุมลำดับการบันทึก แก้แล้วและทดสอบทั้งสองลำดับ
-8. **INF-01** ไม่มีบันทึกว่าฐานไหนลง migration ถึงเลขใด และฐานที่สร้างจากไฟล์ไม่เปิด RLS 5 ตารางของ `003` (production เปิดไว้ด้วยมือ) → `npm run migrate` + `022` · เทสต์ในเครื่อง 134/134 · โครงฐาน production ตรงกับไฟล์ถึง `020` (ตรวจแบบอ่านอย่างเดียว 23 ธ.ค.) · ยังไม่ลง staging และ production
+8. **INF-01** ไม่มีบันทึกว่าฐานไหนลง migration ถึงเลขใด และฐานที่สร้างจากไฟล์ไม่เปิด RLS 5 ตารางของ `003` (production เปิดไว้ด้วยมือ) → `npm run migrate` + `022` · เทสต์ในเครื่อง 134/134 · โครงฐาน production ตรงกับไฟล์ถึง `020` (ตรวจแบบอ่านอย่างเดียว 23 ธ.ค.) · staging ลงแล้ว · production ยังไม่ลง
 
 ## วิธีใช้คิว
 
@@ -130,3 +130,10 @@ Codex P1 ที่ `5767857`: ร่าง Objective ติดข้าม Works
 - ต้องแก้: `003_app.sql` ไม่เปิด RLS ให้ `eco_users`, `eco_user_sessions`, `eco_workspaces`, `eco_members`, `eco_app_state` (production เปิดอยู่แล้ว แต่ฐานใหม่ไม่เปิด) → เพิ่ม `enable row level security` ใน migration แล้วลง staging
 - ยังไม่ลอง: Import บน Preview (server เรียก Preview ของตัวเองอาจติด Vercel Authentication ต้องใช้ `VERCEL_AUTOMATION_BYPASS_SECRET`), งาน Claude บน staging (AI ปิดอยู่)
 - ก่อน deploy: ลง `021` บน production และรอเจ้าของสั่งรวม
+
+**Staging Verified (24 ธ.ค. 01:47 น. เวลาไทย, head `619f454`):** Chromium กับเว็บ Preview และฐาน staging จริง สองบัญชีทดสอบ
+- ผ่าน: สมัคร → สร้าง Workspace → Overview, โครงสร้าง, ออฟฟิศ, Agents, Library, Connect เปิดได้ · ลิงก์เชิญและหน้าเข้าร่วม (จอ 390px ไม่ล้น) · ดูอย่างเดียวแก้และสร้างลิงก์ไม่ได้ · สถานะออนไลน์ · เปลี่ยนสิทธิ์ · เอาออกแล้วเข้าไม่ได้และลิงก์เดิมใช้ไม่ได้ · จดค่าระบบเอง 405 · ออกจากระบบแล้ว 401 · ไม่มี page error
+- ฐาน: โครงตรงกับไฟล์ถึง `021` · `022` ลงโดย Vercel build เอง · RLS เปิดครบทุกตาราง
+- **ไม่ผ่าน:** Import ด้วย key บน Preview ได้ 502 `agent_down` เพราะ server เรียก Preview ของตัวเองแล้วติด Vercel Authentication (ต้องมี `VERCEL_AUTOMATION_BYPASS_SECRET` · production ไม่มีด่านนี้)
+- ยังไม่ลอง: งาน Claude บน staging (AI ปิดอยู่), อีเมลยืนยัน, Google Login, Gmail
+- ก่อน deploy: production ลง `021`, `022` และจด `eco_migrations` (001–020 เป็น baseline)
