@@ -24,7 +24,7 @@ before(async () => {
   for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard']) await sql(f);
   // บัญชีที่มีอยู่ก่อนอัปเดต: ได้ 100 credits ไปแล้ว
   oldId = randomUUID(); await db.query("insert into eco_accounts (id, plan, credits_left) values ($1,'free',40)", [oldId]); await db.query("insert into eco_users (id, email, name, pass_hash) values ($1,'old.user@gmail.com','เดิม','x')", [oldId]);
-  await sql('011_auth'); await sql('011_auth');
+  await sql('011_auth'); await sql('011_auth'); await sql('014_workspace_map');
   box = createServer((q, r) => { let t = ''; q.on('data', (d) => (t += d)).on('end', () => { got.push({ url: q.url, auth: q.headers.authorization, b: JSON.parse(t) }); r.writeHead(reply, { 'content-type': 'application/json' }).end('{"id":"1"}'); }); }); await new Promise<void>((f) => box.listen(0, '127.0.0.1', f));
   env = { RESEND_API_KEY: 'test-only', MAIL_FROM: 'QUARK <no-reply@t.co>', RESEND_BASE_URL: 'http://127.0.0.1:' + (box.address() as any).port };
 });
@@ -36,7 +36,7 @@ test('schema: RLS เปิดครบ และรันซ้ำได้', a
 });
 test('บัญชีเดิม: ไม่ได้ credits ซ้ำเมื่อยืนยันอีเมล', async () => { assert.equal((await verified(db, oldId, OWNER)).credits, 0); assert.equal((await acct(oldId)).credits_left, 40); });
 test('สมัครใหม่: ยังไม่มี credits จนกว่าจะยืนยัน แล้วได้ 100 ครั้งเดียว', async () => {
-  const id = await mk(undefined, { terms: TERMS }); assert.deepEqual(await acct(id), { plan: 'free', credits_left: 0 });
+  const id = await mk(undefined, { terms: TERMS }); assert.deepEqual(await acct(id), { plan: 'free', credits_left: 0 }); await db.query(`insert into eco_app_state (account_id, data) values ($1, '{"list":[{"id":"w1","name":"x"}],"spaces":{"w1":{}}}')`, [id]);
   assert.deepEqual((await problems(db, { id, plan: 'free' }, 'w1')).map((x) => x.id), ['verify']); const u = (await db.query('select terms_version, terms_at, verified_at from eco_users where id=$1', [id])).rows[0]; assert.equal(u.terms_version, TERMS); assert.ok(u.terms_at); assert.equal(u.verified_at, null);
   const r = await Promise.all(Array.from({ length: 8 }, () => verified(db, id, OWNER))); assert.equal(r.reduce((n, x) => n + x.credits, 0), FREE); assert.equal((await acct(id)).credits_left, FREE); assert.deepEqual(await problems(db, { id, plan: 'free' }, 'w1'), []);
 });

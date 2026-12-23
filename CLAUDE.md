@@ -53,7 +53,7 @@
 app/
   [page]/page.tsx        หน้าแอปทุกหน้า: /Main.dc.html /Sandbox.dc.html ... (ต้องล็อกอิน)
   x/runtime.tsx          ตัวแสดงผลต้นแบบ: อ่าน .dc.html → React (ของเราเอง ไม่ใช้ runtime ของ Anthropic)
-  x/sync.ts              ซิงก์ข้อมูลหน้าจอกับ server (/api/state) และ credits จริง
+  x/sync.ts              ซิงก์ทีละ Workspace พร้อมเลขรุ่น เก็บร่าง รวมงาน และถามเมื่อชน (x/Clash.ts) · ตัวรวมอยู่ที่ lib/merge.ts
   x/real.ts              สะพานไป API จริง (window.__ecoReal: make / fix / train / sum / ask / plan + meet / proc / upload / link / guard / resume)
   x/Proto.tsx            โหลดหน้า: sync → real → prepare → render
   login/page.tsx         สมัคร / เข้าสู่ระบบ (หน้าเดียวที่ไม่ได้มาจากต้นแบบ)
@@ -81,7 +81,9 @@ server/
   sql/010_files_guard.sql  eco_files (เข้ารหัส) และ eco_guard_pins
   sql/011_auth.sql       ยืนยันอีเมล ลิงก์ตั้งรหัสใหม่ จำกัดจำนวนครั้ง และค่ารับสมัคร
   src/account.ts         สมัคร ยืนยัน ลืมรหัส Google และ limit (ไม่ผูกกับ Next) · src/mail.ts ส่งอีเมลผ่าน Resend
-  test/*.test.ts         68 เทสต์ (Postgres ในเครื่อง)
+  sql/014_workspace_map.sql  จับคู่ Workspace ในหน้าจอกับ eco_workspaces + เลขรุ่น · ตรวจผลด้วย sql/checks/workspaces.sql
+  src/state.ts           บันทึกข้อมูลหน้าจอแบบเทียบรุ่น · src/space.ts ตรวจสิทธิ์ Workspace
+  test/*.test.ts         เทสต์กับ Postgres จริง (ในเครื่องหรือใน CI)
 scripts/build-proto.mjs  ตอน build: design/prototype/*.dc.html → public/proto/*.json + จุดต่อ AI จริง (HOOKS, TPL)
 design/prototype/        **ต้นฉบับหน้าตาทั้งหมด** แก้หน้าตาที่นี่ แล้ว build
 public/_blob/            โลโก้แอปที่ต้นแบบใช้ (ชื่อไฟล์ = id ในต้นแบบ + .png)
@@ -106,6 +108,8 @@ asset = { id, kind: deck|contract|scope|template|flow|agent, name, prompt, parts
           vers[{body,extra,refs,why}], cur, ver, client, folder, proc, chain, ai: run|done|fail, ... }
 ```
 - `page:hoose-acct` = `{plan, used{[plan]:n}, log[], pack[]}` · แอปจริงเขียนทับ plan/used จาก server ทุกครั้งที่เปิดและหลังใช้ AI
+- **ห้ามใช้ Workspace ID จากคำขอโดยไม่ผ่าน `spaceOf()`** · ได้ `id` จริงใน `eco_workspaces` ใช้บันทึกงาน AI ผลงาน และค่าใช้จ่าย · ไม่บอก Workspace และมีหลายพื้นที่ = 400 ห้ามเลือกให้เอง
+- `eco-sync` = เลขรุ่นและลายนิ้วมือที่ server ยืนยันล่าสุด · ข้อมูลที่ต่างจากนี้คือร่างที่ยังไม่ถึง server ห้ามเขียนทับ · ค่าใหม่ที่ระบบจดเองใน Space ให้เพิ่มใน `AUTO` ของ `lib/merge.ts`
 - `eco-owner` = id ผู้ใช้ของข้อมูลในเบราว์เซอร์ · เปลี่ยนบัญชีแล้วล้างของเก่าก่อน
 
 **ฝั่ง server** (Postgres): `eco_plans`, `eco_accounts(credits_left, plan_until)`, `eco_ai_actions(credits, max_in, max_out)`, `eco_ai_calls`, `eco_ai_settings(enabled, month_cap_usd)`, `eco_users`, `eco_user_sessions(token_hash)`, `eco_workspaces`, `eco_members`, `eco_app_state`, `eco_clients`, `eco_outcomes`, `eco_outcome_rounds` · RLS เปิดทุกตาราง (แอปต่อด้วย owner role)
@@ -135,7 +139,7 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` และ `011` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` และ `014` (012 = Office, 013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 ## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
 **ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/deliver_ref/agent/think) · แก้ใหม่ (fix/refine) · เทรน Agent (train) · สรุปลูกค้า (client_sum) · ลองคิดตาม Process และประชุมทีม (team) · ตัวชมพูตอบคำถาม (ask) · AI เปิดแล้ว (เพดาน $50/เดือน)

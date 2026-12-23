@@ -1,9 +1,14 @@
-# QUARK
+# Hoose · QUARK และ GHOLA
+
+**[Overview / Tasks](TASKS.md) · [Full-stack Roadmap](docs/07-roadmap.md) · [คู่มือ Claude และ Codex](AGENTS.md)**
+
+QUARK จัดการงานและทีม ส่วน GHOLA ใช้สร้างและฝึก Agent เป้าหมายคือแยกฐานข้อมูลทั้งสองแอปและเชื่อมผ่าน Agent API เท่านั้น [ติดตามการแยกฐาน](https://github.com/hooseofficial-png/Hoose-Agentics-Operation-Software/pull/1)
+
+## QUARK
 
 แพลตฟอร์มเดียวที่ Agentics หลายตัวทำงานร่วมกัน โดย**คนเป็นผู้ควบคุม เช็ก และตัดสินใจ** · เป็นหลังบ้านของธุรกิจ ใช้ Claude เป็นสมอง
 
 - ต้นแบบที่กดได้: https://claude.ai/artifact/DAgyaKvBHw43JBJ1X4ukqC (ต้องได้รับสิทธิ์จากเจ้าของ)
-- สถานะ 22 ธ.ค. 2026: **ขึ้นระบบจริงแล้ว** ใช้ฐานข้อมูล Neon และ Claude จริง ไม่มีข้อมูลตัวอย่าง · รายละเอียดและสิ่งที่ยังไม่มีอยู่ใน [CLAUDE.md](CLAUDE.md)
 
 ## อ่านตามลำดับนี้
 | ไฟล์ | เรื่อง |
@@ -14,11 +19,11 @@
 | [docs/04-commercial.md](docs/04-commercial.md) | แพ็กเกจ เครดิต ต้นทุน |
 | [docs/05-ai-backend.md](docs/05-ai-backend.md) | วิธีต่อ Claude และวิธีตรวจว่าต่อได้จริง |
 | [docs/06-claude-code-link.md](docs/06-claude-code-link.md) | เชื่อมโปรเจกต์จาก Claude Code ของลูกค้า |
-| [docs/07-roadmap.md](docs/07-roadmap.md) | งานที่ต้องเขียนต่อ และเรื่องที่รอเจ้าของ |
+| [docs/07-roadmap.md](docs/07-roadmap.md) | แผนพัฒนาทั้งสองแอปและเกณฑ์ตรวจรับ |
 
 ## โครงไฟล์
-- `design/prototype/` ต้นฉบับของต้นแบบ ใช้ดูพฤติกรรมและคัดลอกตรรกะ ไม่ใช่โค้ดที่ขึ้นระบบ
-- `server/` หลังบ้าน AI และเครดิต ใช้ได้เลย
+- `design/prototype/` ต้นฉบับหน้าจอ QUARK ที่ scripts/build-proto.mjs ใช้สร้างส่วนประกอบ
+- `server/` โค้ดหลังบ้าน AI เครดิต ฐานข้อมูล และชุดทดสอบ
 - `examples/nextjs/` ตัวอย่าง route
 
 ## เริ่ม
