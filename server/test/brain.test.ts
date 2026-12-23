@@ -16,7 +16,7 @@ const call = (accountId: string, action: any, x = {}) => think(db, env, { reques
 
 before(async () => {
   assert.match(process.env.TEST_DATABASE_URL ?? '', /localhost|127\.0\.0\.1/, 'ทดสอบกับฐานข้อมูลในเครื่องเท่านั้น');
-  await db.query('drop schema public cascade; create schema public'); for (const f of ['001_ai_credits', '007_ai_result']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
+  await db.query('drop schema public cascade; create schema public'); for (const f of ['001_ai_credits', '007_ai_result', '003_app', '012_office']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
   server = http.createServer((q, r) => { let b = ''; q.on('data', (d) => b += d); q.on('end', () => {
     const json = (s: number, x: any) => { r.writeHead(s, { 'content-type': 'application/json' }); r.end(JSON.stringify(x)); };
     if (q.headers['x-api-key'] !== 'test-only') return json(401, {}); if (q.url!.startsWith('/v1/models/')) return json(200, {});
@@ -41,7 +41,7 @@ test('กดพร้อมกัน 20 ครั้ง ใช้ได้เท
 test('คำขอเดิมส่งซ้ำไม่คิดซ้ำ', async () => { const id = await person('plus', 50), requestId = randomUUID(); assert.equal((await call(id, 'ask', { requestId })).ok, true); assert.deepEqual(await call(id, 'ask', { requestId }), { ok: false, reason: 'duplicate' }); assert.equal(await left(id), 48); });
 test('Plus หมดอายุกลับเป็นเริ่มต้น และต่ออายุได้ 1,000 · Enterprise 2,500', async () => { const id = await person('plus', 900); await db.query("update eco_accounts set plan_until = now() - interval '1 day' where id=$1", [id]); assert.equal(((await call(id, 'create')) as any).ok, false); await db.query("select eco_plan_paid($1, 'plus', now() + interval '1 month')", [id]); assert.equal(await left(id), 1000); await db.query("select eco_plan_paid($1, 'owner', now())", [id]); assert.equal(await left(id), 1000); await db.query("select eco_plan_paid($1, 'ent', now() + interval '1 month')", [id]); assert.equal(await left(id), 2500); assert.equal((await call(id, 'create')).ok, true); });
 test('งบรวมทั้งเดือนไม่ทะลุ', async () => { await db.query('update eco_ai_settings set month_cap_usd = 0.0001'); assert.deepEqual(await call(await person('owner', 0), 'ask'), { ok: false, reason: 'budget' }); await db.query('update eco_ai_settings set month_cap_usd = 50'); });
-test('ต้นทุนสูงสุดต่อ credit ไม่เกิน 0.004 USD แม้ต้องเขียน cache', async () => { for (const a of (await db.query('select * from eco_ai_actions')).rows) assert.ok(usd(pickModel(a.id, 'plus'), 0, a.max_out, a.max_in, 0) / a.credits <= 0.004 + 1e-9, a.id); assert.ok(Object.keys(PRICE).length === 3); });
+test('ต้นทุนสูงสุดต่อ credit ไม่เกิน 0.004 USD แม้ต้องเขียน cache', async () => { for (const a of (await db.query('select * from eco_ai_actions')).rows) assert.ok(usd(pickModel(a.id, 'plus'), 0, a.max_out, a.max_in, 0) * (a.id === 'run' ? 0.5 : 1) / a.credits <= 0.004 + 1e-9, a.id); assert.ok(Object.keys(PRICE).length === 3); });
 test('อ่าน cache คิดเงินถูกกว่าขาเข้าปกติ 20 เท่าบน Sonnet', () => { assert.equal(usd('claude-sonnet-5-5', 0, 0, 0, 1e6), 0.1); assert.equal(usd('claude-sonnet-5-5', 1e6, 0), 2); assert.equal(pickModel('client_sum', 'plus'), 'claude-haiku-5-5'); assert.equal(pickModel('deliver', 'plus'), 'claude-sonnet-5-5'); });
 test('ไฟล์อ้างอิง: ส่ง PDF ได้ ปิดบังข้อความ และรับเฉพาะงานที่กำหนด', async () => {
   const id = await person('plus', 100), pdf = Buffer.from('%PDF-1.4').toString('base64'), files = [{ ref: 1, name: 'REF.pdf', pdf }, { ref: 2, name: 'note.txt', text: 'โทร 081-234-5678' }];

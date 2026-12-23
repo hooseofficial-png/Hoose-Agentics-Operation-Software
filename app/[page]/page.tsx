@@ -3,7 +3,7 @@ import { currentUser } from '@/lib/auth';
 import { one } from '@/lib/db';
 import { Proto } from '../x/Proto';
 export const dynamic = 'force-dynamic';
-const PAGES = new Set(['Main', 'Sandbox', 'Structure', 'Data', 'Library', 'Problems', 'Jobs', 'Account', 'Connect', 'Collection', 'ClaudeLink']);
+const PAGES = new Set(['Main', 'Sandbox', 'Structure', 'Data', 'Library', 'Office', 'Problems', 'Jobs', 'Account', 'Connect', 'Collection', 'ClaudeLink']);
 export default async function Page({ params }: { params: Promise<{ page: string }> }) {
   const { page } = await params, name = decodeURIComponent(page).replace(/\.dc\.html$/, '');
   // หน้า API Keys เดิมเป็นภาพต้นแบบ ปิดไว้จนกว่าจะมีระบบจริง · key จริงอยู่ที่ GHOLA และหน้า Connect

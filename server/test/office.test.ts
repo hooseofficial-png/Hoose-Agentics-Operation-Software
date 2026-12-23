@@ -1,0 +1,78 @@
+// ออฟฟิศกับ Postgres จริง · Claude จำลองทั้ง Messages และ Batches API (เฉพาะในเทสต์)
+import test, { before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import pg from 'pg';
+import { brief, meet, start, status, cancel } from '../src/office.ts';
+import { closeStale, cid } from '../src/batch.ts';
+import { problems } from '../src/problems.ts';
+import { newSpace } from '../src/state.ts';
+const base = process.env.TEST_DATABASE_URL ?? '', name = 'office_test_' + process.pid; let root: pg.Pool, db: pg.Pool, server: http.Server, env: any;
+const sql = (f: string) => readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'), one = async (q: string, p: any[] = []) => (await db.query(q, p)).rows[0], bad = (s: number, c?: string) => (e: any) => e.status === s && (!c || e.code === c);
+const FILES = { summary: 'สรุป', files: [{ name: 'แผน', by: 'นักวางแผน', text: 'เนื้อหาจริง' }] };
+let q: any; const usage = { input_tokens: 1000, output_tokens: 500 }, answer = (d: any, stop = 'end_turn') => ({ model: 'claude-sonnet-5-5-20260901', stop_reason: stop, usage, content: [{ type: 'text', text: JSON.stringify(d) }] });
+const person = async (plan = 'plus', credits = 100) => { const id = randomUUID(); await db.query('insert into eco_accounts (id, plan, credits_left) values ($1,$2,$3)', [id, plan, credits]); await db.query("insert into eco_users (id, email, name, pass_hash) values ($1,$2,'ทดสอบ','x')", [id, id + '@t.co']); await newSpace(db, id, 'w1', 'ร้านกาแฟ', 'ทีม'); return id; };
+const left = async (id: string) => (await one('select credits_left n from eco_accounts where id = $1', [id])).n, rid = () => randomUUID().replace(/-/g, '');
+const agents = [{ key: 'planner', name: 'นักวางแผน', duty: 'วางแผน', knows: 'ร้านนี้ปิดวันจันทร์' }], room = { name: 'Marketing' };
+const job = (x = {}) => ({ ws: 'w1', requestId: rid(), objective: 'เปิดสาขาใหม่ โทร 081-234-5678', room, agents, outline: { summary: 's', steps: ['1'], assign: [] }, ...x });
+const old = (me: string, id: string, min = 20) => db.query("update eco_ai_calls set at = now() - $2 * interval '1 minute' where id = $1", [me + ':' + id, min]);
+before(async () => {
+  assert.match(base, /localhost|127\.0\.0\.1/, 'ฐานในเครื่องเท่านั้น'); root = new pg.Pool({ connectionString: base }); await root.query('create database ' + name); const u = new URL(base); u.pathname = '/' + name; db = new pg.Pool({ connectionString: u.toString(), max: 12 });
+  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard', '011_auth', '014_workspace_map', '012_office', '012_office']) await db.query(sql(f));
+  await db.query('update eco_ai_settings set enabled = true, month_cap_usd = 1000');
+  server = http.createServer((r, w) => { let t = ''; r.on('data', (d) => t += d); r.on('end', () => {
+    const json = (s: number, x: any) => { w.writeHead(s, { 'content-type': 'application/json' }); w.end(typeof x === 'string' ? x : JSON.stringify(x)); }, p = r.url!, b = t ? JSON.parse(t) : null, m = p.match(/batches\/(b\d+)(\/\w+)?$/);
+    if (p.endsWith('count_tokens')) return q.count ? json(q.count, {}) : json(200, { input_tokens: q.tokens ?? 900 });
+    if (m) { const x = q.batches.find((y: any) => y.id === m[1]); if (!x) return json(404, {}); if (m[2] === '/cancel') { q.cancels++; x.processing_status = 'canceling'; return json(200, x); } if (m[2] === '/results') return json(200, x.requests.map((y: any) => JSON.stringify({ custom_id: y.custom_id, result: q.result })).join('\n')); return json(200, { ...x, requests: undefined, results_url: x.processing_status === 'ended' ? 'https://elsewhere.example/' + x.id : null }); }
+    if (p.startsWith('/v1/messages/batches?')) return json(q.list ?? 200, { data: q.batches.map((x: any) => ({ ...x, results_url: x.processing_status === 'ended' ? 'x' : null })), has_more: false });
+    if (p === '/v1/messages/batches') { q.sent.push(b); if (q.batch) return json(q.batch, {}); const x = { id: 'b' + (q.batches.length + 1), created_at: new Date(q.at ?? Date.now()).toISOString(), processing_status: 'in_progress', requests: b.requests }; q.batches.push(x); return q.drop ? w.destroy() : json(200, x); }
+    q.sent.push(b); json(200, answer(q.data)); }); }).listen(0);
+  await new Promise((f) => server.once('listening', f)); env = { ANTHROPIC_API_KEY: 'test-only', ANTHROPIC_BASE_URL: 'http://127.0.0.1:' + (server.address() as any).port };
+});
+beforeEach(() => { q = { sent: [], batches: [], cancels: 0, result: { type: 'succeeded', message: answer(FILES) }, data: {} }; });
+after(async () => { server.close(); server.closeAllConnections(); await db.end(); await root.query('drop database ' + name); await root.end(); });
+
+test('วางโครง: ผูก Workspace จริง ปิดบังข้อมูล ส่งกติกาจากโครงสร้าง และตัดงานของ Agent ที่ไม่อยู่ในห้อง', async () => {
+  const me = await person(); q.data = { summary: 's', steps: ['a'], ctas: [], assign: [{ key: 'planner', task: 'x' }, { key: 'คนอื่น', task: 'y' }] }; const b = { ...job(), rules: { text: 'ทำตามแผน', from: ['ผู้บริหาร'], to: [] } }, r: any = await brief(db, env, me, b);
+  assert.equal(r.ok, true); assert.deepEqual(r.data.assign.map((x: any) => x.key), ['planner']); const sent = JSON.stringify(q.sent[0]); assert.doesNotMatch(sent, /081-234/); assert.match(sent, /ทำตามแผน/); assert.match(sent, /ร้านกาแฟ/); assert.equal(await left(me), 99);
+  const c = await one('select workspace_id from eco_ai_calls where id = $1', [me + ':' + b.requestId]), w = await one("select workspace_id from eco_space_map where owner_id = $1 and space_id = 'w1'", [me]); assert.equal(c.workspace_id, w.workspace_id);
+  assert.equal(((await brief(db, env, me, b)) as any).reason, 'duplicate'); assert.equal(await left(me), 99);
+});
+test('ข้อมูลผิด Workspace คนอื่น ห้องไม่มี Agent และยังไม่มี Outline: ปฏิเสธโดยไม่หัก credits', async () => {
+  const me = await person(), other = await person(); await newSpace(db, other, 'w9', 'ลับ', 'ทีม');
+  for (const f of [brief, start]) { await assert.rejects(f(db, env, me, job({ ws: 'w9' })), bad(404, 'ws_unknown')); await assert.rejects(f(db, env, me, job({ ws: undefined })), bad(400, 'ws')); await assert.rejects(f(db, env, me, job({ agents: [] })), bad(400, 'no_agents')); await assert.rejects(f(db, env, me, job({ objective: ' ' })), bad(400)); await assert.rejects(f(db, env, me, job({ requestId: 'x' })), bad(400)); }
+  await assert.rejects(start(db, env, me, job({ outline: null })), bad(400)); await assert.rejects(meet(db, env, me, { ws: 'w1', requestId: rid(), topic: 'x', rooms: [] }), bad(400, 'no_agents')); await assert.rejects(status(db, env, me, rid()), bad(404)); assert.equal(await left(me), 100); assert.equal(q.sent.length, 0);
+});
+test('ประชุม: ส่งผลงานและกติกาของแต่ละฝ่ายให้ Claude หัก 2 credits', async () => { const me = await person(); q.data = { turns: [], items: [] }; const r: any = await meet(db, env, me, { ws: 'w1', requestId: rid(), topic: 'เปิดสาขา', rooms: [{ name: 'Legal', rep: 'ทนาย', out: 'สัญญาเช่า' }] }); assert.equal(r.ok, true); assert.match(JSON.stringify(q.sent[0]), /สัญญาเช่า/); assert.equal(await left(me), 98); });
+test('รันห้อง: จอง 15 credits รอคิว ได้ไฟล์จริง คิดครึ่งราคา และส่งซ้ำไม่สร้างงานซ้ำ', async () => {
+  const me = await person(), b = job(); const all = await Promise.all([1, 2, 3, 4].map(() => start(db, env, me, b))); assert.ok(all.every((x) => x.ok)); assert.equal(q.batches.length, 1); assert.equal(await left(me), 85); assert.match(JSON.stringify(q.sent[0]), /ปิดวันจันทร์/); assert.doesNotMatch(JSON.stringify(q.sent[0]), /081-234/);
+  assert.equal((await status(db, env, me, b.requestId)).state, 'run'); await assert.rejects(status(db, env, await person(), b.requestId), bad(404)); q.batches[0].processing_status = 'ended';
+  const got = await Promise.all([1, 2, 3].map(() => status(db, env, me, b.requestId))); assert.ok(got.every((x) => x.state === 'done')); assert.deepEqual(got[0].data, FILES); assert.deepEqual((await status(db, env, me, b.requestId)).data, FILES);
+  const c = await one('select status, cost_usd::float c from eco_ai_calls where id = $1', [me + ':' + b.requestId]); assert.equal(c.status, 'done'); assert.ok(Math.abs(c.c - (1000 * 2 + 500 * 10) / 1e6 / 2) < 1e-9); assert.equal(await left(me), 85);
+});
+test('คิวล้มเหลว คำตอบไม่ครบ หรือไม่มีไฟล์: คืน credits ครั้งเดียวและบอกเหตุผล', async () => {
+  for (const [result, why] of [[{ type: 'errored' }, 'claude'], [{ type: 'expired' }, 'timeout'], [{ type: 'succeeded', message: answer(FILES, 'max_tokens') }, 'cut'], [{ type: 'succeeded', message: answer(FILES, 'refusal') }, 'refused'], [{ type: 'succeeded', message: answer({ summary: '', files: [] }) }, 'bad_answer']] as any[]) {
+    const me = await person(), b = job(); await start(db, env, me, b); q.batches.at(-1).processing_status = 'ended'; q.result = result; const r = await Promise.all([1, 2, 3].map(() => status(db, env, me, b.requestId))); assert.ok(r.every((x) => x.state === 'failed' && x.reason === why), why); assert.equal(await left(me), 100, why);
+  }
+});
+test('ยาวเกินที่จองงบไว้ Claude ปฏิเสธ หรือ credits ไม่พอ: ไม่มีงานค้างในคิว', async () => {
+  const me = await person(); q.tokens = 99999; assert.equal(((await start(db, env, me, job())) as any).reason, 'too_long'); q.tokens = 900; q.batch = 400; assert.equal(((await start(db, env, me, job())) as any).reason, 'claude'); assert.equal(await left(me), 100); const poor = await person('plus', 14); assert.equal(((await start(db, env, poor, job())) as any).reason, 'credits'); assert.equal((await one("select count(*)::int n from eco_ai_calls where account_id = $1 and status = 'open'", [me])).n, 0);
+});
+test('ยกเลิก: รอ Claude ยืนยันก่อนคืน credits · ถ้าทำเสร็จก่อนยังได้ผลงาน · คนอื่นยกเลิกไม่ได้', async () => {
+  const me = await person(), b = job(); await start(db, env, me, b); await assert.rejects(cancel(db, env, await person(), b.requestId), bad(404)); assert.equal(q.cancels, 0);
+  const r = await cancel(db, env, me, b.requestId); assert.deepEqual([r.state, r.stopping, q.cancels], ['run', true, 1]); assert.equal(await left(me), 85); q.batches[0].processing_status = 'ended'; q.result = { type: 'canceled' }; assert.equal((await status(db, env, me, b.requestId)).state, 'cancelled'); assert.equal((await status(db, env, me, b.requestId)).state, 'cancelled'); assert.equal(await left(me), 100); assert.ok(!(await problems(db as any, { id: me, plan: 'plus' }, 'w1')).some((x) => /รันงาน/.test(x.text)), 'ยกเลิกเองไม่นับเป็นปัญหา');
+  const c = job(); await start(db, env, me, c); await cancel(db, env, me, c.requestId); q.batches[1].processing_status = 'ended'; q.result = { type: 'succeeded', message: answer(FILES) }; assert.equal((await status(db, env, me, c.requestId)).state, 'done');
+});
+test('A-01: ส่งแล้วสายหลุด ไม่เดา · เกิน 10 นาทีถาม Claude ก่อน ถ้างานถึงแล้วรับผล ถ้าไม่ถึงคืน credits', async () => {
+  const me = await person(), b = job(); q.drop = true; q.at = Date.now() - 20 * 60_000; assert.equal((await start(db, env, me, b)).ok, true); assert.equal((await status(db, env, me, b.requestId)).state, 'run'); assert.equal(await left(me), 85); await old(me, b.requestId);
+  assert.equal((await status(db, env, me, b.requestId)).state, 'run', 'คิวยังไม่จบ ยังสรุปไม่ได้'); q.list = 500; q.batches[0].processing_status = 'ended'; assert.equal((await status(db, env, me, b.requestId)).state, 'run', 'ถาม Claude ไม่ได้ ห้ามปิดงาน'); q.list = 200;
+  assert.equal((await status(db, env, me, b.requestId)).state, 'done'); assert.equal(await left(me), 85); assert.equal(q.sent.length, 1, 'ไม่สร้างงานซ้ำ');
+  const c = job(); q.drop = false; q.batch = 503; assert.equal((await start(db, env, me, c)).ok, true); await old(me, c.requestId); assert.equal((await status(db, env, me, c.requestId)).state, 'failed'); assert.equal(await left(me), 85);
+});
+test('A-01: งานตอบทันทีที่ค้างเกิน 10 นาทีคืน credits ครั้งเดียว งานที่เพิ่งเริ่มไม่ถูกแตะ', async () => {
+  const me = await person(), ids = [rid(), rid()]; for (const i of ids) await db.query("select eco_ai_begin($1,$2,null,'brief','claude-haiku-5-5',0.001)", [me + ':' + i, me]); await old(me, ids[0]); assert.equal(await left(me), 98); await Promise.all([1, 2, 3].map(() => closeStale(db, env, me))); assert.equal(await left(me), 99);
+  const s = (await db.query('select status, cost_usd from eco_ai_calls where account_id = $1 order by at', [me])).rows; assert.deepEqual(s.map((x) => x.status), ['refunded', 'open']); assert.equal(s[0].cost_usd, null, 'คงงบที่จองไว้'); assert.ok((await problems(db as any, { id: me, plan: 'plus' }, 'w1')).some((x) => /วางโครงห้อง/.test(x.text) && x.page === 'Office') );
+});
+test('ผลที่หมดอายุ 7 วันบอกตามจริง ไม่ใช่งานเสร็จที่ว่างเปล่า · 012 เปิด RLS', async () => { const me = await person(), b = job(); await start(db, env, me, b); q.batches[0].processing_status = 'ended'; await status(db, env, me, b.requestId); await db.query('update eco_ai_calls set result = null where id = $1', [me + ':' + b.requestId]); assert.deepEqual(await status(db, env, me, b.requestId), { state: 'failed', reason: 'expired' }); assert.equal((await one("select relrowsecurity r from pg_class where relname = 'eco_ai_batches'")).r, true); assert.equal(cid('a').length, 40); });

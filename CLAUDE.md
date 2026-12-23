@@ -139,7 +139,7 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` และ `014` (012 = Office, 013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` `012` (หลัง `007`) และ `014` (013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 ## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
 **ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/deliver_ref/agent/think) · แก้ใหม่ (fix/refine) · เทรน Agent (train) · สรุปลูกค้า (client_sum) · ลองคิดตาม Process และประชุมทีม (team) · ตัวชมพูตอบคำถาม (ask) · AI เปิดแล้ว (เพดาน $50/เดือน)
@@ -210,3 +210,17 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - จำกัดด้วย `eco_hit`: สมัคร 8/ชม. และ 15/วัน ต่อ IP · ล็อกอิน 40/15 นาที ต่อ IP · ลืมรหัส 10/ชม. ต่อ IP และ 3/ชม. ต่ออีเมล · key เป็น HMAC ไม่เก็บ IP จริง
 - เจ้าของคุมที่ Connect › การสมัคร (`/api/admin/signup`): เปิด/ปิด, จำนวนต่อวัน, ชื่อและอีเมลติดต่อที่ใช้ใน `/terms` `/privacy`
 - แก้ข้อความใน `/terms` หรือ `/privacy` ในเรื่องสำคัญ ให้เปลี่ยน `TERMS` ใน `account.ts` ด้วย
+
+## Round 22 Dec 2026 (design-v2 · Software mod)
+- Janitor และ Security guard (เจ้าแดง) เป็น **Software mod**: `SOFT = new Set(['janitor','guard'])` ในโค้ดร่วมทุกหน้า · ปิดจนกว่า `hired[key]` เป็น true · ไม่เข้าทีม (`people()` ตัดออก)
+- หน้า Agents: แท็บ Inactive มีทั้งสองตัว · เปิดแล้วอยู่ในกลุ่ม "Software mod" แยกจาก Chief / ควบคุมงาน / พนักงาน · ยามใช้หน้าพิกเซลของตัวเอง (`v.gd` → canvas data-gpose)
+- ยามปิดอยู่: ไม่เดิน ไม่เปิดเมนูคลิกขวา (ยกเว้นบนกุญแจกล่องที่ล็อก) · Passcode และกล่องที่ล็อกยังใช้ได้ · ปุ่มยามที่แถบบนยังเปิดรายงาน และมี "ตั้ง/เปลี่ยน Passcode" กับ "ลืม Passcode? รีเซ็ตรหัส" เสมอ
+- build-proto FRESH: ทุกตัวใน BASE (รวม Software mod) ปิดจนกว่าจะเปิด
+
+## Round 23 Dec 2026 (Office · คิวงาน AI)
+- **ห้ามแต่งผลงานในหน้า Office**: โครง ไฟล์ และคำพูดในที่ประชุมมาจาก Claude เท่านั้น · ไม่สำเร็จ = เหตุผล + ปุ่มลองใหม่ · ไม่แสดงเปอร์เซ็นต์ที่ไม่มีที่มา บอกแค่เวลาที่ผ่านไป
+- ข้อมูลใน Space: `office{maps,cur,seat,known,obj,meet}` · `work{[ห้อง]:{oid,phase,n,rq,by,at,outline,prompt,files,err}}` · `rfiles[]` · `late[]` (งานของ Objective ก่อนที่ยังรัน) · `backlog[]` แยกชิ้นเพื่อให้รวมงานสองเครื่องได้
+- phase: `outline` → `review` → `run` → `done` · `fail` · รหัสคำขอ = Objective + ห้อง + ครั้งที่ (`n`) กดซ้ำหรือเปิดสองแท็บคืองานเดิม · `by` = บัญชีที่สั่ง เครื่องคนอื่นห้ามถามผลแทน (งานอื่นใน real.ts ใช้ `rqBy`)
+- `/api/office/brief|meet|run|status|cancel` → `server/src/office.ts` (ตรวจข้อมูล + `spaceOf`) → `batch.ts` · หน้าจอผ่าน `app/x/office.ts` (`send` / `take` / `cancel`)
+- คิว: จด `eco_ai_batches` ก่อนส่งเสมอ · ส่งแล้วไม่รู้ผล = รอ แล้วถาม Claude หลัง 10 นาที ห้ามคืน credits โดยเดา · ยกเลิกคืน credits เมื่อ Claude ยืนยัน · `closeStale` ปิดงานค้างเมื่อเปิดหน้าปัญหาหรือถามผล
+- ข้อความ error ของงาน AI อยู่ที่ `lib/aierr.ts` ที่เดียว
