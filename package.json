@@ -9,6 +9,7 @@
     "dev": "next dev",
     "build": "node scripts/build-proto.mjs && next build",
     "start": "next start",
+    "migrate": "node server/scripts/migrate.ts",
     "test": "node --test server/test/*.test.ts",
     "check": "node server/scripts/check-claude.ts"
   },
