@@ -556,7 +556,7 @@ class Component extends DCLogic {
     const probList = [...depts.filter((d) => d.open).map((d) => ({ name: d.name, n: d.open, c: d.c })), ...(wait.filter((j) => !j.team).length ? [{ name: 'ระบบ', n: wait.filter((j) => !j.team).length, c: '#8235E8' }] : []), ...(leftNow() !== Infinity && leftNow() < 20 ? [{ name: 'credits', n: 1, c: '#E8890C' }] : [])], probN = probList.reduce((a, p) => a + p.n, 0), probMax = Math.max(1, ...probList.map((p) => p.n));
     const late = reps.filter((x) => !x.reply && x.st === 'late').length;
     const p = plan(), inf = leftNow() === Infinity, pctLeft = inf ? 100 : p.credits ? Math.round(leftNow() / p.credits * 100) : 0, sel = depts.find((d) => d.id === s.open), crew = people();
-    // ---- numbers and charts: all from this Workspace (reports, finished work, questions, credits log)
+    // ---- numbers and charts: work figures from this Workspace (reports, finished work, questions); credits and plan are account-wide
     const DAY = 864e5, d0 = new Date(); d0.setHours(0, 0, 0, 0); const day0 = d0.getTime() - 13 * DAY, bucket = (t) => Math.floor((t - day0) / DAY), dayName0 = (k) => new Date(day0 + k * DAY).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
     const work = Object.values(v.work ?? {}), outs = [...(v.outs ?? []), ...(v.assets ?? []).filter((a) => !a.mod && a.kind !== 'agent' && a.body?.length && !['run', 'fail'].includes(a.ai))], done14 = Array(14).fill(0), cred14 = Array(14).fill(0);
     const done = outs.filter((o) => !['wait', 'no'].includes(o.status));
