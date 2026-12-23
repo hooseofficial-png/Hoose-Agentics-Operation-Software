@@ -1,10 +1,7 @@
 export const maxDuration = 60;
-// เช็กผลงานของห้องจากคิว Batch
+// ถามผลงานของห้องจากคิว · รับผลและคิดเงินจริงเมื่อ Claude ทำเสร็จ
 import { json, guard, run } from '@/lib/http';
 import { db } from '@/lib/db';
-import { collect } from '@/server/src/batch';
-export const GET = (req: Request) => run(async () => {
-  const g = await guard(req); if (g.res) return g.res; const id = new URL(req.url).searchParams.get('id') ?? '';
-  if (!/^[\w-]{8,64}$/.test(id)) return json({ error: 'bad_request' }, 400);
-  return json(await collect(db, process.env as any, g.user.id + ':' + id, g.user.id));
-});
+import { SAY } from '@/lib/aierr';
+import { status } from '@/server/src/office';
+export const GET = (req: Request) => run(async () => { const g = await guard(req); if (g.res) return g.res; const r = await status(db, process.env as any, g.user.id, new URL(req.url).searchParams.get('id')); return json(r.reason ? { ...r, say: SAY[r.reason] ?? 'ทำไม่สำเร็จ' } : r); });

@@ -7,11 +7,11 @@ import { AGENTS, ACTIONS } from '@/lib/agents';
 import { forAi } from '@/server/src/files';
 import { spaceOr } from '@/server/src/space';
 import { brainFor } from '@/server/src/ghola/api';
+import { closeStale } from '@/server/src/batch';
+import { SAY, sorry } from '@/lib/aierr';
 // งานที่หน้าแอปสั่งได้เพิ่มจากรายการคำสั่ง: แก้ผลงาน และงานที่อ่านไฟล์จริง
 const MORE = ['fix', 'refine', 'deliver_ref', 'train', 'client_sum'], READS = ['deliver_ref', 'train', 'client_sum'];
 
-const HTTP: Record<string, number> = { off: 503, plan: 403, credits: 402, budget: 503, duplicate: 409, too_long: 413, empty: 400, bad_file: 400, unknown_action: 400, no_account: 403, refused: 422, cut: 422, claude: 502, timeout: 504, bad_answer: 502 };
-const SAY: Record<string, string> = { off: 'เจ้าของยังไม่ได้เปิด AI', plan: 'แพ็กเกจนี้ยังใช้คำสั่งนี้ไม่ได้ อัปเกรดเป็น Plus เพื่อสร้างของใหม่', credits: 'credits ไม่พอ', budget: 'งบ AI ของระบบเดือนนี้เต็มแล้ว', duplicate: 'ส่งคำขอนี้ไปแล้ว', too_long: 'ข้อมูลหรือไฟล์ยาวเกินที่งานนี้อ่านได้ ลองแบ่งไฟล์ให้สั้นลง', bad_file: 'อ่านไฟล์นี้ไม่ได้', empty: 'พิมพ์คำสั่งก่อน', refused: 'Claude ไม่ตอบคำขอนี้ credits คืนแล้ว', cut: 'คำตอบยาวเกิน ลองแบ่งงานให้เล็กลง credits คืนแล้ว', claude: 'ต่อ Claude ไม่ได้ credits คืนแล้ว', timeout: 'Claude ตอบช้าเกินไป credits คืนแล้ว', bad_answer: 'คำตอบผิดรูปแบบ credits คืนแล้ว' };
 
 export const POST = (req: Request) => run(async () => {
   const g = await guard(req, true); if (g.res) return g.res; const u = g.user;
@@ -28,12 +28,14 @@ export const POST = (req: Request) => run(async () => {
   if (Array.isArray(proto?.agents)) await Promise.all(proto.agents.slice(0, 12).map(async (a: any) => { const link = a?.qs; if (!link) return; const at = String(a.at || here).slice(0, 60); delete a.qs; delete a.at; const r = await brainFor(db, u.id, link, text, at); if ('brain' in r) a.brain = r.brain; else a.note = 'ใช้สมองจาก GHOLA ไม่ได้: ' + r.off; }));
   const context = proto ? { workspace: at.name, ...proto } : { workspace: at.name, agents: AGENTS.filter((a) => keys.includes(a.key)).map(({ key, name, role, duty }) => ({ key, name, role, duty })), clients: clients.map((c) => c.name) };
   const r: any = await think(db, process.env as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: at.id, action: action as Action, text, context, files });
-  return r.ok ? json(r) : json({ error: r.reason, say: r.reason === 'credits' && !u.trusted ? 'ยืนยันอีเมลก่อน เพื่อรับ 100 credits ฟรี' : SAY[r.reason] ?? 'ทำไม่สำเร็จ' }, HTTP[r.reason] ?? 502);
+  return r.ok ? json(r) : sorry(r.reason, u.trusted);
 });
 
 export const GET = (req: Request) => run(async () => {
   const g = await guard(req); if (g.res) return g.res;
   const id = new URL(req.url).searchParams.get('id') ?? ''; if (!/^[\w-]{8,64}$/.test(id)) return json({ error: 'bad_request' }, 400);
-  const c = await one('select status, reason, result from eco_ai_calls where id = $1 and account_id = $2', [g.user.id + ':' + id, g.user.id]);
+  const find = () => one('select status, reason, result, at from eco_ai_calls where id = $1 and account_id = $2', [g.user.id + ':' + id, g.user.id]);
+  // งานค้างเกิน 10 นาที: ตรวจและปิดให้ก่อนตอบ ไม่ให้ผู้ใช้รอไม่จบหรือเสีย credits ฟรี
+  let c = await find(); if (c?.status === 'open' && Date.now() - +new Date(c.at) > 600_000) { await closeStale(db, process.env as any, g.user.id); c = await find(); }
   return c ? json({ status: c.status, data: c.result, ...(c.status === 'refunded' ? { say: SAY[c.reason] ?? 'ทำไม่สำเร็จ' } : {}) }) : json({ error: 'not_found' }, 404);
 });

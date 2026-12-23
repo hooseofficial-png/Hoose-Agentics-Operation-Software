@@ -1,9 +1,12 @@
 // สะพานจากหน้าจอไป API จริง: Claude, ไฟล์ และ Passcode ยาม · ไม่มีผลลัพธ์ที่แต่งจากกฎ ถ้าไม่สำเร็จจะบอกเหตุผลและให้ลองใหม่
 // งานทุกชิ้นมี rq (id คำขอ) เก็บไว้กับตัวงาน: เปลี่ยนหน้า รีเฟรช หรือสลับ Workspace แล้วกลับมารับคำตอบเดิมได้โดยไม่หัก credits ซ้ำ
 import { toast, celebrate } from './fx';
+import { office } from './office';
 type Res = { ok: boolean; data?: any; say?: string };
 const rid = () => crypto.randomUUID().replace(/-/g, '');
 const store = () => (window as any).__hooseEco4;
+// ใน Workspace ร่วม คนที่สั่งเท่านั้นที่ถามผลได้ (คำขอผูกกับบัญชี) · เครื่องของสมาชิกคนอื่นรอผลผ่านการซิงก์
+const me = () => { try { return localStorage.getItem('eco-owner') ?? ''; } catch { return ''; } };
 const clip = (s: unknown, n: number) => String(s ?? '').slice(0, n);
 const wait = (ms: number) => new Promise((f) => setTimeout(f, ms));
 const note = (text: string, st = 'warn', page = 'Sandbox') => store()?.set((v: any) => ({ notes: [{ id: rid().slice(0, 12), text, page, st, at: Date.now() }, ...(v.notes ?? [])].slice(0, 30) }));
@@ -100,7 +103,7 @@ function settle() {
   const st = store(); if (!st || busyS) return; busyS = true;
   try {
     for (const l of LISTS) for (const x of st.get()[l] ?? []) {
-      if (x.ai !== 'run') continue; if (!x.rq) { if (Date.now() - (x.at ?? 0) > 120_000) patchIn(l, x.id, (y) => ({ ...y, ai: 'fail', err: 'งานนี้ค้างจากครั้งก่อน ลองใหม่อีกครั้ง' })); continue; }
+      if (x.ai !== 'run' || (x.rqBy && x.rqBy !== me())) continue; if (!x.rq) { if (Date.now() - (x.at ?? 0) > 120_000) patchIn(l, x.id, (y) => ({ ...y, ai: 'fail', err: 'งานนี้ค้างจากครั้งก่อน ลองใหม่อีกครั้ง' })); continue; }
       const r = got.get(x.rq); if (!r) { if (!going.has(x.rq)) { const id = x.rq; going.add(id); follow(id, Date.now() + 90_000).then((q) => { going.delete(id); got.set(id, q); settle(); }); } continue; }
       got.delete(x.rq); const nm = x.name || 'งาน';
       if (!r.ok) { const keep = l === 'assets' && x.job === 'fix'; patchIn(l, x.id, (y) => ({ ...y, ai: keep ? 'done' : 'fail', job: keep ? 'make' : y.job, err: r.say, rq: '' })); note('Claude: “' + clip(nm, 40) + '” ไม่สำเร็จ · ' + r.say, 'warn', l === 'data' ? 'Data' : 'Sandbox'); toast((keep ? 'แก้ไม่สำเร็จ ของเดิมยังอยู่: ' : 'ไม่สำเร็จ: ') + r.say, 'bad'); continue; }
@@ -131,14 +134,7 @@ function sweep() { const st = store(), ws = st.cur(), now = filesIn(st.get()); i
 
 export function installReal() {
   const w = window as any; if (w.__ecoReal) return;
-  // ออฟฟิศ: วางโครงห้อง (ถูก) · ส่งงานทั้งห้องเข้าคิวประหยัด · เช็กผล
-  const post = (url: string, b: unknown) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) { toast(j.say ?? 'Claude ทำไม่สำเร็จ (' + (j.error ?? r.status) + ')', 'bad'); throw new Error(j.error); } refresh(); return j; });
-  w.__ecoOffice = {
-    brief: (q: any) => post('/api/office/brief', { ...q, requestId: rid() }),
-    run: (q: any) => { const id = rid(); return post('/api/office/run', { ...q, requestId: id }).then((j) => j.id); },
-    meet: (q: any) => post('/api/office/meet', { ...q, requestId: rid() }),
-    status: (id: string) => fetch('/api/office/status?id=' + encodeURIComponent(id), { cache: 'no-store' }).then((r) => r.json()).then((j) => j.state === 'done' ? { state: 'done', files: [...(j.data?.files ?? []), { name: '99 · สรุปห้อง', by: 'ทีม', text: j.data?.summary ?? '' }] } : j.state === 'failed' ? (toast('คิวงานของห้องล้มเหลว · คืน credits แล้ว ลองอนุมัติใหม่', 'bad'), { state: 'failed' }) : { state: 'run' }),
-  };
+  w.__ecoOffice = office({ api, follow, why, refresh, knows, ws: () => store()?.cur() });
   // ระหว่างที่คำขอยังส่งไม่ถึง server ให้ถามก่อนปิดหน้า · หลังจากนั้นกลับมารับคำตอบได้
   let sending = 0; addEventListener('beforeunload', (e) => { if (sending) e.preventDefault(); });
   w.__ecoReal = {
@@ -147,22 +143,22 @@ export function installReal() {
     make(id: string, reason = '') {
       const a = store().get().assets.find((x: any) => x.id === id); if (!a) return; const { body, skip } = job(a), rq = rid(); going.add(rq);
       if (skip.length) toast('Claude อ่านไม่ได้: ' + skip.slice(0, 3).join(', ') + (a.kind === 'agent' || a.kind === 'flow' ? ' (งานนี้ยังไม่อ่าน PDF)' : ' · อัปโหลดไฟล์นั้นใหม่'), 'bad');
-      patchIn('assets', id, (x) => ({ ...x, ai: 'run', job: 'make', err: '', rq, why: reason })); run(rq, body);
+      patchIn('assets', id, (x) => ({ ...x, ai: 'run', job: 'make', err: '', rq, rqBy: me(), why: reason })); run(rq, body);
     },
     fix(id: string, text: string) {
       const a = store().get().assets.find((x: any) => x.id === id); if (!a) return; const rq = rid(); going.add(rq);
       const work = a.kind === 'agent' ? { name: a.name, duty: a.duty, can: a.can, prompt: a.prompt, limits: a.limits ?? [] } : { name: a.name, client: a.client ?? '', sections: (a.body ?? []).map((s: any, i: number) => ({ at: i + 1, title: s.t, points: [s.p], who: s.who })) };
-      patchIn('assets', id, (x) => ({ ...x, ai: 'run', job: 'fix', ask: text, err: '', rq })); run(rq, { action: a.kind === 'agent' ? 'refine' : 'fix', text, proto: { work } });
+      patchIn('assets', id, (x) => ({ ...x, ai: 'run', job: 'fix', ask: text, err: '', rq, rqBy: me() })); run(rq, { action: a.kind === 'agent' ? 'refine' : 'fix', text, proto: { work } });
     },
     // เทรน: Claude อ่านข้อมูลหนึ่งชิ้น แล้วเก็บเฉพาะสิ่งที่ Agent ตัวนี้ควรจำ
     train(id: string, key: string) {
       const v = store().get(), f = v.data.find((x: any) => x.id === id); if (!f) return; const own = v.assets.find((a: any) => 'a:' + a.id === key), rq = rid(); going.add(rq);
-      patchIn('data', id, (x) => ({ ...x, ai: 'run', err: '', rq })); run(rq, { action: 'train', text: 'อ่าน REF 1 แล้วสกัดสิ่งที่ Agent ตัวนี้ควรจำ', proto: { agent: { name: own?.name ?? key, duty: own?.duty, prompt: clip(own?.prompt ?? v.mem?.[key]?.text, 1500) }, topic: f.topic }, files: [f.file ? { ref: 1, id: f.file } : { ref: 1, name: f.name, text: f.text }] });
+      patchIn('data', id, (x) => ({ ...x, ai: 'run', err: '', rq, rqBy: me() })); run(rq, { action: 'train', text: 'อ่าน REF 1 แล้วสกัดสิ่งที่ Agent ตัวนี้ควรจำ', proto: { agent: { name: own?.name ?? key, duty: own?.duty, prompt: clip(own?.prompt ?? v.mem?.[key]?.text, 1500) }, topic: f.topic }, files: [f.file ? { ref: 1, id: f.file } : { ref: 1, name: f.name, text: f.text }] });
     },
     // สรุปลูกค้า: อ่านทุกไฟล์และข้อความในโฟลเดอร์ครั้งเดียว
     sum(id: string) {
       const v = store().get(), f = v.folders.find((x: any) => x.id === id), own = (v.sources ?? []).filter((x: any) => x.client === id && (x.file || x.text?.trim())); if (!f || !own.length) return; const rq = rid(); going.add(rq); if (own.length > 10) toast('อ่านได้ครั้งละ 10 รายการ จึงใช้ 10 รายการล่าสุด', 'bad');
-      patchIn('folders', id, (x) => ({ ...x, ai: 'run', err: '', rq, at: Date.now() })); run(rq, { action: 'client_sum', text: 'สรุปลูกค้า ' + f.name, proto: { client: f.name, parts: own.map((x: any) => (x.part ?? 'อื่น ๆ') + ': ' + x.name) }, files: own.slice(0, 10).map((x: any, i: number) => x.file ? { ref: i + 1, id: x.file } : { ref: i + 1, name: x.name, text: x.text }) });
+      patchIn('folders', id, (x) => ({ ...x, ai: 'run', err: '', rq, rqBy: me(), at: Date.now() })); run(rq, { action: 'client_sum', text: 'สรุปลูกค้า ' + f.name, proto: { client: f.name, parts: own.map((x: any) => (x.part ?? 'อื่น ๆ') + ': ' + x.name) }, files: own.slice(0, 10).map((x: any, i: number) => x.file ? { ref: i + 1, id: x.file } : { ref: i + 1, name: x.name, text: x.text }) });
     },
     async upload(f: File): Promise<any> {
       if (f.size > 4 * 1024 * 1024) return { ok: false, say: 'ใหญ่เกิน 4 MB' }; if (!f.size) return { ok: false, say: 'ไฟล์ว่าง' };
@@ -186,10 +182,10 @@ export function installReal() {
     // ทีมประชุม: Claude คิดแทนทุก Agent จากบทบาท ข้อมูล และ Process ของแต่ละคน · ไม่สำเร็จก็ไม่แต่งบทสนทนาขึ้นมาแทน
     plan(q: any) {
       const agents = q.agents.map((a: any) => ({ key: a.key, name: a.name, duty: a.duty, ...qsTag(a.key), process: a.process, lead: a.key === q.head, learned: knows(a.key, 1500), steps: a.steps.slice(0, 12).map((t: string) => clip(t, 160)), data: a.data.slice(0, 6).map((t: string) => clip(t, 600)) }));
-      return { action: 'team', ws: store().cur(), text: q.prompt, requestId: rid(), proto: { team: q.team.name, goal: q.team.goal, ...(q.before ? { before: { team: q.before.by, name: q.before.name, result: q.before.lines } } : {}), agents } };
+      return { action: 'team', by: me(), ws: store().cur(), text: q.prompt, requestId: rid(), proto: { team: q.team.name, goal: q.team.goal, ...(q.before ? { before: { team: q.before.by, name: q.before.name, result: q.before.lines } } : {}), agents } };
     },
     meet(m: any) {
-      const id = m.req?.requestId; if (!id) return; const r = meetAsk(m.req); if (!r) return; const x = store().get().meet; if (!x?.wait || x.req?.requestId !== id) return;
+      const id = m.req?.requestId; if (!id || (m.req.by && m.req.by !== me())) return; const r = meetAsk(m.req); if (!r) return; const x = store().get().meet; if (!x?.wait || x.req?.requestId !== id) return;
       const c = r.ok ? compose(m.out, m.req.proto.agents, r.data) : null; if (!c) { const say = r.ok ? 'ทีมประชุมแล้วแต่ไม่ได้ข้อสรุป ลองบอกโจทย์ให้ละเอียดขึ้น' : r.say!; store().set(() => ({ meet: null })); note('AI: ' + say, 'warn', 'Structure'); toast(say, 'bad'); return; }
       store().set((v: any) => { const { req, ...y } = v.meet; return { meet: { ...y, wait: false, t: Date.now(), i: 0, ...c } }; });
     },
