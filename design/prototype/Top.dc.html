@@ -563,8 +563,13 @@ class Component extends DCLogic {
     const bub = (t, ms = 1800) => { if (!this.gb) return; this.gb.textContent = t; this.gb.style.display = t ? 'block' : 'none'; bubT = ms; };
     const show = (p, ms) => { if (act !== p) a0 = performance.now(); act = p; if (ms != null) wait = ms; };
     const jnOn = (el) => { const j = document.querySelector('.jn')?.getBoundingClientRect(), r = el.getBoundingClientRect(); return j && j.width && Math.abs(j.bottom - r.top) < 14 && j.right > r.left && j.left < r.right ? j : null; };
-    const leap = (el, side) => { const r = el.getBoundingClientRect(), tox = side > 0 ? 18 : r.width - 18; air = { x0: x, y0: y, el, tox, t: 0, ms: Math.max(420, Math.hypot(r.left + tox - x, r.top - y) / .5) }; on = null; dir = r.left + tox >= x ? 1 : -1; show('jump'); };
-    const choose = () => { const list = this.boxes().filter((el) => el !== on && !jnOn(el) && !(Store.get().locks ?? []).some((l) => l.page === me && this.boxOf(l.path) === el)).map((el) => { const r = el.getBoundingClientRect(); return { el, d: Math.hypot(r.left + r.width / 2 - x, r.top - y) }; }).sort((a, b) => a.d - b.d).slice(0, 4); return list[Math.floor(Math.random() * list.length)]?.el ?? null; };
+    const leap = (el, side) => { const r = el.getBoundingClientRect(), tox = side > 0 ? 18 : r.width - 18; air = { x0: x, y0: y, el, tox, t: 0, ms: Math.max(600, Math.hypot(r.left + tox - x, r.top - y) / .28) }; on = null; dir = r.left + tox >= x ? 1 : -1; show('jump'); };
+    // เส้นทางตรวจ: กล่องที่เห็นอยู่ เรียงจากบนลงล่าง ซ้ายไปขวา วนตามลำดับเดิมทุกรอบ
+    const route = () => this.boxes().filter((el) => !jnOn(el) && !(Store.get().locks ?? []).some((l) => l.page === me && this.boxOf(l.path) === el)).map((el) => ({ el, r: el.getBoundingClientRect() })).filter(({ r }) => r.top > 112 && r.top < innerHeight - 20).sort((a, b) => Math.round(a.r.top / 40) - Math.round(b.r.top / 40) || a.r.left - b.r.left).map((v) => v.el);
+    let step0 = 0;
+    const choose = () => { const list = route(); if (!list.length) return null; const i = list.indexOf(on); step0 = i >= 0 ? (i + 1) % list.length : step0 % list.length; return list[step0] === on ? null : list[step0]; };
+    // เดินบนกล่อง: ไปกลางกล่อง ตรวจ แล้วเดินสุดขอบ จึงข้ามไปกล่องถัดไป
+    const pace = (r) => { mode = 'walk'; goal = ox < r.width / 2 - 4 ? r.width / 2 : r.width - 16; show('walk'); };
     const scan = (el) => { const re = /[\w.+-]+@[\w-]+\.[a-z]{2,}|(?<!\d)0\d{1,2}[- ]?\d{3}[- ]?\d{4}(?!\d)|\b(?:sk-[A-Za-z0-9_-]{12,}|AKIA[0-9A-Z]{12,})/gi, n = new Set(((el.innerText ?? '').slice(0, 3000).match(re) ?? [])).size; found.set(el, n); let sum = 0; found.forEach((k, e) => { if (e.isConnected) sum += k; }); g.found = { ...(g.found ?? {}), [me]: sum }; wr(g); return n; };
     const step = (t) => {
       const dt = Math.min(50, t - t0), now = Date.now(); t0 = t; this.raf = requestAnimationFrame(step);
@@ -580,19 +585,19 @@ class Component extends DCLogic {
       // a lock job comes first: hop onto that box, then turn the key
       if (this.task && mode !== 'lock' && !air && on !== this.task.el) { if (!this.task.el.isConnected) this.task = null; else if (!on) { const r = this.task.el.getBoundingClientRect(); x = r.left + 18; y = r.top - 160; leap(this.task.el, 1); } else leap(this.task.el, x < this.task.el.getBoundingClientRect().left + 40 ? 1 : -1); }
       if (air) { air.t = Math.min(1, air.t + dt / air.ms); const r = air.el.getBoundingClientRect(), tx = r.left + air.tox; x = air.x0 + (tx - air.x0) * air.t; y = air.y0 + (r.top - air.y0) * air.t - Math.sin(Math.PI * air.t) * 34; if (air.t >= 1) { on = air.el; ox = air.tox; air = null; if (this.task && on === this.task.el) { mode = 'lock'; show('lock', 1600); bub('กำลังล็อก'); } else { mode = 'act'; show(still ? 'idle' : 'look', 900); } } }
-      else if (!on || !on.isConnected) { if (mode === 'leave') { const n = next(g); g = { ...g, page: n, until: now + stay(now) }; wr(g); return; } const el = choose(); if (!el) { if (this.ge) this.ge.style.display = 'none'; return; } const r = el.getBoundingClientRect(); x = r.left + 18; y = r.top - 180; leap(el, 1); bub('มาตรวจแล้ว', 1200); }
+      else if (!on || !on.isConnected) { if (mode === 'leave') { const n = next(g); g = { ...g, page: n, until: now + stay(now) }; wr(g); return; } const near = route().map((v) => { const b = v.getBoundingClientRect(); return { v, d: Math.hypot(Math.max(b.left, Math.min(x, b.right)) - x, b.top - y) }; }).sort((a, b) => a.d - b.d)[0]; if (!near) { if (this.ge) this.ge.style.display = 'none'; return; } const r = near.v.getBoundingClientRect(); if (x === -99) { on = near.v; ox = 18; dir = 1; mode = 'act'; show('idle', 1200); bub('มาตรวจแล้ว', 1200); } else if (near.d < 40) { on = near.v; ox = x - r.left; mode = 'act'; show('idle', 600); } else leap(near.v, r.left + r.width / 2 > x ? 1 : -1); }
       else {
-        const r = on.getBoundingClientRect(); ox = Math.max(14, Math.min(r.width - 14, ox)); x = r.left + ox; y = r.top;
-        if (now > g.until && mode !== 'leave' && !this.task) { mode = 'leave'; bub('ไปตรวจหน้าอื่น'); show('jump'); air = null; }
-        if (mode === 'leave') { y -= (performance.now() - a0) * .5; x += dir * (performance.now() - a0) * .2; if (y < 40) { on = null; } }
+        const r = on.getBoundingClientRect(); if (mode !== 'leave') ox = Math.max(14, Math.min(r.width - 14, ox)); x = r.left + ox; y = r.top;
+        if (now > g.until && mode !== 'leave' && !this.task) { mode = 'leave'; bub('ไปตรวจหน้าอื่น'); show('walk'); air = null; }
+        if (mode === 'leave') { dir = -1; ox -= dt * .06; x = r.left + ox; if (ox <= 2) { const n = next(g); g = { ...g, page: n, until: now + stay(now) }; wr(g); on = null; x = -99; return; } }
         else if (mode === 'lock') { if (!blocked) wait -= dt; if (wait <= 0) { const k = this.task; this.task = null; k?.then?.(); bub('ล็อกแล้ว', 1400); mode = 'act'; show('idle', 1400); } }
         else if (mode === 'walk') {
           const j = jnOn(on); if (j && Math.abs(j.left + 26 - x) < 80 && Math.sign(j.left + 26 - x) === dir) { goal = null; const el = choose(); if (el) { bub('หลบ Janitor', 900); leap(el, el.getBoundingClientRect().left > x ? 1 : -1); } else { dir = -dir; goal = dir > 0 ? r.width - 16 : 16; } }
-          else if (!blocked) { const v = dt * .034; dir = goal >= ox ? 1 : -1; if (Math.abs(goal - ox) <= v) { ox = goal; mode = 'act'; const rr = Math.random(); if (rr < .55) { show('inspect', 2200); seenAt = performance.now(); } else if (rr < .75) show('look', 1840); else if (rr < .87) show('sit', 3200); else show('idle', 1700); } else { ox += dir * v; show('walk'); } }
+          else if (!blocked) { const v = dt * .034; dir = goal >= ox ? 1 : -1; if (Math.abs(goal - ox) <= v) { ox = goal; mode = 'act'; if (goal === r.width / 2) { show('inspect', 2200); seenAt = performance.now(); } else show('look', 920); } else { ox += dir * v; show('walk'); } }
         }
         else { if (!blocked) wait -= dt;
           if (act === 'inspect' && seenAt && performance.now() - seenAt > 1300) { seenAt = 0; const n = scan(on); if (n) { show('alarm', 1700); bub('เห็นข้อมูลลับ ' + n + ' จุด'); } else bub('✓ ปลอดภัย', 1100); }
-          if (wait <= 0) { if (still) { show('idle', 4000); } else if (Math.random() < .45) { const el = choose(); if (el) leap(el, el.getBoundingClientRect().left > x ? 1 : -1); else { mode = 'walk'; goal = ox < r.width / 2 ? r.width - 16 : 16; } } else { mode = 'walk'; goal = ox < r.width / 2 ? r.width - 16 : 16; show('walk'); } } }
+          if (wait <= 0) { if (still) { show('idle', 4000); } else { const el = ox > r.width - 24 ? choose() : null; if (el) leap(el, el.getBoundingClientRect().left >= r.left ? 1 : -1); else if (ox > r.width - 24) { mode = 'walk'; goal = 16; show('walk'); } else pace(r); } } }
       }
       if (!this.ge) return; const hide = y < 112 || y > innerHeight + 60; this.ge.style.display = hide ? 'none' : 'block';
       const f = greel(act, performance.now() - a0); drawGuard(this.cv, act, f);
