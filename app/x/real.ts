@@ -10,7 +10,9 @@ const note = (text: string, st = 'warn', page = 'Sandbox') => store()?.set((v: a
 const SAY: Record<string, string> = { off: 'AI ยังปิดอยู่ เจ้าของเปิดได้ที่หน้า Connect', credits: 'credits ไม่พอ', plan: 'แพ็กเกจนี้ยังสร้างของใหม่ไม่ได้', budget: 'งบ AI เดือนนี้เต็มแล้ว', too_long: 'ข้อมูลยาวเกิน ลองลดไฟล์ใน Pool' };
 const why = (b: any) => b?.say ?? SAY[b?.error] ?? 'ทำไม่สำเร็จ ลองใหม่อีกครั้ง';
 const mask = (t: string) => t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '••••').replace(/\d(?:[ -]?\d){12,15}/g, '••••').replace(/(?:\+66|0)[ -]?\d(?:[ -]?\d){7,8}/g, '••••');
-async function api(url: string, init: RequestInit & { json?: unknown } = {}): Promise<{ ok: boolean; net?: boolean; b: any }> {
+// Workspace ที่เพิ่งสร้างอาจยังบันทึกไม่ถึง server: บันทึกให้เสร็จแล้วลองอีกครั้งเดียว
+async function api(url: string, init: RequestInit & { json?: unknown } = {}): Promise<{ ok: boolean; net?: boolean; b: any }> { const r = await call(url, init); return !r.ok && r.b?.error === 'ws_unknown' && await (window as any).__ecoFlush?.() ? call(url, init) : r; }
+async function call(url: string, init: RequestInit & { json?: unknown } = {}): Promise<{ ok: boolean; net?: boolean; b: any }> {
   try { const { json, ...x } = init, r = await fetch(url, { cache: 'no-store', ...x, ...(json !== undefined ? { method: x.method ?? 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(json) } : {}) }); if (r.status === 401) location.href = '/login'; return { ok: r.ok, b: await r.json().catch(() => ({ say: r.status === 413 ? 'ข้อมูลใหญ่เกินไป' : undefined })) }; }
   catch { return { ok: false, net: true, b: { say: 'ต่ออินเทอร์เน็ตไม่ได้' } }; }
 }
@@ -34,7 +36,7 @@ async function follow(id: string, until: number, lost = 0): Promise<Res> {
 }
 async function ask(id: string, body: any): Promise<Res> {
   going.add(id);
-  try { const r = await api('/api/ai', { json: { ...body, requestId: id } }); if (r.ok) return { ok: true, data: r.b.data }; if (r.net || r.b.error === 'duplicate' || !(r.b.error || r.b.say)) return await follow(id, Date.now() + 100_000); return { ok: false, say: why(r.b) }; }
+  try { const r = await api('/api/ai', { json: { ws: store()?.cur(), ...body, requestId: id } }); if (r.ok) return { ok: true, data: r.b.data }; if (r.net || r.b.error === 'duplicate' || !(r.b.error || r.b.say)) return await follow(id, Date.now() + 100_000); return { ok: false, say: why(r.b) }; }
   finally { going.delete(id); refresh(); }
 }
 const run = (id: string, body: any) => { ask(id, body).then((r) => { got.set(id, r); settle(); }); };
@@ -176,7 +178,7 @@ export function installReal() {
     // ทีมประชุม: Claude คิดแทนทุก Agent จากบทบาท ข้อมูล และ Process ของแต่ละคน · ไม่สำเร็จก็ไม่แต่งบทสนทนาขึ้นมาแทน
     plan(q: any) {
       const agents = q.agents.map((a: any) => ({ key: a.key, name: a.name, duty: a.duty, ...qsTag(a.key), process: a.process, lead: a.key === q.head, learned: knows(a.key, 1500), steps: a.steps.slice(0, 12).map((t: string) => clip(t, 160)), data: a.data.slice(0, 6).map((t: string) => clip(t, 600)) }));
-      return { action: 'team', text: q.prompt, requestId: rid(), proto: { team: q.team.name, goal: q.team.goal, ...(q.before ? { before: { team: q.before.by, name: q.before.name, result: q.before.lines } } : {}), agents } };
+      return { action: 'team', ws: store().cur(), text: q.prompt, requestId: rid(), proto: { team: q.team.name, goal: q.team.goal, ...(q.before ? { before: { team: q.before.by, name: q.before.name, result: q.before.lines } } : {}), agents } };
     },
     meet(m: any) {
       const id = m.req?.requestId; if (!id) return; const r = meetAsk(m.req); if (!r) return; const x = store().get().meet; if (!x?.wait || x.req?.requestId !== id) return;

@@ -13,7 +13,7 @@ export function LiveBoard() {
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 1000); const off = store()?.on(() => setWs(store().cur())); return () => { clearInterval(t); off?.(); }; }, []);
   useEffect(() => {
     if (!ws) return; first.current = true; seen.current = {};
-    const es = new EventSource('/api/live?ws=' + encodeURIComponent(ws));
+    let es: EventSource, off = false; const open = () => { if (off) return; es = new EventSource('/api/live?ws=' + encodeURIComponent(ws)); 
     es.onopen = () => setOn(true); es.onerror = () => setOn(false);
     es.onmessage = (e) => {
       const x = JSON.parse(e.data); setD(x); setOn(true);
@@ -23,7 +23,9 @@ export function LiveBoard() {
       if (!first.current && fresh.length) { setFlash((f) => ({ ...f, ...Object.fromEntries(fresh.map((s) => [s.id, Date.now()])) })); store()?.set((v: any) => ({ notes: [...fresh.map((s) => ({ id: 'lv' + Date.now().toString(36) + s.id.slice(0, 4), text: (NAME[s.app] ?? s.name) + ': ' + (s.latest.title || 'ข้อมูลใหม่เข้ามา'), page: 'Main', st: 'ok', at: Date.now() })), ...(v.notes ?? [])].slice(0, 30) })); }
       first.current = false;
     };
-    return () => es.close();
+    };
+    // Workspace ที่เพิ่งสร้าง: บันทึกให้ถึง server ก่อนเปิดสตรีม
+    Promise.resolve((window as any).__ecoFlush?.()).catch(() => {}).then(open); return () => { off = true; es?.close(); };
   }, [ws]);
   const v = store()?.get() ?? {}, running = (v.assets ?? []).filter((a: any) => a.ai === 'run').length + (d?.ai?.running ?? 0), src = d?.sources ?? [], today = src.reduce((n: number, s: any) => n + (s.today ?? 0), 0);
   const tiles: [string, string, string][] = [['งาน AI วันนี้', String(d?.ai?.today ?? '–'), 'ครั้ง'], ['กำลังทำอยู่', String(running), 'งาน'], ['credits', d ? (d.plan === 'owner' ? '∞' : Number(d.credits).toLocaleString('th-TH')) : '–', d?.plan === 'owner' ? 'Unlock Premium' : 'เหลือ'], ['แอปที่เชื่อม', String(src.filter((s: any) => s.status !== 'error').length), 'แหล่ง'], ['ข้อมูลเข้า 24 ชม.', String(today), 'รายการ'], ['ปัญหา', String(d?.bad ?? '–'), 'เรื่อง']];
