@@ -1,29 +1,34 @@
 'use client';
-// หน้า Connect ของจริง: เชื่อม Claude, รับ Webhook (LINE OA, n8n, ระบบอื่น) และอ่านลิงก์ข้อมูล · ข้อมูลที่เข้ามาใช้ใน Pool ได้ทันที
+// หน้า Connect ของจริง: Connectors แบบกด "+" (lib/mcp.ts), เชื่อม Claude และรับ Webhook (LINE OA, n8n, ระบบอื่น)
 import { useCallback, useEffect, useState } from 'react';
 import { celebrate, toast } from './fx';
 import { Signups } from './Signups';
 const B = (id: string) => '/_blob/' + id + '.png';
-type App = { id: string; name: string; sub: string; how: 'oauth' | 'key' | 'webhook' | 'claude'; logo?: string; hook?: boolean };
+type App = { id: string; name: string; sub: string; how: 'mcp' | 'oauth' | 'key' | 'webhook' | 'claude'; logo?: string; hook?: boolean };
 const GROUPS: [string, App[]][] = [
-  ['Hosting & Data', [
-    { id: 'vercel', name: 'Vercel', sub: 'Deploy · เครดิต AI', how: 'oauth', logo: '44c46d91f0a597841f86a9814f916d68' },
-    { id: 'supabase', name: 'Supabase', sub: 'ฐานข้อมูล · สถานะโปรเจกต์', how: 'oauth', logo: '20aabc03c70975ab37604c6a4c287f07' },
+  ['Connectors', [
+    { id: 'notion', name: 'Notion', sub: 'เอกสารและฐานข้อมูล', how: 'mcp' },
+    { id: 'clickup', name: 'ClickUp', sub: 'งาน · กำหนดส่ง', how: 'mcp', hook: true, logo: '1fdc828e496dd93c23923c8436cffca1' },
+    { id: 'linear', name: 'Linear', sub: 'Issue · โปรเจกต์', how: 'mcp' },
+    { id: 'canva', name: 'Canva', sub: 'ดีไซน์', how: 'mcp', logo: '5fba21e88ced316567079fa98dc86934' },
+    { id: 'supabase', name: 'Supabase', sub: 'ฐานข้อมูล · โปรเจกต์', how: 'mcp', logo: '20aabc03c70975ab37604c6a4c287f07' },
+    { id: 'neon', name: 'Neon', sub: 'Postgres', how: 'mcp' },
+    { id: 'sentry', name: 'Sentry', sub: 'Error ของแอป', how: 'mcp' },
+    { id: 'stripe', name: 'Stripe', sub: 'การชำระเงิน', how: 'mcp' }]],
+  ['เร็วๆ นี้', [
     { id: 'github', name: 'GitHub', sub: 'Repo · PR', how: 'oauth', hook: true, logo: '89c211fcaa5fe257b45b32e684ffab92' },
-    { id: 'contabo', name: 'Contabo', sub: 'VPS · บิล', how: 'key', logo: 'b643f0cdf90453c755c7244d8e012fb7' },
-    { id: 'godaddy', name: 'GoDaddy', sub: 'โดเมน · วันหมดอายุ', how: 'key', logo: 'efb4a80ba396976944d0102439a92594' }]],
-  ['Work', [
-    { id: 'clickup', name: 'ClickUp', sub: 'งาน · กำหนดส่ง', how: 'oauth', hook: true, logo: '1fdc828e496dd93c23923c8436cffca1' },
-    { id: 'notion', name: 'Notion', sub: 'เอกสาร', how: 'oauth' },
+    { id: 'vercel', name: 'Vercel', sub: 'Deploy · เครดิต AI', how: 'oauth', logo: '44c46d91f0a597841f86a9814f916d68' },
     { id: 'google', name: 'Google Workspace', sub: 'Drive · Calendar', how: 'oauth', logo: '497653ca12f4af7afdb73de23f6c4430' },
-    { id: 'calendly', name: 'Calendly', sub: 'นัดหมาย', how: 'oauth', hook: true, logo: 'c77aa83911974a833fef1e3ab110531e' }]],
-  ['Communication', [{ id: 'line', name: 'LINE OA', sub: 'ข้อความ · โควตา', how: 'webhook', logo: '345824bfee6085691be586760c0c5811' }]],
-  ['AI & Creative', [
+    { id: 'calendly', name: 'Calendly', sub: 'นัดหมาย', how: 'oauth', hook: true, logo: 'c77aa83911974a833fef1e3ab110531e' },
+    { id: 'contabo', name: 'Contabo', sub: 'VPS · บิล', how: 'key', logo: 'b643f0cdf90453c755c7244d8e012fb7' },
+    { id: 'godaddy', name: 'GoDaddy', sub: 'โดเมน · วันหมดอายุ', how: 'key', logo: 'efb4a80ba396976944d0102439a92594' },
+    { id: 'higgsfield', name: 'Higgsfield', sub: 'วิดีโอ AI', how: 'key', logo: '0c91ca2766a10b2d10af25b9808fddb9' }]],
+  ['AI และ Webhook', [
     { id: 'claude', name: 'Claude', sub: 'สมองของ Agents ทั้งหมด', how: 'claude', logo: 'dcae39ec2ed9ad162448c91dc351eb1c' },
-    { id: 'higgsfield', name: 'Higgsfield', sub: 'วิดีโอ AI', how: 'key', logo: '0c91ca2766a10b2d10af25b9808fddb9' },
-    { id: 'canva', name: 'Canva', sub: 'ดีไซน์', how: 'oauth', logo: '5fba21e88ced316567079fa98dc86934' },
+    { id: 'line', name: 'LINE OA', sub: 'ข้อความ · โควตา', how: 'webhook', logo: '345824bfee6085691be586760c0c5811' },
     { id: 'n8n', name: 'n8n', sub: 'Automation', how: 'webhook', logo: 'f589c9f62d1e8bcd9dc62c8014da8885' }]],
 ];
+const MCP_IDS = new Set(GROUPS.flatMap(([, l]) => l.filter((a) => a.how === 'mcp').map((a) => a.id)));
 const F = "Inter,'Noto Sans Thai',system-ui,sans-serif";
 export const LOGO: Record<string, string> = Object.fromEntries(GROUPS.flatMap(([, l]) => l.filter((a) => a.logo).map((a) => [a.id, a.logo!])));
 export const NAME: Record<string, string> = Object.fromEntries(GROUPS.flatMap(([, l]) => l.map((a) => [a.id, a.name])));
@@ -38,12 +43,12 @@ function toPool(list: any[]) {
   st.set((v: any) => { const keep = (v.sources ?? []).filter((x: any) => !String(x.id).startsWith('cx')); const add = list.filter((s) => s.latest).map((s) => ({ id: 'cx' + s.id.slice(0, 8), kind: 'link', name: s.name, info: (s.kind === 'webhook' ? 'Webhook' : s.kind === 'oauth' ? 'เชื่อมแล้ว' : 'ลิงก์') + ' · ' + ago(s.last_at), text: String(s.latest.body ?? '').slice(0, 20000), at: Date.now() })); return { sources: [...add, ...keep] }; });
 }
 export function Connect() {
-  const [ws, setWs] = useState(''), [list, setList] = useState<any[] | null>(null), [ai, setAi] = useState<any>(null), [url, setUrl] = useState(''), [busy, setBusy] = useState(''), [open, setOpen] = useState(''), [oa, setOa] = useState<any>(null), [alt, setAlt] = useState('');
+  const [ws, setWs] = useState(''), [list, setList] = useState<any[] | null>(null), [ai, setAi] = useState<any>(null), [busy, setBusy] = useState(''), [open, setOpen] = useState(''), [oa, setOa] = useState<any>(null), [alt, setAlt] = useState(''), [find, setFind] = useState('');
   const load = useCallback(async (w: string) => { await (window as any).__ecoFlush?.(); const r = await fetch('/api/sources?ws=' + encodeURIComponent(w), { cache: 'no-store' }); if (r.ok) { const l = await r.json(); setList(l); toPool(l); return l; } return []; }, []);
-  useEffect(() => { const w = store()?.cur?.() ?? 'home'; setWs(w); const q = new URLSearchParams(location.search); if (q.get('ok')) { celebrate(); toast('Authorize สำเร็จ · ดึงข้อมูลชุดแรกแล้ว ใช้ใน Pool ได้เลย'); } if (q.get('err')) toast(q.get('err')!, 'bad'); if (q.get('ok') || q.get('err')) history.replaceState(null, '', location.pathname); fetch('/api/oauth', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(setOa); load(w).then((l: any[]) => { for (const s of l.filter((x) => x.kind === 'oauth' && (!x.last_at || Date.now() - new Date(x.last_at).getTime() > 3600_000))) fetch('/api/sources/' + s.id, { method: 'POST' }).then(() => load(w)); }); fetch('/api/admin/ai', { cache: 'no-store' }).then((r) => r.ok ? r.json() : { notOwner: r.status === 403 }).then(setAi); const t = setInterval(() => load(w), 15000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { const w = store()?.cur?.() ?? 'home'; setWs(w); const q = new URLSearchParams(location.search); if (q.get('ok')) { celebrate(); toast('เชื่อมสำเร็จ'); } if (q.get('err')) toast(q.get('err')!, 'bad'); if (q.get('ok') || q.get('err')) history.replaceState(null, '', location.pathname); fetch('/api/oauth', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(setOa); load(w).then((l: any[]) => { for (const s of l.filter((x) => x.kind === 'oauth' && (!x.last_at || Date.now() - new Date(x.last_at).getTime() > 3600_000))) fetch('/api/sources/' + s.id, { method: 'POST' }).then(() => load(w)); }); fetch('/api/admin/ai', { cache: 'no-store' }).then((r) => r.ok ? r.json() : { notOwner: r.status === 403 }).then(setAi); const t = setInterval(() => load(w), 15000); return () => clearInterval(t); }, [load]);
   const post = async (u: string, b?: unknown, method = 'POST') => { const r = await fetch(u, { method, headers: { 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { ok: r.ok, b: await r.json().catch(() => ({})) }; };
+  const connect = (id: string) => { setBusy(id); location.href = '/api/connectors/' + id + '?ws=' + encodeURIComponent(ws); };
   const hook = async (a: App) => { setBusy(a.id); const { ok, b } = await post('/api/sources', { ws, kind: 'webhook', app: a.id, name: a.name }); setBusy(''); if (!ok) return toast(b.say ?? b.error ?? 'เชื่อมไม่สำเร็จ', 'bad'); setOpen(b.id); await load(ws); toast('สร้างปลายทาง ' + a.name + ' แล้ว · คัดลอก URL ไปวางในระบบนั้น'); };
-  const link = async (e: React.FormEvent) => { e.preventDefault(); if (!url.trim()) return; setBusy('link'); const { ok, b } = await post('/api/sources', { ws, kind: 'link', url: url.trim() }); setBusy(''); if (!ok) return toast(b.say ?? b.error ?? 'อ่านลิงก์ไม่ได้', 'bad'); setUrl(''); await load(ws); celebrate(); toast('เชื่อม “' + b.title + '” แล้ว · อ่านได้ ' + b.chars.toLocaleString('th-TH') + ' ตัวอักษร ใช้ใน Pool ได้เลย'); };
   const again = async (s: any) => { setBusy(s.id); const { ok, b } = await post('/api/sources/' + s.id); setBusy(''); if (!ok) return toast(b.say ?? b.error ?? 'อ่านไม่ได้', 'bad'); await load(ws); toast('อัปเดต ' + s.name + ' แล้ว'); };
   const drop = async (s: any) => { if (!confirm('ยกเลิกการเชื่อม ' + s.name + '? ข้อมูลที่รับมาจะหายด้วย')) return; await post('/api/sources/' + s.id, undefined, 'DELETE'); await load(ws); };
   const aiToggle = async (on: boolean) => { await post('/api/admin/ai', { enabled: on }); const r = await fetch('/api/admin/ai', { cache: 'no-store' }); setAi(await r.json()); if (on) { celebrate(); toast('เปิด AI แล้ว Agents ใช้ Claude จริง'); } };
@@ -51,31 +56,32 @@ export function Connect() {
   const claudeOk = ai?.health?.key && ai?.settings?.enabled, n = (list ?? []).length + (claudeOk ? 1 : 0);
   const base = location.origin;
   return (<main style={{ maxWidth: 1280, margin: '0 auto', padding: '36px 32px 132px', display: 'flex', flexDirection: 'column', gap: 28, color: '#18181B', font: `13px/1.45 ${F}` }}>
-    <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 }}><div style={{ flex: '1 1 300px' }}><h1 style={{ margin: 0, fontSize: 30, fontWeight: 600, letterSpacing: '-.7px' }}>Connect</h1><p style={{ margin: '6px 0 0', color: '#6F727A' }}>เชื่อมแล้ว {n} แหล่ง · ข้อมูลที่เข้ามาไปอยู่ใน Sandbox › ไฟล์และข้อมูล ลากเข้า Pool ได้ทันที</p></div></section>
-    <section aria-label="เชื่อมด้วยลิงก์" style={{ ...card, padding: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>เชื่อมด้วยลิงก์</h2><p style={{ margin: 0, color: '#6F727A' }}>หน้าเว็บ, Google Sheets ที่เผยแพร่เป็น CSV, เอกสารสาธารณะ หรือ JSON · ระบบอ่านให้และกดอัปเดตได้ทุกเมื่อ</p>
-      <form onSubmit={link} style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><input value={url} onChange={(e) => setUrl(e.target.value)} type="url" placeholder="https://..." aria-label="ลิงก์ข้อมูล" style={{ flex: '1 1 320px', minHeight: 44, padding: '0 14px', border: '1px solid #E1E1E6', borderRadius: 12, font: `16px ${F}` }} /><button style={{ ...btn, minHeight: 44 }} disabled={busy === 'link'}>{busy === 'link' ? 'กำลังอ่าน…' : 'เชื่อม'}</button></form>
+    <section style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: 12 }}><div style={{ flex: '1 1 300px' }}><h1 style={{ margin: 0, fontSize: 30, fontWeight: 600, letterSpacing: '-.7px' }}>Connect</h1><p style={{ margin: '6px 0 0', color: '#6F727A' }}>เชื่อมแล้ว {n} แหล่ง · กด + แล้วอนุญาตที่หน้าของแอปนั้น</p></div></section>
+    {of('link').length > 0 && <section aria-label="ลิงก์ที่เชื่อมไว้เดิม" style={{ ...card, padding: 24, display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>ลิงก์ที่เชื่อมไว้เดิม</h2>
       {of('link').map((s) => <Row key={s.id} s={s} busy={busy === s.id} onAgain={() => again(s)} onDrop={() => drop(s)} />)}
-    </section>
-    {GROUPS.map(([g, apps]) => <section key={g} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    </section>}
+    <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="ค้นหาแอป" aria-label="ค้นหาแอป" style={{ minHeight: 44, padding: '0 14px', border: '1px solid #E1E1E6', borderRadius: 12, background: '#fff', font: `16px ${F}` }} />
+    {GROUPS.map(([g, list]) => [g, list.filter((a) => (a.name + ' ' + a.sub).toLowerCase().includes(find.trim().toLowerCase()))] as const).filter(([, apps]) => apps.length).map(([g, apps]) => <section key={g} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <h2 style={{ margin: 0, fontSize: 16, fontWeight: 600 }}>{g} <span style={{ color: '#8A8D96', fontWeight: 400 }}>{apps.length}</span></h2>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(280px,1fr))', gap: 12 }}>
-        {apps.map((a) => { const mine = of(a.id), on = a.how === 'claude' ? claudeOk : mine.some((s) => s.status !== 'error'); return (
+        {apps.map((a) => { const mine = of(a.id), on = a.how === 'claude' ? claudeOk : mine.some((s) => s.status !== 'error'), add = a.how === 'mcp' && !mine.some((s) => s.kind === 'oauth'); return (
           <div key={a.id} style={{ ...card, padding: 16, display: 'flex', flexDirection: 'column', gap: 10, borderColor: on ? '#BFE6D1' : '#ECECF0' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>{a.logo ? <img src={B(a.logo)} alt="" width={32} height={32} style={{ objectFit: 'contain', borderRadius: 8 }} /> : <span style={{ width: 32, height: 32, borderRadius: 8, background: '#18181B', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>{a.name[0]}</span>}
               <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontWeight: 600 }}>{a.name}</span><span style={{ fontSize: 12, color: '#6F727A' }}>{a.sub}</span></span>
-              <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 999, background: on ? '#E9F7F0' : '#F4F4F6', color: on ? '#1B7F51' : '#5E6068', fontWeight: 500, whiteSpace: 'nowrap' }}>{on ? 'เชื่อมแล้ว' : a.how === 'webhook' ? 'Webhook' : a.how === 'claude' ? 'API key' : a.how === 'key' ? 'API key' : oa?.apps?.[a.id]?.ready ? 'กดเชื่อมได้' : 'เร็วๆ นี้'}</span></div>
+              {add ? <button aria-label={'เชื่อม ' + a.name} title={'เชื่อม ' + a.name} onClick={() => connect(a.id)} disabled={!ws || busy === a.id} style={{ ...btn, width: 44, minHeight: 44, padding: 0, fontSize: 22, lineHeight: 1, flex: 'none' }}>{busy === a.id ? '…' : '+'}</button> : <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 999, background: on ? '#E9F7F0' : '#F4F4F6', color: on ? '#1B7F51' : '#5E6068', fontWeight: 500, whiteSpace: 'nowrap' }}>{on ? 'เชื่อมแล้ว' : a.how === 'mcp' ? 'ต้องเชื่อมใหม่' : a.how === 'webhook' ? 'Webhook' : a.how === 'claude' ? 'API key' : oa?.apps?.[a.id]?.ready ? 'กดเชื่อมได้' : 'เร็วๆ นี้'}</span>}</div>
+            {a.how === 'mcp' && <Plugged a={a} mine={mine.filter((s) => s.kind === 'oauth')} busy={busy} onAgain={again} onDrop={drop} onAdd={() => connect(a.id)} />}
             {a.how === 'claude' && (ai?.notOwner ? <span style={{ fontSize: 12, color: '#6F727A' }}>ใช้ Claude ผ่านระบบของ QUARK · หัก credits ตามงาน</span> : ai ? <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <span style={{ fontSize: 12, color: ai.health?.key ? '#1B7F51' : '#D93036' }}>{ai.health?.key ? 'API key ใช้ได้ · ใช้ไปเดือนนี้ $' + Number(ai.spentUsd).toFixed(3) + ' จากเพดาน $' + ai.settings?.month_cap_usd : 'ยังไม่พบ API key ที่ใช้ได้ · ใส่ ANTHROPIC_API_KEY ใน Vercel'}</span>
               <div style={{ display: 'flex', gap: 8 }}>{ai.settings?.enabled ? <button style={btn2} onClick={() => aiToggle(false)}>ปิด AI</button> : <button style={btn} disabled={!ai.health?.key} onClick={() => aiToggle(true)}>เปิด AI</button>}</div></div> : <span style={{ fontSize: 12, color: '#6F727A' }}>กำลังตรวจ…</span>)}
             {a.how === 'webhook' && <>{mine.map((s) => <Hook key={s.id} s={s} base={base} open={open === s.id} onOpen={() => setOpen(open === s.id ? '' : s.id)} onDrop={() => drop(s)} />)}<button style={mine.length ? btn2 : btn} disabled={busy === a.id} onClick={() => hook(a)}>{mine.length ? '+ เพิ่มอีกปลายทาง' : 'Connect'}</button></>}
             {a.how === 'oauth' && <Auth a={a} cfg={oa?.apps?.[a.id]} mine={mine.filter((s) => s.kind === 'oauth')} ws={ws} busy={busy} onAgain={again} onDrop={drop} />}
             {a.hook && (alt === a.id || mine.some((s) => s.kind === 'webhook') ? <>{mine.filter((s) => s.kind === 'webhook').map((s) => <Hook key={s.id} s={s} base={base} open={open === s.id} onOpen={() => setOpen(open === s.id ? '' : s.id)} onDrop={() => drop(s)} />)}<button style={btn2} disabled={busy === a.id} onClick={() => hook(a)}>{mine.some((s) => s.kind === 'webhook') ? '+ เพิ่มอีกปลายทาง Webhook' : 'สร้างปลายทาง Webhook'}</button></> : <button style={{ all: 'unset', cursor: 'pointer', fontSize: 12, color: '#6E56CF' }} onClick={() => setAlt(a.id)}>หรือรับข้อมูลผ่าน Webhook</button>)}
-            {a.how === 'key' && <span style={{ fontSize: 12, color: '#6F727A' }}>ระบบนี้ไม่มีปุ่ม Authorize ต้องใช้ API key · การเก็บ key แบบเข้ารหัสเปิดในรอบถัดไป ตอนนี้ใช้ “เชื่อมด้วยลิงก์” แทนได้</span>}
+            {a.how === 'key' && <span style={{ fontSize: 12, color: '#6F727A' }}>ต้องใช้ API key · ยังไม่เปิดให้เชื่อม</span>}
           </div>); })}
       </div></section>)}
     {ai && !ai.notOwner && <Signups />}
-    {oa && Object.values(oa.apps ?? {}).some((x: any) => x.callback && !x.ready) && <Setup apps={oa.apps} />}
+    {oa && Object.entries(oa.apps ?? {}).some(([k, x]: [string, any]) => x.callback && !x.ready && !MCP_IDS.has(k)) && <Setup apps={oa.apps} />}
   </main>);
 }
 function Row({ s, busy, onAgain, onDrop }: { s: any; busy: boolean; onAgain: () => void; onDrop: () => void }) {
@@ -99,9 +105,16 @@ function Auth({ a, cfg, mine, ws, busy, onAgain, onDrop }: { a: App; cfg: any; m
       : !mine.length && <button style={{ ...btn, background: '#F4F4F6', color: '#8A8D96', cursor: 'default' }} disabled>{cfg ? 'เร็วๆ นี้' : 'กำลังตรวจ…'}</button>}
   </>;
 }
+// Connector ที่เชื่อมแล้ว: สถานะจริงจากการคุยกับผู้ให้บริการครั้งล่าสุด
+function Plugged({ a, mine, busy, onAgain, onDrop, onAdd }: { a: App; mine: any[]; busy: string; onAgain: (s: any) => void; onDrop: (s: any) => void; onAdd: () => void }) {
+  return <>
+    {mine.map((s) => <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: 10, borderRadius: 12, background: '#FAFAFB' }}><span style={{ width: 8, height: 8, borderRadius: 4, background: s.status === 'error' ? '#D93036' : '#1F9D63', flex: 'none' }} /><span style={{ flex: '1 1 140px', minWidth: 0 }}><span style={{ display: 'block', fontWeight: 500 }}>{s.status === 'error' ? 'เชื่อมไม่ได้' : (s.tools ?? 0) + ' เครื่องมือพร้อมใช้'}</span><span style={{ fontSize: 12, color: s.status === 'error' ? '#D93036' : '#6F727A', overflowWrap: 'anywhere' }}>{s.status === 'error' ? s.last_error : 'ตรวจ ' + ago(s.last_at)}</span></span><button style={btn2} disabled={busy === s.id} onClick={() => onAgain(s)}>{busy === s.id ? 'กำลังตรวจ…' : 'ตรวจ'}</button><button style={{ ...btn2, color: '#D93036' }} onClick={() => onDrop(s)}>ยกเลิก</button></div>)}
+    {mine.some((s) => s.status === 'error') && <button style={btn} onClick={onAdd}>เชื่อม {a.name} ใหม่</button>}
+  </>;
+}
 // เห็นเฉพาะเจ้าของ: เปิดปุ่ม Authorize ให้ลูกค้ากดได้ ทำครั้งเดียวต่อแอป
 function Setup({ apps }: { apps: Record<string, any> }) {
-  const [copied, setCopied] = useState(''), list = Object.entries(apps).filter(([, x]) => x.callback && !x.ready);
+  const [copied, setCopied] = useState(''), list = Object.entries(apps).filter(([k, x]) => x.callback && !x.ready && !MCP_IDS.has(k));
   return <details style={{ ...card, padding: 20 }}><summary style={{ cursor: 'pointer', fontWeight: 600 }}>สำหรับเจ้าของระบบ: เปิดปุ่ม Authorize ({list.length} แอปยังไม่เปิด)</summary>
     <p style={{ margin: '10px 0', color: '#5E6068' }}>ปุ่มเชื่อมใน Claude กดได้ทันที เพราะ Anthropic ลงทะเบียนแอปกับแต่ละเจ้าไว้แล้ว QUARK ก็ต้องลงทะเบียนแบบนั้นครั้งเดียวต่อแอป หลังจากนั้นลูกค้าทุกคนแค่กด Authorize โดยไม่ต้องตั้งค่าอะไร · ส่วนนี้ลูกค้าไม่เห็น</p>
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>{list.map(([k, x]) => <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: 10, borderRadius: 12, background: '#FAFAFB' }}>

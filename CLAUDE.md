@@ -146,6 +146,7 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 ## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
 **ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/deliver_ref/agent/think) · แก้ใหม่ (fix/refine) · เทรน Agent (train) · สรุปลูกค้า (client_sum) · ลองคิดตาม Process และประชุมทีม (team) · ตัวชมพูตอบคำถาม (ask) · AI เปิดแล้ว (เพดาน $50/เดือน)
 **Connect (ของจริง, `app/x/Connect.tsx`):** เชื่อมด้วยลิงก์ (server อ่าน https สาธารณะ กัน SSRF, `lib/fetchsafe.ts`) · Webhook ต่อแอป (`/api/hook/<token>`, เก็บ 200 รายการล่าสุด, จำกัด 60/นาที) · การ์ด Claude: สถานะ key + เปิด/ปิด AI (เจ้าของ) · ข้อมูลที่เข้าไปอยู่ใน `sources` ของ Workspace ลากเข้า Pool ได้ · OAuth และ API key ของลูกค้ายังไม่เปิด
+**Connectors แบบกด + (23 ธ.ค., `lib/mcp.ts`, `app/api/connectors/*`):** MCP + Dynamic Client Registration (Notion, ClickUp, Linear, Canva, Supabase, Neon, Sentry, Stripe) · redirect เดียว `/api/connectors/callback` · ตอนนี้เก็บการอนุญาตและรายการเครื่องมือเท่านั้น Agents ยังไม่เรียกใช้ · หน้าจอเลิกเชื่อมด้วยลิงก์แล้ว
 **Workspace ใหม่ / บัญชีใหม่:** ว่างเปล่า (`fresh: true`) · Agents เริ่มต้นซ่อนในแท็บ Inactive จนกว่าจะเปิดเพิ่ม (`hired`) · Janitor มีเสมอ
 **ฉลองเล็กๆ:** `app/x/fx.ts` (confetti pixel + toast) เมื่อมีของใหม่ใน Library หรือ Claude เขียนเสร็จ · ปิดเองเมื่อผู้ใช้ตั้งลดการเคลื่อนไหว
 **แพ็กเกจเจ้าของ:** ชื่อ Unlock Premium (เดิม Full Option)
