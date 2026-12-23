@@ -10,7 +10,7 @@ export const COOKIE = 'eco_s';
 const DAYS = 30;
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
 
-export type User = { id: string; email: string; name: string; plan: string; credits_left: number; workspace: string; verified: boolean; trusted: boolean };
+export type User = { id: string; email: string; name: string; plan: string; credits_left: number; verified: boolean; trusted: boolean };
 
 export async function startSession(userId: string, cookie = COOKIE) {
   const token = randomBytes(32).toString('base64url'), h = await headers();
@@ -24,7 +24,7 @@ export async function currentUser(cookie = COOKIE): Promise<User | null> {
   const u = await one<User>(`update eco_user_sessions s set seen_at = now() from eco_users u join eco_accounts a on a.id = u.id
     where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id
     returning u.id, u.email, u.name, a.plan, a.credits_left, u.verified_at is not null as verified,
-      (u.verified_at is not null or a.plan <> 'free' or exists (select 1 from eco_free_grants f where f.account_id = u.id)) as trusted, (select w.id from eco_workspaces w where w.owner_id = u.id order by created_at limit 1) as workspace`, [sha(t)]);
+      (u.verified_at is not null or a.plan <> 'free' or exists (select 1 from eco_free_grants f where f.account_id = u.id)) as trusted`, [sha(t)]);
   return u ?? null;
 }
 

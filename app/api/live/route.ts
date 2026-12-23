@@ -5,23 +5,23 @@ export const dynamic = 'force-dynamic';
 import { guard } from '@/lib/http';
 import { all, one, db } from '@/lib/db';
 import { pull } from '@/lib/connect';
+import { spaceOf } from '@/server/src/space';
 import { problems } from '@/server/src/problems';
-const ws = (v: unknown) => typeof v === 'string' && /^[\w-]{1,40}$/.test(v) ? v : null;
-async function snap(uid: string, w: string) {
+async function snap(uid: string, w: string, id: string) {
   const sources = await all(`select s.id, s.kind, s.app, s.name, s.status, s.last_at, s.last_error,
     (select count(*)::int from eco_source_items i where i.source_id = s.id and i.at > now() - interval '24 hours') as today,
     (select json_build_object('title', i.title, 'body', left(i.body, 600), 'at', i.at) from eco_source_items i where i.source_id = s.id order by i.at desc, i.id desc limit 1) as latest
     from eco_sources s where s.account_id = $1 and s.workspace_id = $2 order by s.created_at`, [uid, w]);
   const ai = await one(`select count(*) filter (where at > date_trunc('day', now() at time zone 'Asia/Bangkok') at time zone 'Asia/Bangkok')::int as today,
     count(*) filter (where status = 'open')::int as running,
-    (select json_agg(x) from (select action, status, at from eco_ai_calls where account_id = $1 order by at desc limit 5) x) as recent
-    from eco_ai_calls where account_id = $1`, [uid]);
+    (select json_agg(x) from (select action, status, at from eco_ai_calls where account_id = $1 and workspace_id = $2 order by at desc limit 5) x) as recent
+    from eco_ai_calls where account_id = $1 and workspace_id = $2`, [uid, id]);
   const acct = await one('select plan, credits_left from eco_accounts where id = $1', [uid]);
   const bad = await problems(db, { id: uid, plan: acct?.plan ?? 'free' }, w).catch(() => []);
   return { sources, ai, credits: acct?.credits_left ?? 0, plan: acct?.plan ?? 'free', bad: bad.length, top: bad.slice(0, 3) };
 }
 export async function GET(req: Request) {
-  const g = await guard(req); if (g.res) return g.res; const w = ws(new URL(req.url).searchParams.get('ws')); if (!w) return new Response('ws', { status: 400 });
+  const g = await guard(req); if (g.res) return g.res; const w = String(new URL(req.url).searchParams.get('ws') ?? ''); const at = await spaceOf(db, g.user.id, w).catch((e: any) => { if (e.status) return null; throw e; }); if (!at) return new Response('ws', { status: 404 });
   const uid = g.user.id, enc = new TextEncoder(), t0 = Date.now(); let last = '', pulling = false;
   const stream = new ReadableStream({
     async start(c) {
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
       send('retry: 1500\n\n');
       while (Date.now() - t0 < 50_000 && !req.signal.aborted) {
         try {
-          const d = await snap(uid, w), j = JSON.stringify(d);
+          const d = await snap(uid, w, at.id), j = JSON.stringify(d);
           if (j !== last) { last = j; if (!send('data: ' + j + '\n\n')) break; } else if (!send(': ping\n\n')) break;
           // แอปที่ Authorize ไว้และข้อมูลเก่ากว่า 2 นาที: ดึงใหม่ทีละอัน ไม่ให้หน้าค้าง
           const old = d.sources.find((s: any) => s.kind === 'oauth' && s.status !== 'error' && (!s.last_at || Date.now() - new Date(s.last_at).getTime() > 120_000));
