@@ -6,6 +6,7 @@ import { think, type Action } from '@/server/src/brain';
 import { AGENTS, ACTIONS } from '@/lib/agents';
 import { forAi } from '@/server/src/files';
 import { spaceOr } from '@/server/src/space';
+import { assetOf, keep, recall } from '@/server/src/outcomes';
 import { closeStale } from '@/server/src/batch';
 import { SAY, sorry } from '@/lib/aierr';
 // งานที่หน้าแอปสั่งได้เพิ่มจากรายการคำสั่ง: แก้ผลงาน และงานที่อ่านไฟล์จริง
@@ -16,7 +17,7 @@ export const POST = (req: Request) => run(async () => {
   const g = await guard(req, true); if (g.res) return g.res; const u = g.user;
   const b = await body(req), action = String(b.action ?? ''), text = String(b.text ?? '').slice(0, 8000), rid = String(b.requestId ?? '');
   if (!(ACTIONS.some((a) => a.id === action) || MORE.includes(action)) || !/^[\w-]{8,64}$/.test(rid)) return json({ error: 'bad_request' }, 400);
-  const at = await spaceOr(db, u.id, b.ws);
+  const asset = assetOf(action, b.asset), at = await spaceOr(db, u.id, b.ws);
   const files = READS.includes(action) ? await forAi(db, u.id, b.files, at) : [];
   if (READS.includes(action) && !files.length) return json({ error: 'files', say: 'ยังไม่มีข้อมูลให้ Claude อ่าน' }, 400);
   const keys: string[] = Array.isArray(b.pool) ? b.pool.filter((k: unknown) => typeof k === 'string').slice(0, 12) : [];
@@ -25,6 +26,8 @@ export const POST = (req: Request) => run(async () => {
   const proto = b.proto && typeof b.proto === 'object' ? b.proto : null;
   const context = proto ? { workspace: at.name, ...proto } : { workspace: at.name, agents: AGENTS.filter((a) => keys.includes(a.key)).map(({ key, name, role, duty }) => ({ key, name, role, duty })), clients: clients.map((c) => c.name) };
   const r: any = await think(db, process.env as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: at.id, action: action as Action, text, context, files });
+  // ผลงานเก็บถาวรก่อนตอบ · เก็บไม่ได้ไม่ทำให้คนเสียผลงานที่จ่ายไปแล้ว (คำตอบยังอยู่ใน eco_ai_calls และหน้าจอ) จึงบอกกลับไปว่ายังไม่ได้เก็บ
+  if (r.ok && asset) { const save = () => keep(db, { at, me: u.id, request: u.id + ':' + rid, action, asset, data: r.data, work: proto?.work }); r.kept = await save().catch(save).catch((e) => { console.error('[outcome]', e.message); return null; }) !== null; }
   return r.ok ? json(r) : sorry(r.reason, u.trusted);
 });
 
@@ -34,5 +37,6 @@ export const GET = (req: Request) => run(async () => {
   const find = () => one('select status, reason, result, at from eco_ai_calls where id = $1 and account_id = $2', [g.user.id + ':' + id, g.user.id]);
   // งานค้างเกิน 10 นาที: ตรวจและปิดให้ก่อนตอบ ไม่ให้ผู้ใช้รอไม่จบหรือเสีย credits ฟรี
   let c = await find(); if (c?.status === 'open' && Date.now() - +new Date(c.at) > 600_000) { await closeStale(db, process.env as any, g.user.id); c = await find(); }
+  if (c?.status === 'done' && !c.result) c.result = await recall(db, g.user.id + ':' + id);
   return c ? json({ status: c.status, data: c.result, ...(c.status === 'refunded' ? { say: SAY[c.reason] ?? 'ทำไม่สำเร็จ' } : {}) }) : json({ error: 'not_found' }, 404);
 });

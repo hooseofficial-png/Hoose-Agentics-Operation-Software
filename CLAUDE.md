@@ -141,7 +141,7 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` `012` (หลัง `007`) `014` `015` (หลัง `012` และ `014`) และ `016` (หลัง `015`) (013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` `012` (หลัง `007`) `014` `015` (หลัง `012` และ `014`) `016` (หลัง `015`) และ `017` (หลัง `016` · ต้องลงก่อน deploy โค้ด) (013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 ## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
 **ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/deliver_ref/agent/think) · แก้ใหม่ (fix/refine) · เทรน Agent (train) · สรุปลูกค้า (client_sum) · ลองคิดตาม Process และประชุมทีม (team) · ตัวชมพูตอบคำถาม (ask) · AI เปิดแล้ว (เพดาน $50/เดือน)
@@ -220,6 +220,7 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - build-proto FRESH: ทุกตัวใน BASE (รวม Software mod) ปิดจนกว่าจะเปิด
 
 ## Round 23 Dec 2026 (Office · คิวงาน AI)
+- **ประวัติผลงาน Sandbox** (017): `/api/ai` เก็บผลสร้าง/แก้ทุกรอบลง `eco_outcome_rounds` (ผูก `asset_id`, ครั้งเดียวต่อ request) · เก็บไม่ได้ตอบ `kept:false` · Library › ประวัติ เปิด ใช้รอบเก่า (ไม่หัก credits) และดาวน์โหลด · `GET|DELETE /api/outcomes?ws&asset[&round]` · ลบได้เมื่อชิ้นนั้นออกจาก Library และถังแล้ว
 - **ห้ามแต่งผลงานในหน้า Office**: โครง ไฟล์ และคำพูดในที่ประชุมมาจาก Claude เท่านั้น · ไม่สำเร็จ = เหตุผล + ปุ่มลองใหม่ · ไม่แสดงเปอร์เซ็นต์ที่ไม่มีที่มา บอกแค่เวลาที่ผ่านไป
 - ข้อมูลใน Space: `office{maps,cur,seat,known,obj,meet}` · `work{[ห้อง]:{oid,phase,n,rq,by,at,outline,prompt,files,err}}` · `rfiles[]` · `late[]` (งานของ Objective ก่อนที่ยังรัน) · `backlog[]` แยกชิ้นเพื่อให้รวมงานสองเครื่องได้
 - phase: `outline` → `review` → `run` → `done` · `fail` · รหัสคำขอ = Objective + ห้อง + ครั้งที่ (`n`) กดซ้ำหรือเปิดสองแท็บคืองานเดิม · `by` = บัญชีที่สั่งและจ่าย credits (งานอื่นใน real.ts ใช้ `rqBy`)

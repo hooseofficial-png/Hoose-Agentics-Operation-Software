@@ -80,10 +80,10 @@ async function look(db: Db, env: Env, j: Awaited<ReturnType<typeof find>>): Prom
   return c.status === 'done' ? c.result ? { state: 'done', data: c.result } : { state: 'failed', reason: 'expired' } : { state: 'failed', reason: c.reason };
 }
 // เก็บผลงานเข้า eco_outcomes ครั้งเดียวต่อคำขอ (016) · เนื้อหารูปแบบเดียวกับผลงานจาก Sandbox จึงแก้เป็นรอบต่อไปได้
-async function keep(db: Db, j: { request_id: string; account_id: string; at: Space }, d: Obj) {
+async function keep(db: Db, j: { id: string; request_id: string; account_id: string; at: Space }, d: Obj) {
   const a = (await db.query('select about from eco_office_jobs where request_id = $1', [j.request_id])).rows[0]?.about, name = ((a?.objective ?? 'ผลงานจาก Office') + (a?.room ? ' · ' + a.room : '')).slice(0, 120);
   const body = { name, client: '', summary: String(d.summary ?? ''), sections: list(d.files, 40).map((f) => ({ title: String(f.name ?? ''), points: [String(f.text ?? '')], who: String(f.by ?? ''), ref: 0 })), missing: [] };
-  await db.query("with o as (insert into eco_outcomes (workspace_id, kind, name, created_by, request_id) values ($1,'template',$2,$3,$4) on conflict (request_id) where request_id is not null do nothing returning id) insert into eco_outcome_rounds (outcome_id, round, why, body) select id, 1, 'รอบแรก', $5 from o", [j.at.id, name, j.account_id, j.request_id, JSON.stringify(body)]);
+  await db.query("with o as (insert into eco_outcomes (workspace_id, kind, name, created_by, request_id, asset_id) values ($1,'template',$2,$3,$4,$6) on conflict do nothing returning id) insert into eco_outcome_rounds (outcome_id, round, why, body, request_id, account_id) select id, 1, 'รอบแรก', $5, $4, $3 from o", [j.at.id, name, j.account_id, j.request_id, JSON.stringify(body), 'of-' + j.id]);
 }
 export async function status(db: Db, env: Env, me: string, ws: unknown, key: unknown): Promise<View> { const j = await find(db, me, ws, key); return view(db, env, j, await look(db, env, j)); }
 export async function cancel(db: Db, env: Env, me: string, ws: unknown, key: unknown): Promise<View> {

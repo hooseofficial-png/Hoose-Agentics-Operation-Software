@@ -2,6 +2,7 @@
 // งานทุกชิ้นมี rq (id คำขอ) เก็บไว้กับตัวงาน: เปลี่ยนหน้า รีเฟรช หรือสลับ Workspace แล้วกลับมารับคำตอบเดิมได้โดยไม่หัก credits ซ้ำ
 import { toast, celebrate } from './fx';
 import { office } from './office';
+import { patch, whoIs } from '@/lib/outcome';
 type Res = { ok: boolean; data?: any; say?: string };
 const rid = () => crypto.randomUUID().replace(/-/g, '');
 const store = () => (window as any).__hooseEco4;
@@ -39,7 +40,7 @@ async function follow(id: string, until: number, lost = 0): Promise<Res> {
 }
 async function ask(id: string, body: any): Promise<Res> {
   going.add(id);
-  try { const r = await api('/api/ai', { json: { ws: store()?.cur(), ...body, requestId: id } }); if (r.ok) return { ok: true, data: r.b.data }; if (r.net || r.b.error === 'duplicate' || !(r.b.error || r.b.say)) return await follow(id, Date.now() + 100_000); return { ok: false, say: why(r.b) }; }
+  try { const r = await api('/api/ai', { json: { ws: store()?.cur(), ...body, requestId: id } }); if (r.ok && r.b.kept === false) toast('ได้ผลงานแล้ว แต่ยังเก็บลงประวัติถาวรไม่ได้ · ดาวน์โหลด .md เก็บไว้ใน Library ได้', 'bad'); if (r.ok) return { ok: true, data: r.b.data }; if (r.net || r.b.error === 'duplicate' || !(r.b.error || r.b.say)) return await follow(id, Date.now() + 100_000); return { ok: false, say: why(r.b) }; }
   finally { going.delete(id); refresh(); }
 }
 const run = (id: string, body: any) => { ask(id, body).then((r) => { got.set(id, r); settle(); }); };
@@ -73,9 +74,12 @@ function job(a: any) {
   return { skip, body: { action: a.kind === 'agent' ? 'agent' : a.kind === 'flow' ? 'think' : files.length ? 'deliver_ref' : 'deliver', text: a.prompt || a.name, proto, ...(files.length && !light ? { files: files.slice(0, 10).map((f) => f.id ? { ref: f.ref, id: f.id } : { ref: f.ref, name: f.name, text: f.text }) } : {}) } };
 }
 
+// บอก server ว่าเป็นผลงานชิ้นไหน เพื่อเก็บทุกรอบไว้ถาวร (Agent ไม่ใช่ผลงาน)
+const keepAs = (a: any, reason: string) => a.kind === 'agent' ? {} : { asset: { id: a.id, kind: a.kind, name: clip(a.name, 120), why: clip(reason, 500), parts: (a.parts ?? []).slice(0, 20).map((p: any) => ({ key: p.key, name: p.name })) } };
+
 /* ---------- รับคำตอบไปใส่ในงาน ---------- */
 const patchIn = (list: string, id: string, f: (x: any) => any) => store().set((v: any) => ({ [list]: (v[list] ?? []).map((x: any) => x.id === id ? f(x) : x) }));
-const sect = (s: any, parts: any[]) => ({ t: s.title, p: (s.points ?? []).join(' · '), who: parts.find((p) => p.key === s.who)?.name ?? '', ref: s.ref ? 'REF ' + s.ref : '' });
+const sect = (s: any, parts: any[]) => ({ t: s.title, p: (s.points ?? []).join(' · '), who: whoIs(s.who, parts), ref: s.ref ? 'REF ' + s.ref : '' });
 const round = (x: any, body: any[], reason: string, more: any = {}) => { const vers = [...(x.vers ?? []), { body, extra: more.extra ?? x.extra ?? [], refs: x.refs, why: reason }].slice(-12); return { ...x, ...more, ai: 'done', err: '', rq: '', body, vers, cur: vers.length - 1, ver: (x.vers ?? []).length ? (x.ver ?? 1) + 1 : x.ver ?? 1 }; };
 const APPLY: Record<string, (x: any, d: any) => any> = {
   make: (x, d) => x.kind === 'agent' ? { ...x, ai: 'done', err: '', rq: '', name: d.name || x.name, duty: d.duty || x.duty, can: d.can ?? x.can, prompt: d.prompt || x.prompt, limits: d.limits ?? [] }
@@ -83,11 +87,9 @@ const APPLY: Record<string, (x: any, d: any) => any> = {
     : round(x, (d.sections ?? []).map((s: any) => sect(s, x.parts ?? [])), x.why || 'รอบแรก', { name: x.name || d.name, missing: d.missing ?? [] }),
   fix: (x, d) => {
     const extra = [...(x.extra ?? []), x.ask]; if (x.kind === 'agent') return { ...x, ai: 'done', job: 'make', err: '', rq: '', extra, name: d.name || x.name, duty: d.duty || x.duty, can: d.can ?? x.can, prompt: d.prompt || x.prompt, limits: d.limits ?? x.limits, ver: (x.ver ?? 1) + 1 };
-    const s = [...(x.body ?? [])], cut = new Set<number>(), add: [number, any][] = [];
-    // ลำดับหัวข้อที่ Claude ตอบอ้างถึงของเดิม จึงแทนและลบก่อน แล้วค่อยแทรกจากท้ายขึ้นมา
-    for (const c of d.changes ?? []) { const i = Math.max(0, Math.min(s.length - 1, (c.at ?? 1) - 1)); if (c.do === 'replace') s[i] = sect(c.section, x.parts ?? []); else if (c.do === 'remove') cut.add(i); else if (c.do === 'add') add.push([i, sect(c.section, x.parts ?? [])]); }
-    const out = s.flatMap((b, i) => [...(cut.has(i) ? [] : [b]), ...add.filter((a) => a[0] === i).map((a) => a[1])]);
-    return round(x, out.length ? out : x.body, clip(x.ask, 40), { extra, job: 'make' });
+    // คำตอบที่เปิดจากรอบที่เก็บถาวร (เกิน 7 วัน) มาเป็นผลงานเต็ม ไม่ใช่รายการแก้
+    const to = (s: any) => sect(s, x.parts ?? []), out = d.sections ? d.sections.map(to) : patch(x.body ?? [], d.changes, to);
+    return round(x, out, clip(x.ask, 40), { extra, job: 'make' });
   },
 };
 // คำตอบว่า "ไม่มีข้อมูล" ไม่ใช่ข้อมูล: ตัดออก ไม่ให้ถูกเติมลงโฟลเดอร์แล้วนับว่าครบ
@@ -126,8 +128,11 @@ const meetAsk = (req: any) => { const id = req.requestId; if (!met.has(id)) { me
 const size = (n: number) => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 // ไฟล์ที่ถูกลบออกจาก Workspace นี้จนไม่มีใครอ้างถึง: ลบออกจาก server ด้วย (รอ 15 วินาทีเผื่อกู้จากถัง)
 const filesIn = (v: any) => new Set<string>([...(v.sources ?? []), ...(v.data ?? []), ...(v.trash ?? []).map((t: any) => t.item ?? {})].map((x: any) => x.file).filter(Boolean));
-let had = { ws: '', set: new Set<string>() };
-function sweep() { const st = store(), ws = st.cur(), now = filesIn(st.get()); if (had.ws === ws) for (const id of had.set) if (!now.has(id)) setTimeout(() => { if (st.all()[ws] && !filesIn(st.all()[ws]).has(id)) api('/api/files/' + id, { method: 'DELETE' }); }, 15_000); had = { ws, set: now }; }
+let had = { ws: '', set: new Set<string>(), work: new Set<string>() };
+// ผลงานที่ออกจากถังขยะแล้ว: ลบประวัติบน server ด้วย · server ตรวจซ้ำว่าไม่มีใครอ้างถึงก่อนลบ
+const worksIn = (v: any) => new Set<string>([...(v.assets ?? []), ...(v.trash ?? []).filter((t: any) => t.type === 'asset').map((t: any) => t.item ?? {})].filter((x: any) => x.kind !== 'agent').map((x: any) => x.id).filter(Boolean));
+function sweep() { const st = store(), ws = st.cur(), now = filesIn(st.get()), work = worksIn(st.get()); if (had.ws === ws) for (const id of had.work) if (!work.has(id)) setTimeout(async () => { if (st.all()[ws] && !worksIn(st.all()[ws]).has(id)) { await (window as any).__ecoFlush?.(); api('/api/outcomes?ws=' + encodeURIComponent(ws) + '&asset=' + encodeURIComponent(id), { method: 'DELETE' }); } }, 15_000);
+  if (had.ws === ws) for (const id of had.set) if (!now.has(id)) setTimeout(() => { if (st.all()[ws] && !filesIn(st.all()[ws]).has(id)) api('/api/files/' + id, { method: 'DELETE' }); }, 15_000); had = { ws, set: now, work }; }
 
 export function installReal() {
   const w = window as any; if (w.__ecoReal) return;
@@ -136,16 +141,21 @@ export function installReal() {
   let sending = 0; addEventListener('beforeunload', (e) => { if (sending) e.preventDefault(); });
   w.__ecoReal = {
     // เรียกครั้งเดียวหลังข้อมูลพร้อม: รับงานที่ค้างจากหน้าก่อน
-    resume() { const st = store(); if (!st || w.__ecoOn) return; w.__ecoOn = true; had = { ws: st.cur(), set: filesIn(st.get()) }; let t: any; st.on(() => { clearTimeout(t); t = setTimeout(() => { sweep(); settle(); }, 400); }); settle(); },
+    resume() { const st = store(); if (!st || w.__ecoOn) return; w.__ecoOn = true; had = { ws: st.cur(), set: filesIn(st.get()), work: worksIn(st.get()) }; let t: any; st.on(() => { clearTimeout(t); t = setTimeout(() => { sweep(); settle(); }, 400); }); settle(); },
     make(id: string, reason = '') {
       const a = store().get().assets.find((x: any) => x.id === id); if (!a) return; const { body, skip } = job(a), rq = rid(); going.add(rq);
       if (skip.length) toast('Claude อ่านไม่ได้: ' + skip.slice(0, 3).join(', ') + (a.kind === 'agent' || a.kind === 'flow' ? ' (งานนี้ยังไม่อ่าน PDF)' : ' · อัปโหลดไฟล์นั้นใหม่'), 'bad');
-      patchIn('assets', id, (x) => ({ ...x, ai: 'run', job: 'make', err: '', rq, rqBy: me(), why: reason })); run(rq, body);
+      patchIn('assets', id, (x) => ({ ...x, ai: 'run', job: 'make', err: '', rq, rqBy: me(), why: reason })); run(rq, { ...body, ...keepAs(a, reason) });
     },
     fix(id: string, text: string) {
       const a = store().get().assets.find((x: any) => x.id === id); if (!a) return; const rq = rid(); going.add(rq);
-      const work = a.kind === 'agent' ? { name: a.name, duty: a.duty, can: a.can, prompt: a.prompt, limits: a.limits ?? [] } : { name: a.name, client: a.client ?? '', sections: (a.body ?? []).map((s: any, i: number) => ({ at: i + 1, title: s.t, points: [s.p], who: s.who })) };
-      patchIn('assets', id, (x) => ({ ...x, ai: 'run', job: 'fix', ask: text, err: '', rq, rqBy: me() })); run(rq, { action: a.kind === 'agent' ? 'refine' : 'fix', text, proto: { work } });
+      const work = a.kind === 'agent' ? { name: a.name, duty: a.duty, can: a.can, prompt: a.prompt, limits: a.limits ?? [] } : { name: a.name, client: a.client ?? '', sections: (a.body ?? []).map((s: any, i: number) => ({ at: i + 1, title: s.t, points: [s.p], who: s.who, ref: Number(String(s.ref ?? '').match(/^REF (\d+)$/)?.[1] ?? 0) })) };
+      patchIn('assets', id, (x) => ({ ...x, ai: 'run', job: 'fix', ask: text, err: '', rq, rqBy: me() })); run(rq, { action: a.kind === 'agent' ? 'refine' : 'fix', text, proto: { work }, ...keepAs(a, text) });
+    },
+    // ประวัติถาวรของผลงาน: รายการรอบ หรือเนื้อหาของรอบเดียวในรูปที่หน้าจอใช้
+    async history(id: string, n?: number) {
+      const { ok, b } = await api('/api/outcomes?ws=' + encodeURIComponent(store().cur()) + '&asset=' + encodeURIComponent(id) + (n ? '&round=' + n : '')); if (!ok) return { ok: false, say: why(b) };
+      return n ? { ok: true, body: (b.body.sections ?? []).map((s: any) => ({ t: s.title, p: (s.points ?? []).join(' · '), who: s.who, ref: s.ref ? 'REF ' + s.ref : '' })) } : { ok: true, rounds: b.rounds };
     },
     // เทรน: Claude อ่านข้อมูลหนึ่งชิ้น แล้วเก็บเฉพาะสิ่งที่ Agent ตัวนี้ควรจำ
     train(id: string, key: string) {

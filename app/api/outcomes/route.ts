@@ -1,10 +1,13 @@
-// ผลงานของ Workspace · ?ws= หรือ {ws}
+// ผลงานของ Workspace · ?ws= หรือ {ws} · &asset= ประวัติของชิ้นนั้น · &round= เนื้อหาของรอบนั้น
 import { json, guard, body, run } from '@/lib/http';
 import { all, db, one } from '@/lib/db';
 import { spaceOf } from '@/server/src/space';
+import { rounds, round, drop } from '@/server/src/outcomes';
 export const GET = (req: Request) => run(async () => {
-  const g = await guard(req); if (g.res) return g.res; const at = await spaceOf(db, g.user.id, new URL(req.url).searchParams.get('ws'));
-  return json(await all(`select o.id, o.name, o.current_round as round, o.created_at, c.name as client from eco_outcomes o left join eco_clients c on c.id = o.client_id where o.workspace_id = $1 order by o.created_at desc limit 100`, [at.id]));
+  const g = await guard(req); if (g.res) return g.res; const p = new URL(req.url).searchParams, ws = p.get('ws'), asset = p.get('asset');
+  if (asset !== null) return json(p.has('round') ? await round(db, g.user.id, ws, asset, p.get('round')) : { rounds: await rounds(db, g.user.id, ws, asset) });
+  const at = await spaceOf(db, g.user.id, ws);
+  return json(await all(`select o.id, o.asset_id as asset, o.name, o.current_round as round, o.created_at, c.name as client from eco_outcomes o left join eco_clients c on c.id = o.client_id where o.workspace_id = $1 order by o.created_at desc limit 100`, [at.id]));
 });
 // บันทึกผลงานจากคำตอบ deliver ลง Library
 export const POST = (req: Request) => run(async () => {
@@ -15,3 +18,4 @@ export const POST = (req: Request) => run(async () => {
   await one("insert into eco_outcome_rounds (outcome_id, round, why, body) values ($1, 1, 'รอบแรก', $2)", [o.id, JSON.stringify(w)]);
   return json({ id: o.id });
 });
+export const DELETE = (req: Request) => run(async () => { const g = await guard(req, true); if (g.res) return g.res; const p = new URL(req.url).searchParams; return json(await drop(db, g.user.id, p.get('ws'), p.get('asset'))); });
