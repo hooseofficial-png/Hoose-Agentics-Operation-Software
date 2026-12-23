@@ -53,7 +53,24 @@ test('key เดิมหลังย้าย: ใช้ hash เดิม ส�
 test('รับสิทธิ์: อีเมลตรงกันไม่พอ ต้องยืนยันอีเมลและมีรหัส ใช้ครั้งเดียว แล้วนำเข้าทับไม่ได้', async () => {
   const m = (await one(db, "select new_id from gh_migrate.account_map where status = 'moved'")).new_id, t = randomBytes(32).toString('base64url'), same = await A.signUp(db, env, { email: boss + '@old.co', name: '', pw: 'password-1' }), b = await A.googleIn(db, env, { email: 'boss@lab.test', name: 'b' }), agents = async (id: string) => (await handle(db, env as any, { id, email: 'a@b.co', name: 'n', plan: 'owner' }, 'GET', ['boot'])).body.agents.length;
   assert.equal(await agents(same), 0); await db.query('select gh_migrate.offer($1,$2)', [m, sha(t)]); await assert.rejects(A.claim(db, same, t), err(403)); for (const x of [null, 'x', 'a'.repeat(43)]) await assert.rejects(A.claim(db, b, x), err(410));
-  assert.equal(await agents(b), 0); assert.equal((await A.claim(db, b, t)).agents, 2); assert.equal(await agents(b), 2); await assert.rejects(A.claim(db, b, t), err(410)); assert.equal((await handleKey(db, env as any, 'GET', 'Bearer ' + key, {})).status, 200); assert.equal((await one(db, 'select count(*)::int n from qs_ai_calls where account_id = $1 and imported', [b])).n, 2);
+  assert.equal(await agents(b), 0);
+  // A second offer must not allow the same migrated account to be claimed again.
+  const second = randomBytes(32).toString('base64url'); await db.query('select gh_migrate.offer($1,$2)', [m, sha(second)]);
+  const guard = await db.connect();
+  let pending: ReturnType<typeof A.claim> | undefined;
+  try {
+    await guard.query('begin'); await guard.query("select pg_advisory_xact_lock(hashtext('gh_migrate'))");
+    pending = A.claim(db, b, t);
+    // Observe the blocked claim in Postgres, not just a timing assumption.
+    let waiting = false;
+    for (let i = 0; i < 50 && !waiting; i++) {
+      waiting = !!(await one(db, "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and wait_event = 'advisory' and query like '%gh_migrate%'"));
+      if (!waiting) await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.ok(waiting, 'claim must wait for the migration transaction');
+  } finally { await guard.query('rollback'); guard.release(); if (pending) await pending; }
+  assert.equal((await pending!).agents, 2);
+  await assert.rejects(A.claim(db, b, second), err(410)); assert.equal(await agents(b), 2); await assert.rejects(A.claim(db, b, t), err(410)); assert.equal((await handleKey(db, env as any, 'GET', 'Bearer ' + key, {})).status, 200); assert.equal((await one(db, 'select count(*)::int n from qs_ai_calls where account_id = $1 and imported', [b])).n, 2);
   await assert.rejects(db.query('select gh_migrate.load($1)', [JSON.stringify(doc)]), /ห้ามนำเข้าทับ/); assert.equal((await one(db, 'select credits_left c from qs_accounts where id = $1', [b])).c, 0);
 });
 test('ประวัติที่ย้ายมาไม่กินงบเดือนนี้ และคำขอเดิมคิดเงินครั้งเดียว', async () => {
