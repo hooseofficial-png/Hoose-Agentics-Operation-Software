@@ -4,6 +4,10 @@
 
 > **QUARK FIRST** (เจ้าของสั่ง 23 ธ.ค. 2026, `AGENTS.md`): พัฒนา QUARK เท่านั้น GHOLA พักทั้งหมด · QUARK ห้าม import โมดูลหรืออ่านฐานของ GHOLA (`server/test/boundary.test.ts` กันไว้) · ส่วนที่เขียนว่า QUARK ดึงสมองผ่าน `brainFor` ด้านล่างเลิกใช้แล้ว
 
+## การรับงานกับ Codex
+
+อ่าน [คิวหลัก](TASKS.md) และ [จุดส่งงาน #14](https://github.com/hooseofficial-png/Hoose-Agentics-Operation-Software/issues/14) เมื่อเริ่มและก่อนส่ง PR ตรวจ main และ diff ล่าสุดก่อนรับงาน ตอบ ACK ระบุ ID และไฟล์ที่จะรับ หากไม่มีสิทธิ์ส่งให้รายงานเจ้าของ เปิด draft PR เร็วและบันทึกทุก SHA ที่ push พร้อมผลทดสอบ ตอบข้อทักท้วงของ Codex ด้วยหลักฐาน ระบุงานเดิมที่ยังค้างและอัปเดต TASKS.md ห้ามนับการ merge เป็นการตรวจ production
+
 ## สินค้าคืออะไร
 แพลตฟอร์มที่ Agentics (AI agents) หลายตัวทำงานร่วมกัน **คนเป็นผู้ควบคุม เช็ก และตัดสินใจ** · AI เสนอ คนอนุมัติ · ขายเป็นแพ็กเกจ credits
 
