@@ -2,6 +2,7 @@
 import { db, one } from './db';
 import { seal, open } from './seal';
 import { PROV, tokenCall } from './oauth';
+import { refresh, tools, type Client, type Tokens } from './mcp';
 export async function saveTokens(sourceId: string, j: any) {
   const exp = j.expires_in ? new Date(Date.now() + (Number(j.expires_in) - 60) * 1000) : null, extra: Record<string, any> = {};
   for (const k of ['team_id', 'workspace_name', 'workspace_id', 'user_id', 'bot_id']) if (j[k]) extra[k] = String(j[k]).slice(0, 120);
@@ -18,7 +19,25 @@ async function token(s: { id: string; app: string }) {
   }
   return { access: open(t.access_enc), extra: t.extra ?? {} };
 }
+// Connector แบบ MCP: token และข้อมูลลงทะเบียนอยู่ใน extra.mcp (เข้ารหัส)
+export async function saveMcp(sourceId: string, client: Client, j: Tokens) {
+  await saveTokens(sourceId, j);
+  await db.query('update eco_oauth_tokens set extra = extra || $2 where source_id = $1', [sourceId, { mcp: seal(JSON.stringify(client)) }]);
+}
+async function checkMcp(s: { id: string }, t: any) {
+  const c: Client = JSON.parse(open(t.extra.mcp)); let access = open(t.access_enc);
+  if (t.expires_at && new Date(t.expires_at) < new Date()) {
+    if (!t.refresh_enc) throw new Error('การอนุญาตหมดอายุ กดเชื่อมใหม่');
+    const j = await refresh(c, open(t.refresh_enc)); await saveTokens(s.id, j); access = j.access_token;
+  }
+  const list = await tools(c.url, access);
+  await db.query('update eco_oauth_tokens set extra = extra || $2::jsonb where source_id = $1', [s.id, JSON.stringify({ tools: list })]);
+  await db.query("update eco_sources set status = 'ok', last_at = now(), last_error = null where id = $1", [s.id]);
+  return { chars: 0, tools: list.length, t: { access, extra: {} as Record<string, any> } };
+}
 export async function pull(s: { id: string; app: string }) {
+  const t0 = await one('select * from eco_oauth_tokens where source_id = $1', [s.id]);
+  if (t0?.extra?.mcp) return checkMcp(s, t0).catch(async (e: any) => { await db.query("update eco_sources set status = 'error', last_error = $2 where id = $1", [s.id, String(e.message ?? e).slice(0, 200)]); throw e; });
   const P = PROV[s.app]; if (!P) throw new Error('ไม่รู้จักระบบนี้');
   try {
     const t = await token(s), got = await P.fetch(t);

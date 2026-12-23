@@ -10,6 +10,7 @@ export const GET = (req: Request) => run(async () => {
   const g = await guard(req); if (g.res) return g.res; const w = String(new URL(req.url).searchParams.get('ws') ?? ''); await spaceOf(db, g.user.id, w);
   const list = await all(`select s.id, s.kind, s.app, s.name, s.url, s.token, s.status, s.last_at, s.last_error, s.created_at,
     (select count(*)::int from eco_source_items i where i.source_id = s.id) as items,
+    (select jsonb_array_length(t.extra->'tools') from eco_oauth_tokens t where t.source_id = s.id and t.extra ? 'mcp') as tools,
     (select json_build_object('title', i.title, 'body', left(i.body, 20000), 'at', i.at) from eco_source_items i where i.source_id = s.id order by i.at desc limit 1) as latest
     from eco_sources s where s.account_id = $1 and s.workspace_id = $2 order by s.created_at`, [g.user.id, w]);
   return json(list);
