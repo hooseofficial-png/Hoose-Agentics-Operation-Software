@@ -1,5 +1,7 @@
 # QUARK · คู่มือสำหรับ Claude Code และทีม
 
+ก่อนทำงาน QUARK อ่าน [Roadmap จากการทดสอบจริง](docs/QUARK-ROADMAP.md) และตรวจสถานะงานเดิมก่อน โดยเฉพาะ Office ต้องเดินได้ทุกภาษา รวมไทย โดยใช้ตำแหน่งปุ่ม WASD
+
 อ่านไฟล์นี้ก่อนแก้ทุกครั้ง · ตอบเจ้าของเป็นภาษาไทย สั้น ตรง · เจ้าของ: HOOSE Official (zhoujirapat@gmail.com)
 
 > **QUARK FIRST** (เจ้าของสั่ง 23 ธ.ค. 2026, `AGENTS.md`): พัฒนา QUARK เท่านั้น GHOLA พักทั้งหมด · QUARK ห้าม import โมดูลหรืออ่านฐานของ GHOLA (`server/test/boundary.test.ts` กันไว้) · ส่วนที่เขียนว่า QUARK ดึงสมองผ่าน `brainFor` ด้านล่างเลิกใช้แล้ว
