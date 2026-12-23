@@ -47,6 +47,7 @@ export async function start(db: Db, env: Env, me: string, b: Obj): Promise<{ ok:
   const at = await spaceOf(db, me, b.ws), agents = crew(b.agents, 1200); if (!agents.length) throw new Err(400, 'no_agents', 'ห้องนี้ยังไม่มี Agent ย้าย Agent เข้าห้องก่อน');
   const outline = { summary: str(o.summary, 800), steps: list(o.steps, 10).map((x) => str(x, 300)), assign: list(o.assign, 20).filter(obj).map((x) => ({ key: str(x.key, 60), task: str(x.task, 400) })) };
   const { request, ...job } = await take(db, at, 'run', id, me); if (job.joined) return { ok: true, job };
+  await db.query('update eco_office_jobs set about = $2 where request_id = $1', [request, JSON.stringify({ objective: text, room })]);
   const r = await submitRun(db, env, { requestId: request, accountId: me, workspaceId: at.id, text: 'ทำงานของห้อง ' + room + ' ให้ Objective นี้สำเร็จ: ' + text + want(b), context: { workspace: at.name, room, rules: rules(b.rules), agents, outline }, files: files(b.files, 20000) });
   if ('reason' in r) { await free(db, { request }); return r; } return { ok: true, job };
 }
@@ -66,11 +67,23 @@ async function view(db: Db, env: Env, j: Awaited<ReturnType<typeof find>>, s: St
   return { ...s, id: j.id, by: j.account_id, at: new Date(j.created_at).toISOString(), ...(end ? { end: new Date(end).toISOString() } : {}) };
 }
 async function look(db: Db, env: Env, j: Awaited<ReturnType<typeof find>>): Promise<State | null> {
-  if (j.kind === 'run') return collect(db, env, j.request_id, j.account_id);
+  if (j.kind === 'run') {
+    const s = await collect(db, env, j.request_id, j.account_id);
+    if (s?.state === 'done') await keep(db, j, s.data);
+    // เกิน 7 วันแล้วผลใน eco_ai_calls ถูกล้าง: เปิดจากผลงานที่เก็บถาวร
+    if (s?.reason === 'expired') { const o = (await db.query('select r.body from eco_outcomes o join eco_outcome_rounds r on r.outcome_id = o.id and r.round = 1 where o.request_id = $1', [j.request_id])).rows[0]?.body; if (o) return { state: 'done', data: { summary: o.summary, files: o.sections.map((x: any) => ({ name: x.title, by: x.who, text: x.points[0] })) } }; }
+    return s;
+  }
   const read = async () => (await db.query('select status, reason, result, at from eco_ai_calls where id = $1', [j.request_id])).rows[0]; let c = await read();
   if (c?.status === 'open' && Date.now() - +new Date(c.at) > STALE) { await closeStale(db, env, j.account_id); c = await read(); }
   if (!c) return null; if (c.status === 'open' || (c.status === 'done' && !c.result && Date.now() - +new Date(c.at) < STALE)) return { state: 'run' };
   return c.status === 'done' ? c.result ? { state: 'done', data: c.result } : { state: 'failed', reason: 'expired' } : { state: 'failed', reason: c.reason };
+}
+// เก็บผลงานเข้า eco_outcomes ครั้งเดียวต่อคำขอ (016) · เนื้อหารูปแบบเดียวกับผลงานจาก Sandbox จึงแก้เป็นรอบต่อไปได้
+async function keep(db: Db, j: { request_id: string; account_id: string; at: Space }, d: Obj) {
+  const a = (await db.query('select about from eco_office_jobs where request_id = $1', [j.request_id])).rows[0]?.about, name = ((a?.objective ?? 'ผลงานจาก Office') + (a?.room ? ' · ' + a.room : '')).slice(0, 120);
+  const body = { name, client: '', summary: String(d.summary ?? ''), sections: list(d.files, 40).map((f) => ({ title: String(f.name ?? ''), points: [String(f.text ?? '')], who: String(f.by ?? ''), ref: 0 })), missing: [] };
+  await db.query("with o as (insert into eco_outcomes (workspace_id, kind, name, created_by, request_id) values ($1,'template',$2,$3,$4) on conflict (request_id) where request_id is not null do nothing returning id) insert into eco_outcome_rounds (outcome_id, round, why, body) select id, 1, 'รอบแรก', $5 from o", [j.at.id, name, j.account_id, j.request_id, JSON.stringify(body)]);
 }
 export async function status(db: Db, env: Env, me: string, ws: unknown, key: unknown): Promise<View> { const j = await find(db, me, ws, key); return view(db, env, j, await look(db, env, j)); }
 export async function cancel(db: Db, env: Env, me: string, ws: unknown, key: unknown): Promise<View> {

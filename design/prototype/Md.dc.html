@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ตัวแสดง Markdown</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<div style="display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.6;color:#18181B;overflow-wrap:anywhere">
+<sc-for list="{{blocks}}" as="b" hint-placeholder-count="3">
+<sc-if value="{{b.h}}" hint-placeholder-val="{{ false }}"><div role="heading" aria-level="{{b.lv}}" style="margin-top:8px;font-weight:600;font-size:{{b.size}}">{{b.t}}</div></sc-if>
+<sc-if value="{{b.p}}" hint-placeholder-val="{{ true }}"><div style="white-space:pre-wrap"><sc-for list="{{b.s}}" as="x" hint-placeholder-count="1"><span style="font-weight:{{x.w}}">{{x.t}}</span></sc-for></div></sc-if>
+<sc-if value="{{b.li}}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:8px;padding-left:{{b.pad}}"><span aria-hidden="true" style="flex:none;min-width:14px;color:#6F727A">{{b.mark}}</span><span style="flex:1;min-width:0"><sc-for list="{{b.s}}" as="x" hint-placeholder-count="1"><span style="font-weight:{{x.w}}">{{x.t}}</span></sc-for></span></div></sc-if>
+<sc-if value="{{b.code}}" hint-placeholder-val="{{ false }}"><pre style="margin:0;padding:10px 12px;border-radius:10px;background:#F0F0F3;font:12px/1.6 ui-monospace,Menlo,monospace;white-space:pre-wrap">{{b.t}}</pre></sc-if>
+<sc-if value="{{b.hr}}" hint-placeholder-val="{{ false }}"><div style="height:1px;margin:6px 0;background:#E1E1E6"></div></sc-if>
+<sc-if value="{{b.tb}}" hint-placeholder-val="{{ false }}"><div style="overflow-x:auto;border:1px solid #E1E1E6;border-radius:10px;background:#fff"><div role="table" style="min-width:{{b.min}}"><sc-for list="{{b.rows}}" as="r" hint-placeholder-count="2"><div role="row" style="display:grid;grid-template-columns:{{b.cols}};background:{{r.bg}};font-weight:{{r.w}};border-top:{{r.line}}"><sc-for list="{{r.c}}" as="c" hint-placeholder-count="3"><div role="{{r.role}}" style="padding:7px 10px;font-size:12px">{{c.t}}</div></sc-for></div></sc-for></div></div></sc-if>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"text":{"type":"string","default":"# หัวข้อ"}}'>
+// Markdown → ชิ้นข้อความ · แสดงเป็นตัวหนังสือล้วน ไม่แปลง HTML ในเนื้อหา และไม่ทำลิงก์ให้กดเอง (ผลงานมาจาก AI และไฟล์ภายนอก)
+// ข้อความยาวผิดปกติไม่วิเคราะห์ แสดงตามเดิม: กันเนื้อหาที่จงใจทำให้หน้าค้าง
+const LINE = 1500, PARA = 4000;
+const plain = (t) => t.length > PARA ? t : t.replace(/!\[([^\]]*)\]\([^)]*\)/g, 'รูป: $1').replace(/\[([^\]]+)\]\(([^)\s]+)[^)]*\)/g, '$1 ($2)').replace(/`([^`]+)`/g, '$1');
+const bare = (t) => plain(t).replace(/\*\*|__/g, '');
+const spans = (t) => t.length > PARA ? [{ t, w: 400 }] : plain(t).split(/(\*\*[^*]+\*\*|__[^_]+__)/).filter(Boolean).map((x) => /^(\*\*|__).+\1$/.test(x) ? { t: x.slice(2, -2), w: 600 } : { t: x, w: 400 });
+const cells = (l) => l.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((x) => bare(x.replace(/\\\|/g, '|').trim()));
+function parse(text) {
+  const L = String(text ?? '').replace(/\r/g, '').split('\n'), out = []; let para = []; const flush = () => { if (para.length) out.push({ p: true, s: spans(para.join('\n')) }); para = []; };
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i]; let m;
+    if (l.length > LINE) { flush(); out.push({ p: true, s: [{ t: l, w: 400 }] }); continue; }
+    if (/^\s*```/.test(l)) { flush(); const c = []; for (i++; i < L.length && !/^\s*```/.test(L[i]); i++) c.push(L[i]); out.push({ code: true, t: c.join('\n') }); }
+    else if (!l.trim()) flush();
+    else if ((m = l.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*$/))) { flush(); const n = m[1].length; out.push({ h: true, lv: Math.min(6, n + 2), size: ['17px', '15px', '14px'][n - 1] ?? '13px', t: bare(m[2]) }); }
+    else if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { flush(); out.push({ hr: true }); }
+    else if (l.includes('|') && (L[i + 1] ?? '').length <= LINE && /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(L[i + 1] ?? '') && (L[i + 1] ?? '').includes('-')) {
+      flush(); const head = cells(l), rows = []; for (i += 2; i < L.length && L[i].length <= LINE && L[i].includes('|') && L[i].trim(); i++) rows.push(cells(L[i])); i--;
+      const n = head.length, row = (c, h) => ({ c: Array.from({ length: n }, (_, k) => ({ t: c[k] ?? '' })), w: h ? 600 : 400, bg: h ? '#F4F4F7' : 'transparent', line: h ? '0' : '1px solid #ECECF0', role: h ? 'columnheader' : 'cell' });
+      out.push({ tb: true, cols: 'repeat(' + n + ',minmax(0,1fr))', min: Math.min(900, n * 110) + 'px', rows: [row(head, true), ...rows.map((r) => row(r, false))] });
+    }
+    else if ((m = l.match(/^(\s*)([-*+•]|\d+[.)])\s+(.*)$/))) { flush(); const box = m[3].match(/^\[([ xX])\]\s+(.*)$/); out.push({ li: true, pad: Math.min(3, Math.floor(m[1].replace(/\t/g, '  ').length / 2)) * 16 + 'px', mark: box ? (box[1] === ' ' ? '☐' : '☑') : /^\d/.test(m[2]) ? m[2] : '•', s: spans(box ? box[2] : m[3]) }); }
+    else para.push(l.replace(/^\s*>\s?/, ''));
+  }
+  flush(); return out;
+}
+class Component extends DCLogic {
+  renderVals() { if (this.was !== this.props.text) { this.was = this.props.text; this.blocks = parse(this.props.text); } return { blocks: this.blocks ?? [] }; }
+}
+</script>
+</body>
+</html>
