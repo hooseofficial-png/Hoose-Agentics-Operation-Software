@@ -7,7 +7,7 @@ export const TERMS = '2026-12-23', FREE = 100;
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
 export const okEmail = (e: string) => e.length <= 254 && /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(e);
 export const okPass = (p: unknown) => typeof p === 'string' && p.length >= 8 && p.length <= 200;
-const isOwner = (email: string, owner?: string) => !!owner && owner.toLowerCase() === email.toLowerCase();
+const isOwner = (email: string, owner?: string) => !!owner && owner.split(',').some(value => !!value.trim() && value.trim().toLowerCase() === email.toLowerCase());
 
 // ---- จำกัดจำนวนครั้ง ----
 // IPv6 บ้านหนึ่งหลังเปลี่ยนเลขท้ายได้เรื่อยๆ จึงนับทั้งวง /64
