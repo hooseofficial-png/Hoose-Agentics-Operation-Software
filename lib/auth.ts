@@ -32,13 +32,12 @@ export async function currentUser(cookie = COOKIE): Promise<User | null> {
 export async function isFresh() { const t = (await cookies()).get(COOKIE)?.value; if (!t) return false; return !!(await one("select 1 from eco_user_sessions where token_hash = $1 and created_at > now() - interval '5 minutes'", [sha(t)])); }
 
 // สมัครด้วยอีเมล: จำกัดต่อ IP → สร้างบัญชี → ส่งลิงก์ยืนยัน (ส่งไม่ได้ก็ยังสมัครได้ กดส่งใหม่ในแอป)
-// GHOLA เป็นคนละแอป เรียกแบบไม่ส่ง terms: ได้การจำกัดจำนวนครั้ง แต่ไม่ส่งอีเมลในชื่อ QUARK
-export async function join(req: Request, b: any, terms?: string): Promise<{ id: string; mailed: boolean }> {
+export async function join(req: Request, b: any, terms: string): Promise<{ id: string; mailed: boolean }> {
   const email = String(b.email ?? '').trim(), pw = b.password;
   if (!okEmail(email)) throw new Err(400, 'email', 'อีเมลไม่ถูกต้อง'); if (!okPass(pw)) throw new Err(400, 'password', 'รหัสผ่านต้องยาว 8 ถึง 200 ตัว');
   const ip = ipOf(req.headers), say = 'สมัครจากที่นี่หลายครั้งแล้ว ลองใหม่ภายหลัง'; await limit(db, 'up_h', ip, 8, 3600, say); await limit(db, 'up_d', ip, 15, 86400, say);
   const id = await createUser(db, { email, name: String(b.name ?? ''), pw, terms, owner: process.env.OWNER_EMAIL }); await tidy(db);
-  return { id, mailed: !!terms && await sendVerify(req, { id, email }).then(() => true, () => false) };
+  return { id, mailed: await sendVerify(req, { id, email }).then(() => true, () => false) };
 }
 export async function enter(req: Request, b: any) { await limit(db, 'in', ipOf(req.headers), 40, 900, 'ลองเข้าสู่ระบบถี่เกินไป รอ 15 นาทีแล้วลองใหม่'); return passUser(db, String(b.email ?? '').trim(), String(b.password ?? '').slice(0, 200)); }
 
@@ -52,5 +51,4 @@ export async function sendReset(req: Request, u: { id: string; email: string }) 
   await sendMail(process.env as any, { to: u.email, subject: 'ตั้งรหัสผ่าน QUARK ใหม่', lines: ['มีคำขอตั้งรหัสผ่านใหม่ให้บัญชีนี้', 'ลิงก์นี้ใช้ได้ 30 นาที และใช้ได้ครั้งเดียว'], button: 'ตั้งรหัสผ่านใหม่', url: site(req) + '/reset#' + await makeToken(db, u.id, 'reset') });
 }
 
-// คำขอที่เปลี่ยนข้อมูลต้องมาจากเว็บเราเอง
-export async function sameOrigin(req: Request) { const o = req.headers.get('origin'); if (!o) return true; try { return new URL(o).host === new URL(req.url).host || new URL(o).host === req.headers.get('host'); } catch { return false; } }
+export { sameOrigin } from './origin';

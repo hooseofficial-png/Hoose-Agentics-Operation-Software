@@ -1,10 +1,10 @@
-// เรียก Claude ให้ GHOLA: จอง credits และงบ → นับ token → เรียก → เก็บต้นทุนจริง (ฟังก์ชัน eco_ai_* ชุดเดียวกับ brain.ts)
+// เรียก Claude ให้ GHOLA: จอง credits และงบ → นับ token → เรียก → เก็บต้นทุนจริง (ฟังก์ชัน qs_ai_* ในฐานของ GHOLA)
 // ใช้ Sonnet ทุกแพ็กเกจ รวมเจ้าของ เพราะเทรน 1 ครั้งเรียกหลายสิบรอบ
 import { usd, mask, type Db, type Env, type Reason } from '../brain.ts';
 export const MODEL = 'claude-sonnet-5-5';
 const SEARCH_USD = 0.01, MAX_SEARCH = 3; // $10 ต่อ 1,000 ครั้ง (platform.claude.com ตรวจ 22 ธ.ค. 2026)
 export type Job = 'qs_write' | 'qs_chat' | 'qs_train' | 'qs_search';
-export type Call = { id: string; accountId: string; workspaceId?: string; job: Job; system: string; user: string; schema?: unknown };
+export type Call = { id: string; accountId: string; job: Job; system: string; user: string; schema?: unknown };
 export type Out = { ok: true; data: any; urls: Set<string> } | { ok: false; reason: Reason };
 
 export const S = (description = '') => ({ type: 'string', description });
@@ -19,13 +19,13 @@ const post = (env: Env, path: string, body: unknown, ms: number) => {
 const BUSY = [429, 500, 502, 503, 529], nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function claude(db: Db, env: Env, q: Call): Promise<Out> {
-  const act = (await db.query('select * from eco_ai_actions where id = $1', [q.job])).rows[0]; if (!act) return { ok: false, reason: 'unknown_action' };
+  const act = (await db.query('select * from qs_ai_actions where id = $1', [q.job])).rows[0]; if (!act) return { ok: false, reason: 'unknown_action' };
   const search = q.job === 'qs_search', system = mask(q.system), user = mask(q.user);
   if (system.length + user.length > act.max_in * 5) return { ok: false, reason: 'too_long' };
   const hold = usd(MODEL, 0, act.max_out, act.max_in, 0) + (search ? SEARCH_USD * MAX_SEARCH : 0);
-  const state = (await db.query('select eco_ai_begin($1,$2,$3,$4,$5,$6) as s', [q.id, q.accountId, q.workspaceId ?? null, q.job, MODEL, hold])).rows[0].s as string;
+  const state = (await db.query('select qs_ai_begin($1,$2,$3,$4,$5) as s', [q.id, q.accountId, q.job, MODEL, hold])).rows[0].s as string;
   if (state !== 'ok') return { ok: false, reason: state as Reason };
-  const end = (ok: boolean, cost: number | null, i = 0, o = 0, why: string | null = null) => db.query('select eco_ai_end($1,$2,$3,$4,$5,$6)', [q.id, ok, cost, i, o, why]);
+  const end = (ok: boolean, cost: number | null, i = 0, o = 0, why: string | null = null) => db.query('select qs_ai_end($1,$2,$3,$4,$5,$6)', [q.id, ok, cost, i, o, why]);
   const fail = async (reason: Reason, cost: number | null = 0, i = 0, o = 0): Promise<Out> => { await end(false, cost, i, o, reason); return { ok: false, reason }; };
   const ask: any = { model: MODEL, system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }], messages: [{ role: 'user', content: user }], output_config: { effort: 'low', ...(q.schema ? { format: { type: 'json_schema', schema: q.schema } } : {}) } };
   if (search) ask.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: MAX_SEARCH }];
