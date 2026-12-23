@@ -6,7 +6,7 @@ import { think, type Action } from '@/server/src/brain';
 import { AGENTS, ACTIONS } from '@/lib/agents';
 import { forAi } from '@/server/src/files';
 import { spaceOr } from '@/server/src/space';
-import { assetOf, keep, recall } from '@/server/src/outcomes';
+import { assetOf, keep, recall, claim, unclaim } from '@/server/src/outcomes';
 import { closeStale } from '@/server/src/batch';
 import { SAY, sorry } from '@/lib/aierr';
 // งานที่หน้าแอปสั่งได้เพิ่มจากรายการคำสั่ง: แก้ผลงาน และงานที่อ่านไฟล์จริง
@@ -25,9 +25,11 @@ export const POST = (req: Request) => run(async () => {
   const clients = clientIds.length ? await all('select name from eco_clients where workspace_id = $1 and id = any($2::uuid[])', [at.id, clientIds]) : [];
   const proto = b.proto && typeof b.proto === 'object' ? b.proto : null;
   const context = proto ? { workspace: at.name, ...proto } : { workspace: at.name, agents: AGENTS.filter((a) => keys.includes(a.key)).map(({ key, name, role, duty }) => ({ key, name, role, duty })), clients: clients.map((c) => c.name) };
+  if (['fix', 'refine'].includes(action) || asset || action === 'agent') await claim(db, at, u.id, b.item, u.id + ':' + rid);
   const r: any = await think(db, process.env as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: at.id, action: action as Action, text, context, files });
   // ผลงานเก็บถาวรก่อนตอบ · เก็บไม่ได้ไม่ทำให้คนเสียผลงานที่จ่ายไปแล้ว (คำตอบยังอยู่ใน eco_ai_calls และหน้าจอ) จึงบอกกลับไปว่ายังไม่ได้เก็บ
   if (r.ok && asset) { const save = () => keep(db, { at, me: u.id, request: u.id + ':' + rid, action, asset, data: r.data, work: proto?.work }); r.kept = await save().catch(save).catch((e) => { console.error('[outcome]', e.message); return null; }) !== null; }
+  if (!r.ok) await unclaim(db, u.id + ':' + rid);
   return r.ok ? json(r) : sorry(r.reason, u.trusted);
 });
 

@@ -3,7 +3,7 @@
 import { toast, celebrate } from './fx';
 import { office } from './office';
 import { patch, whoIs } from '@/lib/outcome';
-type Res = { ok: boolean; data?: any; say?: string };
+type Res = { ok: boolean; data?: any; say?: string; busy?: boolean };
 const rid = () => crypto.randomUUID().replace(/-/g, '');
 const store = () => (window as any).__hooseEco4;
 // ใน Workspace ร่วม คนที่สั่งเท่านั้นที่ถามผลได้ (คำขอผูกกับบัญชี) · เครื่องของสมาชิกคนอื่นรอผลผ่านการซิงก์
@@ -29,6 +29,7 @@ async function refresh() {
 
 /* ---------- คำขอ Claude ที่รับคำตอบต่อได้ ---------- */
 const going = new Set<string>(), got = new Map<string, Res>();
+const was = new Map<string, any>();   // ค่าก่อนสั่งแก้ ใช้ถอยกลับเมื่อมีคนอื่นสั่งชิ้นเดียวกันอยู่
 // ถามผลของคำขอเดิม: ยังทำอยู่ก็รอ · ไม่พบคำขอ = ส่งไปไม่ถึง
 async function follow(id: string, until: number, lost = 0): Promise<Res> {
   while (Date.now() < until) {
@@ -40,7 +41,7 @@ async function follow(id: string, until: number, lost = 0): Promise<Res> {
 }
 async function ask(id: string, body: any): Promise<Res> {
   going.add(id);
-  try { const r = await api('/api/ai', { json: { ws: store()?.cur(), ...body, requestId: id } }); if (r.ok && r.b.kept === false) toast('ได้ผลงานแล้ว แต่ยังเก็บลงประวัติถาวรไม่ได้ · ดาวน์โหลด .md เก็บไว้ใน Library ได้', 'bad'); if (r.ok) return { ok: true, data: r.b.data }; if (r.net || r.b.error === 'duplicate' || !(r.b.error || r.b.say)) return await follow(id, Date.now() + 100_000); return { ok: false, say: why(r.b) }; }
+  try { const r = await api('/api/ai', { json: { ws: store()?.cur(), ...body, requestId: id } }); if (r.ok && r.b.kept === false) toast('ได้ผลงานแล้ว แต่ยังเก็บลงประวัติถาวรไม่ได้ · ดาวน์โหลด .md เก็บไว้ใน Library ได้', 'bad'); if (r.ok) return { ok: true, data: r.b.data }; if (r.net || r.b.error === 'duplicate' || !(r.b.error || r.b.say)) return await follow(id, Date.now() + 100_000); return { ok: false, say: why(r.b), busy: r.b.error === 'busy' }; }
   finally { going.delete(id); refresh(); }
 }
 const run = (id: string, body: any) => { ask(id, body).then((r) => { got.set(id, r); settle(); }); };
@@ -105,6 +106,9 @@ function settle() {
       if (x.ai !== 'run' || (x.rqBy && x.rqBy !== me())) continue; if (!x.rq) { if (Date.now() - (x.at ?? 0) > 120_000) patchIn(l, x.id, (y) => ({ ...y, ai: 'fail', err: 'งานนี้ค้างจากครั้งก่อน ลองใหม่อีกครั้ง' })); continue; }
       const r = got.get(x.rq); if (!r) { if (!going.has(x.rq)) { const id = x.rq; going.add(id); follow(id, Date.now() + 90_000).then((q) => { going.delete(id); got.set(id, q); settle(); }); } continue; }
       got.delete(x.rq); const nm = x.name || 'งาน';
+      // มีคนอื่นสั่งชิ้นนี้อยู่: ถอยสิ่งที่เครื่องนี้เพิ่งจดไว้กลับ (ก่อนซิงก์) งานของคนแรกจึงไม่ถูกทับ
+      if (r.busy) { const back = was.get(x.rq) ?? { ai: 'fail', err: r.say, rq: '' }; was.delete(x.rq); patchIn(l, x.id, (y) => ({ ...y, ...back })); toast(r.say!, 'bad'); continue; }
+      was.delete(x.rq);
       if (!r.ok) { const keep = l === 'assets' && x.job === 'fix'; patchIn(l, x.id, (y) => ({ ...y, ai: keep ? 'done' : 'fail', job: keep ? 'make' : y.job, err: r.say, rq: '' })); note('Claude: “' + clip(nm, 40) + '” ไม่สำเร็จ · ' + r.say, 'warn', l === 'data' ? 'Data' : 'Sandbox'); toast((keep ? 'แก้ไม่สำเร็จ ของเดิมยังอยู่: ' : 'ไม่สำเร็จ: ') + r.say, 'bad'); continue; }
       const d = r.data;
       if (l === 'assets') { patchIn(l, x.id, (y) => APPLY[y.job === 'fix' ? 'fix' : 'make'](y, d)); toast(x.job === 'fix' ? 'แก้เป็นรอบใหม่แล้ว' : 'Claude เขียน “' + clip(nm, 40) + '” เสร็จแล้ว'); if (x.job === 'fix') celebrate(); }
@@ -145,12 +149,13 @@ export function installReal() {
     make(id: string, reason = '') {
       const a = store().get().assets.find((x: any) => x.id === id); if (!a) return; const { body, skip } = job(a), rq = rid(); going.add(rq);
       if (skip.length) toast('Claude อ่านไม่ได้: ' + skip.slice(0, 3).join(', ') + (a.kind === 'agent' || a.kind === 'flow' ? ' (งานนี้ยังไม่อ่าน PDF)' : ' · อัปโหลดไฟล์นั้นใหม่'), 'bad');
-      patchIn('assets', id, (x) => ({ ...x, ai: 'run', job: 'make', err: '', rq, rqBy: me(), why: reason })); run(rq, { ...body, ...keepAs(a, reason) });
+      patchIn('assets', id, (x) => ({ ...x, ai: 'run', job: 'make', err: '', rq, rqBy: me(), why: reason })); run(rq, { ...body, item: id, ...keepAs(a, reason) });
     },
     fix(id: string, text: string) {
       const a = store().get().assets.find((x: any) => x.id === id); if (!a) return; const rq = rid(); going.add(rq);
       const work = a.kind === 'agent' ? { name: a.name, duty: a.duty, can: a.can, prompt: a.prompt, limits: a.limits ?? [] } : { name: a.name, client: a.client ?? '', sections: (a.body ?? []).map((s: any, i: number) => ({ at: i + 1, title: s.t, points: [s.p], who: s.who, ref: Number(String(s.ref ?? '').match(/^REF (\d+)$/)?.[1] ?? 0) })) };
-      patchIn('assets', id, (x) => ({ ...x, ai: 'run', job: 'fix', ask: text, err: '', rq, rqBy: me() })); run(rq, { action: a.kind === 'agent' ? 'refine' : 'fix', text, proto: { work }, ...keepAs(a, text) });
+      was.set(rq, { ai: a.ai, job: a.job, ask: a.ask, err: a.err, rq: a.rq, rqBy: a.rqBy });
+      patchIn('assets', id, (x) => ({ ...x, ai: 'run', job: 'fix', ask: text, err: '', rq, rqBy: me() })); run(rq, { action: a.kind === 'agent' ? 'refine' : 'fix', text, item: id, proto: { work }, ...keepAs(a, text) });
     },
     // ประวัติถาวรของผลงาน: รายการรอบ หรือเนื้อหาของรอบเดียวในรูปที่หน้าจอใช้
     async history(id: string, n?: number) {

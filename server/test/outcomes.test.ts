@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { assetOf, keep, rounds, round, drop, recall, type Asset } from '../src/outcomes.ts';
+import { assetOf, keep, rounds, round, drop, recall, claim, unclaim, type Asset } from '../src/outcomes.ts';
 import { spaceOf } from '../src/space.ts';
 import { newSpace, joinSpace, saveState } from '../src/state.ts';
 import { patch, whoIs } from '../../lib/outcome.ts';
@@ -24,7 +24,7 @@ before(async () => {
   await db.query("insert into eco_office_jobs (workspace_id, job_key, slot, kind, request_id, account_id) values ($1,$2,'s','run',$3,$4)", [w, key, request, me]);
   const o = await one("insert into eco_outcomes (workspace_id, kind, name, created_by, request_id) values ($1,'template','จาก Office',$2,$3) returning id", [w, me, request]);
   await db.query("insert into eco_outcome_rounds (outcome_id, round, why, body) values ($1,1,'รอบแรก',$2)", [o.id, JSON.stringify(deck('ของ Office'))]);
-  await db.query(sql('017_sandbox_outcomes')); await db.query(sql('017_sandbox_outcomes'));
+  for (const f of ['017_sandbox_outcomes', '017_sandbox_outcomes', '018_asset_jobs', '018_asset_jobs']) await db.query(sql(f));
 });
 after(async () => { await db.end(); await root.query('drop database ' + name); await root.end(); });
 
@@ -79,4 +79,19 @@ test('lib/outcome: แก้ตามลำดับของเดิม ค่
   assert.deepEqual(run([{ do: 'remove', at: 1 }, { do: 'replace', at: 3, section: 'C' }, { do: 'add', at: 2, section: 'n' }]), ['b', 'n', 'C']); assert.deepEqual(run([{ do: 'add', at: 99, section: 'z' }]), ['a', 'b', 'c', 'z']);
   assert.deepEqual(run(undefined as any), ['a', 'b', 'c']); assert.deepEqual(run([null, { do: 'replace', at: 1 }]), ['a', 'b', 'c']); assert.deepEqual(run([{ do: 'add', at: 1, section: 'x' }], []), ['x']); assert.deepEqual(run([{ do: 'remove', at: 1 }], ['a']), ['a'], 'ลบจนหมดคงของเดิม');
   const parts = [{ key: 'planner', name: 'นักวางแผน' }]; assert.deepEqual(['planner', 'นักวางแผน', 'อื่น'].map((w) => whoIs(w, parts)), ['นักวางแผน', 'นักวางแผน', '']);
+});
+
+test('018: ชิ้นเดียวกันมีงานเปิดได้งานเดียว · ไม่ได้เริ่มจริง จบแล้ว หรือค้าง จึงจองใหม่ได้', async () => {
+  const a = await person('mine9'), b = await person(); await db.query("insert into eco_party (code, owner_id, space_id, name) values ('JOB001',$1,'mine9','ร่วม')", [a]); const p = (await joinSpace(db as any, b, 'JOB001')).id;
+  const A = await spaceOf(db, a, 'mine9'), B = await spaceOf(db, b, p), ra = a + ':' + randomUUID(), rb = b + ':' + randomUUID();
+  // กดพร้อมกัน: ได้ทำคนเดียว อีกคนได้ 409
+  const got = await Promise.allSettled([claim(db, A, a, 'x1', ra), claim(db, B, b, 'x1', rb)]); assert.deepEqual(got.map((g) => g.status).sort(), ['fulfilled', 'rejected']); assert.ok(bad(409, 'busy')((got.find((g) => g.status === 'rejected') as PromiseRejectedResult).reason));
+  const [win, winner, lose, loser, at] = got[0].status === 'fulfilled' ? [ra, a, rb, b, B] : [rb, b, ra, a, A];
+  await claim(db, winner === a ? A : B, winner, 'x1', win);                 // คำขอเดิมส่งซ้ำ
+  await claim(db, at, loser, 'x2', lose + 'x');                             // คนละชิ้นไม่ติดกัน
+  await unclaim(db, win); await claim(db, at, loser, 'x1', lose);           // ไม่เคยเริ่มเรียก Claude = คืนที่จอง
+  await db.query("insert into eco_ai_calls (id, account_id, action, model, credits, held_usd) values ($1,$2,'fix','m',0,0)", [lose, loser]); await db.query("update eco_asset_jobs set created_at = now() - interval '1 hour' where request_id = $1", [lose]);
+  await assert.rejects(claim(db, A, a, 'x1', a + ':next-0001'), bad(409, 'busy')); await unclaim(db, lose); await assert.rejects(claim(db, A, a, 'x1', a + ':next-0001'), bad(409), 'เริ่มแล้วคืนไม่ได้');
+  await db.query("update eco_ai_calls set at = now() - interval '4 minutes' where id = $1", [lose]); await claim(db, A, a, 'x1', a + ':next-0001');   // ค้าง
+  await db.query("insert into eco_ai_calls (id, account_id, action, model, status, credits, held_usd) values ($1,$2,'fix','m','done',0,0)", [a + ':next-0001', a]); await claim(db, B, b, 'x1', b + ':next-0002');   // จบแล้ว
 });
