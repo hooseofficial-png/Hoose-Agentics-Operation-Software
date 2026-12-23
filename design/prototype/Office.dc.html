@@ -25,17 +25,12 @@ main{animation:pg-fade .36s cubic-bezier(.22,1,.36,1) both}main>*{animation:pg-r
 
 <dc-import name="Top" page="Office" width="1440" full="1" hint-size="100%,69px"></dc-import>
 
-<div id="office-stage" style="position:relative;flex:1;min-height:0;overflow:hidden;background:transparent">
-  <canvas id="office-map" role="img" aria-label="แผนที่ออฟฟิศ: Agents ทำงานในห้องทีม กดที่ห้องหรือ Agent เพื่อดูรายละเอียด" tabindex="0" style="position:absolute;top:0;left:{{railW}};display:block;image-rendering:pixelated;touch-action:none;outline:none"></canvas>
+<div id="office-stage" style="position:relative;flex:1;min-height:0;overflow:hidden;background:#EFE3CF">
+  <canvas id="office-map" role="img" aria-label="แผนที่ออฟฟิศ: Agents ทำงานในห้องทีม กดที่ห้องหรือ Agent เพื่อดูรายละเอียด" tabindex="0" style="position:absolute;top:0;left:0;display:block;image-rendering:pixelated;touch-action:none;outline:none"></canvas>
 
-  <nav aria-label="เมนูออฟฟิศ" style="position:absolute;top:0;bottom:0;left:0;width:{{railW}};z-index:4;box-sizing:border-box;padding:10px 6px;background:#fff;border-right:1px solid #ECECF0;display:flex;flex-direction:column;gap:6px;overflow:auto">
-    <h1 style="margin:0 0 4px;text-align:center;font-size:12px;font-weight:600">ออฟฟิศ</h1>
-    <button type="button" onClick="{{toggleObj}}" aria-expanded="{{objA}}" aria-label="{{objBtn}}" style="flex:none;width:100%;min-height:56px;padding:6px 2px;border:0;border-radius:14px;background:#18181B;color:#fff;font:600 11px/1.25 Inter,'Noto Sans Thai',system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px"><span aria-hidden="true" style="font-size:17px">◎</span><span>Objective</span></button>
-    <button type="button" onClick="{{toggleMenu}}" aria-expanded="{{menuA}}" aria-label="เครื่องมือ" style="flex:none;width:100%;min-height:56px;padding:6px 2px;border:0;border-radius:14px;background:#F4F4F6;color:#18181B;font:600 11px/1.25 Inter,'Noto Sans Thai',system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px"><span aria-hidden="true" style="font-size:17px">⚙</span><span>เครื่องมือ</span></button>
-    <sc-if value="{{editing}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{toggleEdit}}"  aria-label="จัดเสร็จ" style="flex:none;width:100%;min-height:56px;padding:6px 2px;border:0;border-radius:14px;background:#6E56CF;color:#fff;font:600 11px/1.25 Inter,'Noto Sans Thai',system-ui,sans-serif;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px"><span aria-hidden="true" style="font-size:17px">✓</span><span>จัดเสร็จ</span></button></sc-if>
-  </nav>
 
   <div style="position:absolute;top:14px;left:{{colLeft}};right:{{panelGap}};display:flex;flex-direction:column;gap:10px;pointer-events:none">
+    <div style="display:flex;flex-wrap:wrap;gap:8px"><h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0">ออฟฟิศ</h1><span style="pointer-events:auto;display:flex;flex-wrap:wrap;gap:8px"><button type="button" onClick="{{toggleObj}}" aria-expanded="{{objA}}" aria-label="{{objBtn}}" style="min-height:44px;padding:0 18px;border:0;border-radius:999px;background:#18181B;color:#fff;font:600 13px Inter,'Noto Sans Thai',system-ui,sans-serif;cursor:pointer;box-shadow:0 10px 24px -14px rgba(16,16,24,.45)">◎ Objective</button><button type="button" onClick="{{toggleMenu}}" aria-expanded="{{menuA}}" aria-label="เครื่องมือ" style="min-height:44px;padding:0 18px;border:1px solid #E1E1E6;border-radius:999px;background:#fff;color:#18181B;font:600 13px Inter,'Noto Sans Thai',system-ui,sans-serif;cursor:pointer;box-shadow:0 10px 24px -14px rgba(16,16,24,.45)">⚙ เครื่องมือ</button><sc-if value="{{editing}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{toggleEdit}}"  style="min-height:44px;padding:0 18px;border:0;border-radius:999px;background:#6E56CF;color:#fff;font:600 13px Inter,'Noto Sans Thai',system-ui,sans-serif;cursor:pointer;box-shadow:0 10px 24px -14px rgba(16,16,24,.45)">✓ จัดเสร็จ</button></sc-if></span></div>
     <sc-if value="{{objOpen}}" hint-placeholder-val="{{ false }}"><section aria-label="ตั้ง Objective" class="pop8" style="pointer-events:auto;align-self:flex-start;width:420px;max-width:100%;max-height:calc(100vh - 220px);overflow:auto;box-sizing:border-box;border-radius:18px;box-shadow:0 18px 40px -20px rgba(16,16,24,.45)">
       <sc-if value="{{noObj}}" hint-placeholder-val="{{ true }}"><form onSubmit="{{setObj}}" style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;background:#18181B;color:#fff">
           <b style="font-size:15px">Objective วันนี้ · {{objDate}}</b><span style="font-size:12px;color:#C9C9D1">วันนี้ต้องการทำอะไรให้สำเร็จ · คุณตั้ง แล้ว Agents เริ่มวางโครงในแต่ละห้อง รอคุณอนุมัติก่อนรันจริง</span>
@@ -64,7 +59,7 @@ main{animation:pg-fade .36s cubic-bezier(.22,1,.36,1) both}main>*{animation:pg-r
   </div>
 
 
-  <section aria-label="สถานะตอนนี้" style="position:absolute;left:{{colLeft}};bottom:14px;z-index:2;width:320px;max-width:calc(100% - {{colLeft}} - 84px);max-height:38%;overflow:auto;box-sizing:border-box;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid #ECECF0;box-shadow:0 18px 40px -22px rgba(16,16,24,.35);display:flex;flex-direction:column;gap:6px">
+  <section aria-label="สถานะตอนนี้" style="position:absolute;left:{{colLeft}};bottom:14px;z-index:2;width:320px;max-width:calc(100% - 98px);max-height:38%;overflow:auto;box-sizing:border-box;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid #ECECF0;box-shadow:0 18px 40px -22px rgba(16,16,24,.35);display:flex;flex-direction:column;gap:6px">
     <button type="button" onClick="{{toggleLog}}" aria-expanded="{{logA}}" style="display:flex;align-items:center;gap:8px;min-height:28px;padding:0;border:0;background:none;color:#18181B;cursor:pointer;text-align:left;font:600 12px Inter,'Noto Sans Thai',system-ui,sans-serif"><span style="width:8px;height:8px;border-radius:4px;background:#1F9D63;flex:none"></span><span style="flex:1">สถานะตอนนี้</span><span style="color:#6F727A;font-weight:500">{{logT}}</span></button>
     <p role="status" style="margin:0;color:#5E6068;font-size:12px">{{sub}}</p>
     <sc-if value="{{logOpen}}" hint-placeholder-val="{{ true }}"><div aria-live="polite" style="display:flex;flex-direction:column;gap:5px">
@@ -699,7 +694,7 @@ function grid(rooms) {
   for (const it of DECOR) for (let y = it.y; y < it.y + it.h; y++) for (let x = it.x; x < it.x + it.w; x++) g[y][x] = false;
   return g;
 }
-// ของบนทางเดิน: ชั้น Library ทางเข้า เคาน์เตอร์ต้อนรับ บอร์ดปัญหา ต้นไม้
+// ของบนทางเดิน: ชั้น Library เคาน์เตอร์ต้อนรับ บอร์ดปัญหา ต้นไม้
 const DECOR = [{ t: 'shelf', x: 2, y: MH - 4, w: 6, h: 1 }, { t: 'pboard', x: MW - 7, y: MH - 4, w: 5, h: 1 }, { t: 'reception', x: MW / 2 + 3, y: MH - 4, w: 3, h: 1 }, { t: 'bigplant', x: MW / 2 - 4, y: MH - 3, w: 1, h: 1 }, { t: 'bigplant', x: MW / 2 + 3, y: MH - 2, w: 1, h: 1 }, { t: 'vending', x: 10, y: MH - 4, w: 1, h: 1 }, { t: 'bins', x: 12, y: MH - 4, w: 2, h: 1 }, { t: 'lamp', x: MW - 10, y: MH - 4, w: 1, h: 1 }];
 function route(g, a, b) {
   const sx = Math.round(a.x), sy = Math.round(a.y), tx = Math.round(b.x), ty = Math.round(b.y), key = (x, y) => y * MW + x, prev = new Map([[key(sx, sy), -1]]), q = [[sx, sy]];
@@ -808,7 +803,7 @@ class Component extends DCLogic {
   componentDidMount() {
     this.cv = document.getElementById('office-map'); this.stage = document.getElementById('office-stage'); if (!this.cv || !this.stage) return;
     this.ws = Store.cur();
-    const fit = () => { const w = this.stage.clientWidth - (this.stage.clientWidth < 600 ? 60 : 76), h = this.stage.clientHeight, d = devicePixelRatio || 1; this.W = w; this.H = h; this.d = d; this.cv.width = Math.round(w * d); this.cv.height = Math.round(h * d); this.cv.style.width = w + 'px'; this.cv.style.height = h + 'px'; this.zfit = Math.min(w / (MW * T), h / (MH * T)); this.zcover = Math.max(w / (MW * T), h / (MH * T)); if (!this.cam) this.cam = { x: MW * T / 2, y: MH * T * 0.62, z: this.zcover, free: false }; };
+    const fit = () => { const w = this.stage.clientWidth, h = this.stage.clientHeight, d = devicePixelRatio || 1; this.W = w; this.H = h; this.d = d; this.cv.width = Math.round(w * d); this.cv.height = Math.round(h * d); this.cv.style.width = w + 'px'; this.cv.style.height = h + 'px'; this.zfit = Math.min(w / (MW * T), h / (MH * T)); this.zcover = Math.max(w / (MW * T), h / (MH * T)); if (!this.cam) this.cam = { x: MW * T / 2, y: MH * T * 0.62, z: this.zcover, free: false }; };
     fit(); this.ro = new ResizeObserver(fit); this.ro.observe(this.stage);
     addEventListener('contextmenu', this.rc = (e) => { if (e.target !== this.cv) return; e.preventDefault(); e.stopPropagation(); const p = pos(e); this.pts.clear(); this.press = null; const a = this.hit(p), r = this.roomAt(p), board = p.x > MW - 7 && p.x < MW - 2 && p.y > MH - 4.8 && p.y < MH - 2.5; this.setState({ cm: { kind: board ? 'board' : a ? 'agent' : r ? 'room' : 'floor', id: a && !board ? a.key : r?.id ?? '', x: Math.max(8, Math.min(e.clientX, innerWidth - 224)), y: Math.max(8, Math.min(e.clientY, innerHeight - 330)) } }, () => setTimeout(() => document.querySelector('[role="menuitem"]')?.focus(), 30)); }, true);
     addEventListener('pointerdown', this.shut = (e) => { if (this.state.cm && !e.target.closest?.('[role="menu"]')) this.setState({ cm: null }); }, true);
@@ -923,7 +918,7 @@ class Component extends DCLogic {
     // ประชุม: ได้ผลครบจาก Claude แล้วจึงเล่นทีละคนพูด · เปิดหน้าใหม่เห็นทั้งหมดทันที
     if (this.play && mtg?.id === this.play.id && mtg.status === 'decide' && now > (this.turnAt ?? 0)) { this.turnAt = now + 4; const tn = mtg.turns[this.play.n]; if (tn) { const a = this.sim[tn.key]; if (a) { a.sayText = tn.text; a.sayUntil = performance.now() + 3800; } this.play.n++; } else this.play = null; }
     const c = this.cam;
-    if (c) { const hw = this.W / 2 / c.z, hh = this.H / 2 / c.z; c.x = MW * T <= hw * 2 ? MW * T / 2 : Math.max(hw, Math.min(MW * T - hw, c.x)); c.y = MH * T <= hh * 2 ? MH * T / 2 : Math.max(hh, Math.min(MH * T - hh, c.y)); }
+    if (c) { c.x = Math.max(0, Math.min(MW * T, c.x)); c.y = Math.max(0, Math.min(MH * T, c.y)); }
   }
   // ประชุมใหญ่: ทุกฝ่ายส่งตัวแทนอย่างน้อย 1 คนมาห้องประชุม · นำเสนอ ถามตอบ ฝ่ายกฎหมายทักความเสี่ยงได้ · คุณเป็นคนตัดสินใจ
   meeting(tr) { this.startMeet(this.obj()?.text ?? ''); }
@@ -969,8 +964,6 @@ class Component extends DCLogic {
     const key = JSON.stringify(rooms) + this.state.edit; if (this.bgc && this.bgk === key) return this.bgc; this.bgk = key;
     const b = this.bgc ?? (this.bgc = document.createElement('canvas')); b.width = MW * T * 2; b.height = MH * T * 2; const c = b.getContext('2d'); c.setTransform(2, 0, 0, 2, 0, 0); c.imageSmoothingEnabled = false;
     R(c, '#EFE3CF', 0, 0, MW * T, MH * T); for (let y = 0; y < MH * T; y += 10) { R(c, '#E5D6BE', 0, y + 9, MW * T, 1); for (let x = (y / 10 % 2) * 15; x < MW * T; x += 30) R(c, '#E5D6BE', x, y, 1, 10); }
-    R(c, '#4A4466', 0, 0, MW * T, 8); R(c, '#5E587C', 0, 8, MW * T, 4); R(c, '#4A4466', 0, 0, 6, MH * T); R(c, '#4A4466', MW * T - 6, 0, 6, MH * T); R(c, '#4A4466', 0, MH * T - 6, MW * T, 6); R(c, '#EFE3CF', (MW / 2 - 2) * T, MH * T - 6, 4 * T, 6);
-    { const X = (MW / 2 - 2) * T, Y = (MH - 2) * T; R(c, '#C9B3E6', X, Y, 4 * T, 2 * T - 6); R(c, '#E9E1F7', X + 4, Y + 4, 4 * T - 8, 2 * T - 14); }
     for (const r of rooms) {
       const f = furnish(r); floor(c, r);
       R(c, shade(r.color, 0.35), r.x * T, r.y * T, r.w * T, 14); R(c, tint(r.color, 0.55), r.x * T, r.y * T + 10, r.w * T, 4); R(c, 'rgba(255,255,255,.25)', r.x * T, r.y * T, r.w * T, 2);
@@ -986,7 +979,6 @@ class Component extends DCLogic {
     const c = this.cv?.getContext('2d'); if (!c || !this.cam) return; const m = this.map(), rooms = m.rooms, s = this.state, now = performance.now(), cm = this.cam, ob = this.obj();
     c.setTransform(this.d, 0, 0, this.d, 0, 0); c.clearRect(0, 0, this.W, this.H);
     c.setTransform(cm.z * this.d, 0, 0, cm.z * this.d, (this.W / 2 - cm.x * cm.z) * this.d, (this.H / 2 - cm.y * cm.z) * this.d); c.imageSmoothingEnabled = false;
-    c.fillStyle = 'rgba(24,24,30,.10)'; c.beginPath(); c.roundRect(-2, 4, MW * T + 4, MH * T + 2, 14); c.fill();
     c.drawImage(this.bg(rooms), 0, 0, MW * T, MH * T);
     const list = Object.values(this.sim), busyDesk = new Set(list.filter((a) => a.st === 'work' && !a.path.length && a.drop <= 0 && !a.jan).map((a) => a.room + ':' + Math.round(a.seat.x) + ':' + a.seat.y));
     for (const r of rooms) {
@@ -1000,7 +992,7 @@ class Component extends DCLogic {
       if (s.edit || sel) { c.setLineDash(s.edit && !sel ? [6, 4] : []); c.strokeStyle = bad ? '#D93036' : sel ? '#6E56CF' : 'rgba(24,24,27,.35)'; c.lineWidth = sel ? 3 : 1.5; c.strokeRect(r.x * T + 1, r.y * T + 1, r.w * T - 2, r.h * T - 2); c.setLineDash([]); if (s.edit) { c.fillStyle = sel ? '#6E56CF' : 'rgba(24,24,27,.45)'; c.fillRect((r.x + r.w) * T - 12, (r.y + r.h) * T - 12, 10, 10); } }
     }
     const pn = this.problems().length; item(c, { t: 'pboard', x: MW - 7, y: MH - 4, w: 5, h: 1, n: pn }); pill(c, (MW - 4.5) * T, (MH - 4) * T - 14, 'บอร์ดปัญหา · ' + pn, pn ? '#D93036' : '#18181B', '#fff');
-    pill(c, 5 * T, (MH - 4) * T - 16, 'Library', '#18181B', '#fff'); pill(c, (MW / 2) * T, MH * T - 16, 'ทางเข้า', '#fff', '#5E6068');
+    pill(c, 5 * T, (MH - 4) * T - 16, 'Library', '#18181B', '#fff');
     const ents = list.map((a) => ({ a, y: a.y })).sort((x, y) => x.y - y.y);
     for (const e of ents) {
       const a = e.a; if (a.wait0 > 0) continue;
@@ -1133,7 +1125,7 @@ class Component extends DCLogic {
       presets: PRESET.filter(([nm]) => !m.rooms.some((r) => r.name === nm)).map(([nm, c]) => ({ t: nm, dot: c, go: () => this.addRoom('team', nm, c) })),
       addCustom: (e) => { e.preventDefault(); const nm = (new FormData(e.target).get('tn') ?? '').toString().trim(); if (nm) this.addRoom('team', nm.slice(0, 30)); },
       addMeet: () => this.addRoom('meet'), addTable: () => this.addRoom('table'),
-      panelGap: s.panel ? '410px' : '130px', railW: typeof innerWidth !== 'undefined' && innerWidth < 600 ? '60px' : '76px', colLeft: typeof innerWidth !== 'undefined' && innerWidth < 600 ? '68px' : '88px', toggleRight: '14px',
+      panelGap: s.panel ? '410px' : '130px', colLeft: '14px', toggleRight: '14px',
       panel: s.panel, panelOff: !s.panel, panelA: s.panel ? 'true' : 'false', panelT: s.panel ? 'ซ่อนแผง ›' : '‹ แผง', togglePanel: () => this.setState({ panel: !s.panel }), logOpen: s.logOpen, logA: s.logOpen ? 'true' : 'false', logT: s.logOpen ? 'ย่อ ▾' : 'ดู ▴', toggleLog: () => this.setState({ logOpen: !s.logOpen }),
       zin: () => this.zoom(1.2), zout: () => this.zoom(1 / 1.2), zfit: () => { this.cam.z = this.zfit; this.cam.free = true; this.cam.x = MW * T / 2; this.cam.y = MH * T / 2; },
       toggleTags: () => this.setState({ tags: !s.tags }), tagsOn: s.tags ? 'true' : 'false', tagsT: s.tags ? 'ซ่อนชื่อ' : 'แสดงชื่อ',
