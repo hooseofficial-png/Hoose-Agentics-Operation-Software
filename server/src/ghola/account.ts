@@ -63,7 +63,9 @@ export async function claim(db: Pool, id: string, t: unknown) {
   if (typeof t !== 'string' || !TOK.test(t)) throw new Err(410, 'claim', 'รหัสรับสิทธิ์ไม่ถูกต้องหรือใช้ไปแล้ว');
   return tx(db, async (c) => {
     if (!(await c.query('select 1 from qs_users where id = $1 and verified_at is not null for update', [id])).rowCount) throw new Err(403, 'verify', 'ยืนยันอีเมลก่อนรับสิทธิ์');
-    const old = (await c.query('update qs_claims set used_at = now(), used_by = $2 where token_hash = $1 and used_at is null and expires_at > now() returning account_id', [sha(t), id])).rows[0]?.account_id; if (!old) throw new Err(410, 'claim', 'รหัสรับสิทธิ์ไม่ถูกต้องหรือใช้ไปแล้ว');
+    // Use the same transaction lock as gh_migrate.load: a claim and import cannot overlap.
+    await c.query("select pg_advisory_xact_lock(hashtext('gh_migrate'))");
+    const old = (await c.query('update qs_claims as candidate set used_at = now(), used_by = $2 where candidate.token_hash = $1 and candidate.used_at is null and candidate.expires_at > now() and not exists (select 1 from qs_claims used where used.account_id = candidate.account_id and used.used_at is not null) returning candidate.account_id', [sha(t), id])).rows[0]?.account_id; if (!old) throw new Err(410, 'claim', 'รหัสรับสิทธิ์ไม่ถูกต้องหรือใช้ไปแล้ว');
     if (old === id) return { agents: 0 };
     // บัญชีที่มีเจ้าของล็อกอินอยู่แล้ว ห้ามโอนออก
     if ((await c.query('select 1 from qs_users where id = $1', [old])).rowCount) throw new Err(409, 'owned', 'บัญชีนี้มีเจ้าของแล้ว');
