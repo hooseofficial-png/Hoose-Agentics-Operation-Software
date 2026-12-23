@@ -32,3 +32,13 @@ test('ค้น → ทิ้ง → กู้ → รีเฟรช: ได้
   }
   assert.doesNotMatch(html, /toss\('asset', a\)(?!;? *Store\.set\(\(w\) => \(\{ assets: w\.assets\.filter\(\(y\) => y\?\.id)/);
 });
+
+test('ค้นชื่อไฟล์ของผลงาน Office เจอ · พิมพ์คำค้นที่ชิ้นที่เลือกไม่ตรง แผงรายละเอียดต้องปิด', () => {
+  const office = row({ name: 'เปิดร้านเช้า · Operations', body: [{ t: 'daily-checklist.md', p: '- เปิดไฟ', who: 'Ops' }] });
+  assert.ok(hit(office, 'daily-checklist.md')); assert.ok(hit(office, 'operations'));
+  const src = html.match(/find: (\(e\) => \{.*?\}\); \}),/)![1];
+  const run = (x: unknown, value: string) => { let state: any; new Function('x', 'hit', 'return ' + src).call({ setState: (s: any) => { state = s; } }, x, hit)({ target: { value } }); return state; };
+  assert.deepEqual(run(office, 'Daily-Check '), { q: 'Daily-Check ' });
+  assert.deepEqual(run(office, 'ไม่มีคำนี้'), { q: 'ไม่มีคำนี้', sel: null, ask: false });
+  assert.deepEqual(run(undefined, 'ไม่มีคำนี้'), { q: 'ไม่มีคำนี้' });
+});
