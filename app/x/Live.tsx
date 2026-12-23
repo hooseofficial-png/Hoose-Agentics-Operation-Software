@@ -6,7 +6,7 @@ const F = "Inter,'Noto Sans Thai',system-ui,sans-serif";
 const store = () => (window as any).__hooseEco4;
 const secs = (t?: string) => t ? Math.max(0, Math.round((Date.now() - new Date(t).getTime()) / 1000)) : null;
 const ago = (t?: string) => { const s = secs(t); if (s == null) return 'ยังไม่มีข้อมูลเข้า'; return s < 5 ? 'เมื่อกี้' : s < 60 ? s + ' วินาทีก่อน' : s < 3600 ? Math.floor(s / 60) + ' นาทีก่อน' : s < 86400 ? Math.floor(s / 3600) + ' ชม.ก่อน' : Math.floor(s / 86400) + ' วันก่อน'; };
-const ACT: Record<string, string> = { ask: 'ตอบคำถาม', act: 'วางขั้นตอน', think: 'คิดตาม Process', agent: 'สร้าง Agent', deliver: 'ทำผลงาน', deliver_ref: 'ทำผลงานจากไฟล์', fix: 'แก้ผลงาน', pool: 'ผสม Pool', team: 'ประชุมทีม', train: 'เทรน Agent', client_sum: 'สรุปลูกค้า', create: 'สร้างของใหม่', refine: 'ปรับของเดิม' };
+const ACT: Record<string, string> = { ask: 'ตอบคำถาม', act: 'วางขั้นตอน', think: 'คิดตาม Process', agent: 'สร้าง Agent', deliver: 'ทำผลงาน', deliver_ref: 'ทำผลงานจากไฟล์', fix: 'แก้ผลงาน', pool: 'ผสม Pool', team: 'ประชุมทีม', train: 'เทรน Agent', client_sum: 'สรุปลูกค้า', create: 'สร้างของใหม่', refine: 'ปรับของเดิม', brief: 'วางโครงห้อง', run: 'รันงานของห้อง', meet: 'ประชุมทุกฝ่าย' };
 export function LiveBoard() {
   const [d, setD] = useState<any>(null), [on, setOn] = useState(false), [, tick] = useState(0), [ws, setWs] = useState(() => store()?.cur?.() ?? ''), [flash, setFlash] = useState<Record<string, number>>({});
   const seen = useRef<Record<string, string>>({}), first = useRef(true);

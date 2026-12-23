@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<title>Sandbox material</title>
+<title>ผลงานล่าสุด</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="./mascot.css">
 </head>
@@ -23,7 +23,9 @@ button,label,select{-webkit-tap-highlight-color:transparent}
 @media (prefers-reduced-motion:reduce){.pop8,.dash8{animation:none}}
 </style>
 </helmet>
-<section aria-label="Sandbox material" style="color:#18181B;font:13px/1.45 Inter,'Noto Sans Thai',system-ui,sans-serif;display:flex;flex-wrap:wrap;align-items:center;gap:8px"><h2 style="margin:0 6px 0 0;font-size:14px;font-weight:600">Sandbox material</h2><sc-for list="{{live}}" as="x" hint-placeholder-count="2"><a href="{{x.href}}" onClick="{{x.open}}" style="min-height:36px;box-sizing:border-box;padding:4px 14px 4px 6px;border:1px solid #ECECF0;border-radius:999px;background:#fff;color:#18181B;font-weight:500;display:flex;align-items:center;gap:8px"><span style="flex:none;display:block;width:24px;height:24px"><sc-if value="{{x.v.face}}" hint-placeholder-val="{{ true }}"><dc-import name="Mascot" app="{{x.v.app}}" tint="{{x.v.tint}}" mood="{{x.v.mood}}" gear="{{x.v.gear}}" play="hover" size="24px" radius="8px" hint-size="24px,24px"></dc-import></sc-if><sc-if value="{{x.v.ic}}" hint-placeholder-val="{{ false }}"><span style="width:24px;height:24px;border-radius:8px;background:#F4F4F7;color:#3A3D44;display:flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none;display:block"><path d="{{x.v.d}}"></path></svg></span></sc-if></span>{{x.name}}<span style="width:7px;height:7px;border-radius:4px;background:#1F9D63"></span></a></sc-for><sc-if value="{{none}}" hint-placeholder-val="{{ false }}"><span style="color:#6F727A">ยังไม่มีชิ้นที่ใช้จริง</span></sc-if><a href="Library.dc.html" style="min-height:36px;padding:0 6px;font-weight:500;display:flex;align-items:center">Library</a></section>
+<section aria-label="ผลงานล่าสุด" style="color:#18181B;font:13px/1.45 Inter,'Noto Sans Thai',system-ui,sans-serif"><div style="display:flex;align-items:baseline;gap:10px;margin-bottom:12px"><h2 style="margin:0;flex:1;font-size:16px;font-weight:600">ผลงานล่าสุด</h2><a href="Library.dc.html" style="font-weight:500">เปิด Library</a></div>
+<sc-if value="{{none}}" hint-placeholder-val="{{ false }}"><p style="margin:0;padding:18px 20px;border:1px solid #ECECF0;border-radius:20px;background:#fff;box-shadow:0 1px 2px rgba(16,16,24,.04);color:#6F727A">ยังไม่มีผลงาน · อนุมัติงานของห้องในออฟฟิศ แล้วผลงานจะมาอยู่ที่นี่</p></sc-if>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px"><sc-for list="{{live}}" as="x" hint-placeholder-count="3"><a href="{{x.href}}" onClick="{{x.open}}" class="row8" style="border:1px solid #ECECF0;border-radius:20px;background:#fff;box-shadow:0 1px 2px rgba(16,16,24,.04);min-width:0;padding:14px 16px;color:#18181B;display:flex;flex-direction:column;gap:6px"><span style="display:flex;align-items:center;gap:8px;font-size:12px;color:#6F727A"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{x.from}}</span><span style="color:{{x.stc}};font-weight:500">{{x.st}}</span></span><b style="font-weight:600;font-size:14px;overflow-wrap:anywhere">{{x.name}}</b><span style="color:#5E6068;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{x.text}}</span></a></sc-for></div></section>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1216,"height":40}}'>
 const ICO = {"think": "M5.500 10.500C4 9.500 3.200 8.200 3.200 6.500a4.800 4.800 0 0 1 9.600 0c0 1.700-.8 3-2.300 4v1.500h-5ZM6.200 14h3.600", "send": "M8 13.5v-11M3.500 7L8 2.500 12.500 7", "plus": "M8 3v10M3 8h10", "mail": "M2 3.500h12v9H2ZM2.500 4L8 8.500 13.500 4", "play": "M5 3l8 5-8 5Z", "clock": "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2ZM8 5v3.2l2 1.3", "hook": "M6 3H3v10h3M10 3h3v10h-3M6 8h4", "chat": "M2.5 3h11v8H7l-3 2.5V11H2.5Z", "check": "M8 2l5.5 6L8 14 2.5 8Z", "human": "M8 8a2.7 2.7 0 1 0 0-5.4A2.7 2.7 0 0 0 8 8ZM3 14c.4-2.8 2.4-4 5-4s4.6 1.2 5 4", "sub": "M8 2l6 3-6 3-6-3ZM2 8l6 3 6-3M2 11l6 3 6-3", "flow": "M2 5.5h4v5H2ZM10 2h4v4h-4ZM10 10h4v4h-4ZM6 8h2V4h2M8 8v4h2", "doc": "M4 1.5h5.5l3 3v10H4ZM6 8h4.5M6 11h4.5", "prompt": "M3 4l4 4-4 4M8.5 12H13", "folder": "M1.5 3.5h5l1.5 2h6.5v8h-13Z", "chart": "M2.5 13.5h11M4 11V8M8 11V3.5M12 11V6", "film": "M2 3h12v10H2ZM6.5 6v4l3-2Z", "gear": "M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M12.6 3.4l-1.4 1.4M4.8 11.2l-1.4 1.4", "box": "M2.5 3.5h11v9h-11Z", "link": "M6.5 9.5l3-3M7 4.5l1.5-1.5a3 3 0 0 1 4.5 4.5L11.500 9M9 11.500L7.500 13a3 3 0 0 1-4.500-4.500L4.500 7", "grip": "M6 4v.01M10 4v.01M6 8v.01M10 8v.01M6 12v.01M10 12v.01"};
@@ -487,12 +489,13 @@ function guardScan() {
   return { odd: out, ses, away: ses.filter((x) => !x.me).length };
 }
 const inside = (el, e) => { if (!el) return false; const r = el.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; };
+const plainText = (t) => String(Array.isArray(t) ? t.join(' ') : t ?? '').slice(0, 600).replace(/```[\s\S]*?(```|$)/g, ' ').replace(/^\s*\|?[\s:|-]+\|?\s*$/gm, ' ').replace(/[#*_`|>]+/g, ' ').replace(/- \[[ xX]\] /g, ' ').replace(/\s+/g, ' ').trim();
 class Component extends DCLogic {
-  componentDidMount() { this.unsub = Store.on(() => this.forceUpdate()); }
-  componentWillUnmount() { this.unsub?.(); }
+  componentDidMount() { this.unsub = Store.on(() => this.forceUpdate()); this.t = setInterval(() => this.forceUpdate(), 60000); }
+  componentWillUnmount() { this.unsub?.(); clearInterval(this.t); }
   renderVals() {
-    const v = Store.get(), live = [...v.assets.filter((a) => a.live).map((a) => ({ name: a.name, v: pic(a), href: a.kind === 'agent' ? 'Data.dc.html' : 'Library.dc.html', open: () => jump(a.kind === 'agent' ? 'data' : 'lib', a.kind === 'agent' ? 'a:' + a.id : a.id) })), ...Object.values(v.flows).filter((f) => !f.parent && f.on).map((f) => ({ name: f.name, v: icon(ICO.sub), href: 'Structure.dc.html', open: () => jump('exec', f.id) }))];
-    return { none: !live.length, live };
+    const v = Store.get(), work = v.assets.filter((a) => !a.mod && a.kind !== 'agent' && (a.body?.length || a.ai === 'run' || a.ai === 'fail')).sort((a, b) => (b.live ? 1 : 0) - (a.live ? 1 : 0) || (b.at ?? 0) - (a.at ?? 0)).slice(0, 6);
+    return { none: !work.length, live: work.map((a) => { const st = a.ai === 'run' ? ['กำลังเขียน', '#6E56CF'] : a.ai === 'fail' ? ['ไม่สำเร็จ', '#D93036'] : a.live ? ['ใช้จริงอยู่', '#1B7F51'] : [a.at ? ago(a.at) : '', '#6F727A']; return { id: a.id, name: a.name, from: (KIND[a.kind] ?? KIND.file)[0] + (a.client ? ' · ' + a.client : '') + ' · ' + (a.from ?? ''), st: st[0], stc: st[1], text: a.ai === 'fail' ? a.err ?? '' : plainText(a.body?.[0]?.p) || a.prompt || '', href: 'Library.dc.html', open: () => jump('lib', a.id) }; }) };
   }
 }
 </script>
