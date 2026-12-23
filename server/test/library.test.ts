@@ -32,3 +32,19 @@ test('ค้น → ทิ้ง → กู้ → รีเฟรช: ได้
   }
   assert.doesNotMatch(html, /toss\('asset', a\)(?!;? *Store\.set\(\(w\) => \(\{ assets: w\.assets\.filter\(\(y\) => y\?\.id)/);
 });
+
+test('ค้นชื่อไฟล์ของผลงาน Office เจอ · พิมพ์คำค้นที่ชิ้นที่เลือกไม่ตรง แผงรายละเอียดต้องปิด', () => {
+  const office = row({ name: 'เปิดร้านเช้า · Operations', body: [{ t: 'daily-checklist.md', p: '- เปิดไฟ', who: 'Ops' }] });
+  assert.ok(hit(office, 'daily-checklist.md')); assert.ok(hit(office, 'operations'));
+  const src = html.match(/find: (\(e\) => \{.*?\}\); \}),/)![1];
+  const run = (x: unknown, value: string) => { let state: any, left = 0; new Function('x', 'hit', 'leftPage', 'return ' + src).call({ setState: (s: any) => { state = s; } }, x, hit, () => left++)({ target: { value } }); return { state, left }; };
+  assert.deepEqual(run(office, 'Daily-Check '), { state: { q: 'Daily-Check ' }, left: 0 });
+  assert.deepEqual(run(office, 'ไม่มีคำนี้'), { state: { q: 'ไม่มีคำนี้', sel: null, ask: false, h: null }, left: 1 });
+  assert.deepEqual(run(undefined, 'ไม่มีคำนี้'), { state: { q: 'ไม่มีคำนี้' }, left: 0 });
+});
+
+test('ปิดแผงเพราะค้นไม่ตรงแล้ว ลิงก์ภายในเดิมต้องไม่เปิดแผงซ้ำตอนกลับมาหน้า', () => {
+  let v: any = { go: null }; const Store = { get: () => v, set: (f: any) => { v = { ...v, ...f(v) }; } };
+  const { jump, arrived, leftPage } = new Function('Store', ['jump', 'arrived', 'leftPage'].map(line).join('\n') + '\nreturn { jump, arrived, leftPage };')(Store);
+  jump('lib', 'a1'); assert.equal(arrived({}, 'lib').id, 'a1'); assert.equal(arrived({}, 'lib').id, 'a1'); leftPage('lib'); assert.equal(arrived({}, 'lib'), null);
+});
