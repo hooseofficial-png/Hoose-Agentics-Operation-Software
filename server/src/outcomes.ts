@@ -33,7 +33,7 @@ export async function keep(pool: Pool, q: { at: Space; me: string; request: stri
     const old = o && (await c.query('select round, body from eco_outcome_rounds where outcome_id = $1 order by round desc limit 1', [o.id])).rows[0], base = q.action === 'fix' ? before(a, q.work) : null;
     const body: Body = base ? { ...base, client: base.client || old?.body?.client || '', missing: old?.body?.missing ?? [], ...(old?.body?.decide ? { decide: old.body.decide } : {}), sections: patch(base.sections, data.changes, (s) => sect(s, a.parts)) } : first(a, data);
     if (!body.sections.length) { await c.query('rollback'); return null; }
-    const name = (a.name || body.name || 'ผลงานจาก Sandbox').slice(0, 120), client = body.client.trim() ? (await c.query('select id from eco_clients where workspace_id = $1 and lower(name) = lower($2)', [at.id, body.client.trim()])).rows[0]?.id ?? null : null;
+    const name = (a.name || body.name || 'ผลงานไม่มีชื่อ').slice(0, 120), client = body.client.trim() ? (await c.query('select id from eco_clients where workspace_id = $1 and lower(name) = lower($2)', [at.id, body.client.trim()])).rows[0]?.id ?? null : null;
     if (!o) o = (await c.query('insert into eco_outcomes (workspace_id, client_id, kind, name, created_by, asset_id) values ($1,$2,$3,$4,$5,$6) returning id', [at.id, client, a.kind, name, me, a.id])).rows[0];
     let n = old?.round ?? 0; const put = (why: string, b: Body, r: string | null) => c.query('insert into eco_outcome_rounds (outcome_id, round, why, body, request_id, account_id) values ($1,$2,$3,$4,$5,$6)', [o.id, ++n, why, JSON.stringify(b), r, r ? me : null]);
     // ผลงานที่สร้างก่อนมี 017: เก็บของเดิมไว้เป็นรอบแรกก่อน แล้วค่อยเก็บรอบที่แก้

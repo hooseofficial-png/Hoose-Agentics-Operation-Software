@@ -51,7 +51,7 @@ const KIND = { agent: ['Agent', ''], flow: ['Workflow', ICO.flow], prompt: ['ช
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 // Names, prompts and layouts are kept in this browser only. File contents are never stored.
 // One workspace = one company. Each has its own agents, data, executions, people and chat.
-const PAGES = { Main: 'Overview', Sandbox: 'Sandbox', Structure: 'โครงสร้าง', Data: 'Agents', Library: 'Library', Problems: 'ปัญหา', Jobs: 'My jobs', Account: 'ตั้งค่าบัญชี', ApiKeys: 'API Keys', Connect: 'เชื่อมแอป', Collection: 'Agents Collection' };
+const PAGES = { Main: 'Overview', Sandbox: 'Library', Structure: 'โครงสร้าง', Data: 'Agents', Library: 'Library', Problems: 'ปัญหา', Jobs: 'My jobs', Account: 'ตั้งค่าบัญชี', ApiKeys: 'API Keys', Connect: 'เชื่อมแอป', Collection: 'Agents Collection' };
 const Store = window.__hooseEco4 ?? (window.__hooseEco4 = (() => {
   const KEY = 'hoose-eco-v3', subs = new Set();
   const HELLO = { me: false, text: 'พิมพ์สิ่งที่อยากได้ ฉันจะเปิดหน้า ค้นหา หรือสร้างให้' };
@@ -90,7 +90,7 @@ const freeTint = () => { const used = Store.get().assets.filter((a) => a.kind ==
 const BASE = TEAM.flatMap((g) => g.duties.map((d) => ({ key: d.id, name: d.name, th: d.th, can: d.can, app: g.id, gear: d.gear, tint: '', group: g.name, own: false, gen: 0 }))).concat({ key: 'janitor', name: 'Janitor', th: 'เก็บกวาดไฟล์ขยะที่ค้างเกิน 2 วัน', can: ['ลบของในถังที่ค้างเกิน 2 วัน', 'ย้ายไฟล์ที่ไม่มีใครใช้ลงถัง'], app: 'siite', gear: '', tint: '#5B6B8C', group: 'Software mod', soft: true, own: false, gen: 0 }, { key: 'guard', name: 'Security guard', th: 'เดินตรวจทุกหน้า ล็อกกล่อง และเฝ้าการเข้าบัญชี', can: ['ล็อกกล่องด้วย Passcode 4 หน้า', 'หาไฟล์และข้อความน่าสงสัย', 'ดูอุปกรณ์ที่เข้าบัญชี'], app: 'siite', gear: '', tint: '#D93036', group: 'Software mod', soft: true, own: false, gen: 0 });
 // Software mods: helpers that live on the screen (Janitor, Security guard). Inactive until turned on in Agents, never put in teams.
 const SOFT = new Set(['janitor', 'guard']);
-const mine = () => Store.get().assets.filter((a) => a.kind === 'agent' && !(a.job === 'make' && a.ai && a.ai !== 'done')).map((a) => ({ key: 'a:' + a.id, id: a.id, name: a.name, th: a.duty || 'สร้างเอง', can: a.can ?? [], app: a.app ?? 'siite', gear: a.gear ?? '', tint: a.tint || '#A7ACB8', group: a.mod ? 'Mod' : 'จาก Sandbox', own: true, mod: !!a.mod, gen: a.gen ?? 1, asset: a }));
+const mine = () => Store.get().assets.filter((a) => a.kind === 'agent' && !(a.job === 'make' && a.ai && a.ai !== 'done')).map((a) => ({ key: 'a:' + a.id, id: a.id, name: a.name, th: a.duty || 'สร้างเอง', can: a.can ?? [], app: a.app ?? 'siite', gear: a.gear ?? '', tint: a.tint || '#A7ACB8', group: a.mod ? 'Mod' : 'สร้างเอง', own: true, mod: !!a.mod, gen: a.gen ?? 1, asset: a }));
 const crewAll = () => [...mine(), ...BASE];
 const people = () => crewAll().filter((p) => !SOFT.has(p.key) && !isOff(p.key));
 const who = (key) => crewAll().find((p) => p.key === key);
@@ -109,7 +109,7 @@ function compile(a) {
   if (a.extra?.length) out.push('', '# ข้อกำหนดเพิ่มเติม', ...a.extra.map((x) => '- ' + x));
   if (a.client) out.push('', '# ลูกค้า', a.client);
   if (a.refs?.length) { out.push('', '# ใช้ร่วมกับ'); a.refs.forEach((x) => out.push('- ' + (x.n ? 'REF ' + x.n + ': ' : '') + x.name)); }
-  if (a.body?.length) { out.push('', a.kind === 'deck' ? '# สไลด์' : '# โครงเอกสาร'); a.body.forEach((x, i) => out.push((i + 1) + '. ' + x.t + (x.p ? ': ' + x.p : '') + (x.ref ? ' (' + x.ref + ')' : ''))); } else if (a.ai && a.ai !== 'done') out.push('', a.ai === 'run' ? 'Claude กำลังเขียนชิ้นนี้' : 'ยังไม่สำเร็จ: ' + (a.err ?? '') + ' · เปิดใน Sandbox เพื่อลองใหม่'); else if (FORM[a.kind]) { out.push('', '# โครงเอกสาร'); FORM[a.kind].forEach((t, i) => out.push(t.startsWith('(') ? t : (i + 1) + '. ' + t + ': ______')); }
+  if (a.body?.length) { out.push('', a.kind === 'deck' ? '# สไลด์' : '# โครงเอกสาร'); a.body.forEach((x, i) => out.push((i + 1) + '. ' + x.t + (x.p ? ': ' + x.p : '') + (x.ref ? ' (' + x.ref + ')' : ''))); } else if (a.ai && a.ai !== 'done') out.push('', a.ai === 'run' ? 'Claude กำลังเขียนชิ้นนี้' : 'ยังไม่สำเร็จ: ' + (a.err ?? '') + ''); else if (FORM[a.kind]) { out.push('', '# โครงเอกสาร'); FORM[a.kind].forEach((t, i) => out.push(t.startsWith('(') ? t : (i + 1) + '. ' + t + ': ______')); }
   if (parts.length) { out.push('', a.kind === 'flow' ? '# ขั้นตอน' : FORM[a.kind] ? '# เขียนแบบใคร' : '# ความสามารถที่ใช้'); parts.forEach((p, i) => { const w = who(p.key); out.push((i + 1) + '. ' + p.name + (w ? ' — ' + w.can.join(', ') : '')); (p.note || '').split('\n').filter((x) => x.trim()).forEach((x) => out.push('   ' + x.trim())); }); }
   if (refs.length) { out.push('', '# ข้อมูลอ้างอิง'); refs.forEach((d) => out.push('- ' + d.name + (d.text ? ': ' + d.text : ''))); }
   return out.join('\n');
@@ -493,10 +493,10 @@ if (!window.__gdFaces2) { window.__gdFaces2 = setInterval(() => { document.query
 const joinOf = (v) => v.join ?? '';
 const newJoin = () => Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
 // What the guard looks for: things that do not belong, and sign-ins from somewhere else.
-const GPAGES = ['Main', 'Sandbox', 'Structure', 'Data', 'Library', 'Problems', 'Jobs', 'Account'], GPAGE = { Main: 'Overview', Sandbox: 'Sandbox', Structure: 'โครงสร้าง', Data: 'Agents', Library: 'Library', Problems: 'ปัญหา', Jobs: 'My jobs', Account: 'ตั้งค่าบัญชี' };
+const GPAGES = ['Main', 'Structure', 'Data', 'Library', 'Problems', 'Jobs', 'Account'], GPAGE = { Main: 'Overview', Sandbox: 'Library', Structure: 'โครงสร้าง', Data: 'Agents', Library: 'Library', Problems: 'ปัญหา', Jobs: 'My jobs', Account: 'ตั้งค่าบัญชี' };
 function guardScan() {
   const v = Store.get(), bad = /ignore (all|previous)|disregard|ส่ง\s*(key|รหัส|token)|api[_ -]?key\s*[:=]|<script|eval\(|curl\s.+\|\s*sh/i, out = [];
-  (v.sources ?? []).forEach((x) => { if (/\.(exe|bat|cmd|sh|scr|apk|msi|js)$/i.test(x.name)) out.push({ t: 'ไฟล์ที่รันได้: ' + x.name, d: 'อยู่ในไฟล์และข้อมูล', page: 'Sandbox' }); else if (bad.test((x.text ?? '') + ' ' + x.name)) out.push({ t: 'ข้อความน่าสงสัยใน ' + x.name, d: 'อาจสั่งให้ AI ทำสิ่งที่คุณไม่ได้ขอ', page: 'Sandbox' }); });
+  (v.sources ?? []).forEach((x) => { if (/\.(exe|bat|cmd|sh|scr|apk|msi|js)$/i.test(x.name)) out.push({ t: 'ไฟล์ที่รันได้: ' + x.name, d: 'อยู่ในไฟล์และข้อมูล', page: 'Library' }); else if (bad.test((x.text ?? '') + ' ' + x.name)) out.push({ t: 'ข้อความน่าสงสัยใน ' + x.name, d: 'อาจสั่งให้ AI ทำสิ่งที่คุณไม่ได้ขอ', page: 'Library' }); });
   v.assets.filter((a) => a.mod).forEach((a) => { if (a.off || bad.test((a.prompt ?? '') + JSON.stringify(a.mod ?? {}))) out.push({ t: 'Mod จากคนนอก: ' + a.name, d: a.off ? 'ติดตั้งแบบปิดไว้เพราะน่าสงสัย' : 'มีคำสั่งน่าสงสัย', page: 'Data' }); });
   v.members.filter((m) => m.pending && !/@hooseofficial\.site$/i.test(m.mail ?? '')).forEach((m) => out.push({ t: 'คำเชิญรอตอบ: ' + m.name, d: 'อีเมลนอกบริษัท', page: 'Structure' }));
   let g = {}; try { g = JSON.parse(localStorage.getItem('page:hoose-guard')) ?? {}; } catch (e) {} Object.entries(g.found ?? {}).forEach(([pg, n]) => { if (n) out.push({ t: 'ข้อมูลลับเปิดให้เห็น ' + n + ' จุด', d: 'ยามเดินผ่านหน้า ' + (GPAGE[pg] ?? pg), page: pg }); });
@@ -510,7 +510,7 @@ function mask(text) {
   const out = text.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, hide).replace(/\d(?:[ -]?\d){12,15}/g, hide).replace(/(?:\+66|0)[ -]?\d(?:[ -]?\d){7,8}/g, hide);
   return { out, n };
 }
-const TO = [['Connect', /claude ?code|เชื่อมโปรเจกต์/i], ['Account', /สิทธิ์|อนุญาต|permission/i], ['Jobs', /my ?jobs?|งานของฉัน|รอตอบ|รอฉัน|ต้องตัดสินใจ/i], ['Connect', /api ?key|คีย์/i], ['Account', /ตั้งค่า|บัญชี|account|setting/i], ['Problems', /ปัญหา|problem/i], ['Library', /library|ไลบรารี|คลัง/i], ['Structure', /โครงสร้าง|execution|process|ผังงาน/i], ['Data', /ข้อมูล|\bdata\b|\bagents\b|import|นำเข้า/i], ['Sandbox', /sandbox|แซนด์บ็อกซ์/i], ['Connect', /เชื่อมแอป|connect|integration/i], ['Main', /overview|หน้าแรก|ภาพรวม/i]];
+const TO = [['Connect', /claude ?code|เชื่อมโปรเจกต์/i], ['Account', /สิทธิ์|อนุญาต|permission/i], ['Jobs', /my ?jobs?|งานของฉัน|รอตอบ|รอฉัน|ต้องตัดสินใจ/i], ['Connect', /api ?key|คีย์/i], ['Account', /ตั้งค่า|บัญชี|account|setting/i], ['Problems', /ปัญหา|problem/i], ['Library', /library|ไลบรารี|คลัง/i], ['Structure', /โครงสร้าง|execution|process|ผังงาน/i], ['Data', /ข้อมูล|\bdata\b|\bagents\b|import|นำเข้า/i], ['Connect', /เชื่อมแอป|connect|integration/i], ['Main', /overview|หน้าแรก|ภาพรวม/i]];
 let serial = 0;
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = { text: '', cur: null, ring: false, busy: false }; this.root = (el) => { this.el = el; }; this.log = (el) => { this.box = el; }; this.cur = (el) => { this.arrow = el; }; this.ts = []; this.fid = 'cp-text-' + ++serial; }
@@ -551,10 +551,9 @@ class Component extends DCLogic {
   items() { const v = Store.get(); return [...Object.values(v.teams).map((t) => ({ name: t.name, go: () => jump('team', t.id), to: ['Structure', '[data-pilot="squad"]'], team: t })), ...Object.values(v.flows).map((f) => ({ name: f.name, go: () => jump('exec', f.id), to: ['Structure', 'input[aria-label="ชื่อผัง"]'], f })), ...people().map((p) => ({ name: p.name, go: () => jump('data', p.key), to: ['Data', '#ag-prompt'], p })), ...v.assets.filter((a) => a.kind !== 'agent').map((a) => ({ name: a.name, go: () => jump('lib', a.id), to: ['Library', 'aside input'] }))]; }
   match(text) { const t = text.toLowerCase(), all = this.items().filter((x) => x.name.length > 2); return all.filter((x) => t.includes(x.name.toLowerCase())).sort((a, b) => b.name.length - a.name.length)[0]; }
   make(kind, text) {
-    if (kind !== 'exec' && !plan().make) return { stop: true, say: GATE.make, acts: [{ t: 'ดูแพ็กเกจ', do: 'go', page: 'Account' }] }; if (kind === 'exec' && !spend('think', this.page)) return { stop: true, say: GATE.credit };
-    if (kind === 'exec') { const g = toFlow(text), id = addFlow(title(text), g); jump('exec', id); const f = Store.get().flows[id]; return { say: 'อ่านแล้วเป็น Process\nสร้าง “' + f.name + '” ' + (g.nodes.length) + ' ขั้น ' + (g.agents.length ? 'ให้ ' + g.agents.map((k) => who(k).name).join(', ') + ' คิดตามนี้ · ' : '') + 'มีจุดรออนุมัติก่อนจบ', acts: [{ t: 'เปลี่ยนเป็น Agent', do: 'flip', id, text, kind }, { t: 'เอาออก', do: 'undo', id, kind }], go: ['Structure', '[data-node]', 'สร้างไว้ที่นี่'] }; }
-    const id = newId(), name = title(text), k = skills(text).slice(0, 3); Store.set(() => ({ lab: { id, kind, text, name, keys: k.length ? k : ['personal'], t: Date.now() } }));
-    return { say: 'อ่านแล้วเป็น ' + { agent: 'Agent', flow: 'Workflow' }[kind] + '\nกำลังสร้าง “' + name + '” จาก ' + (k.length ? k : ['personal']).map((x) => who(x).name).join(', ') + ' ใน Sandbox', acts: [{ t: 'เปลี่ยนเป็น Process', do: 'flip', id, text, kind }, { t: 'เอาออก', do: 'undo', id, kind }], go: ['Sandbox', '[data-pilot="make"]', 'กดสร้างให้', true] };
+    if (kind !== 'exec') return { stop: true, say: 'ตอนนี้ยังสร้าง Agent หรือ Workflow จากแชตไม่ได้' };
+    if (!spend('think', this.page)) return { stop: true, say: GATE.credit };
+    if (kind === 'exec') { const g = toFlow(text), id = addFlow(title(text), g); jump('exec', id); const f = Store.get().flows[id]; return { say: 'อ่านแล้วเป็น Process\nสร้าง “' + f.name + '” ' + (g.nodes.length) + ' ขั้น ' + (g.agents.length ? 'ให้ ' + g.agents.map((k) => who(k).name).join(', ') + ' คิดตามนี้ · ' : '') + 'มีจุดรออนุมัติก่อนจบ', acts: [{ t: 'เอาออก', do: 'undo', id, kind }], go: ['Structure', '[data-node]', 'สร้างไว้ที่นี่'] }; }
   }
   drop(a) { Store.set((v) => a.kind === 'exec' ? { flows: Object.fromEntries(Object.entries(v.flows).filter(([k]) => k !== a.id)) } : { assets: v.assets.filter((x) => x.id !== a.id) }); }
   act(a, i) {
@@ -586,7 +585,7 @@ class Component extends DCLogic {
       low: this.page === 'Main' ? '112px' : '20px', room: this.page === 'Main' ? '210px' : '120px', root: this.root, log: this.log, cur: this.cur, fid: this.fid, open: c.open, close: () => this.open(false), toggle: () => this.open(!c.open), ws: Store.list().find((w) => w.id === Store.cur())?.name ?? '', mood: s.busy || s.cur ? 'think' : todo().some((j) => j.urgent) ? 'normal' : 'happy', thinking: s.busy,
       msgs: c.msgs.map((m, i) => ({ text: m.text, side: m.me ? 'flex-end' : 'flex-start', bg: m.me ? '#18181B' : '#FDF1F6', ink: m.me ? '#fff' : '#18181B', has: !!m.acts?.length, acts: (m.acts ?? []).map((a) => ({ t: a.t, go: () => this.act(a, i) })) })),
       text: s.text, type: (e) => this.setState({ text: e.target.value }), key: (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) { e.preventDefault(); send(); } if (e.key === 'Escape') this.open(false); }, send,
-      curShow: s.cur ? 'block' : 'none', curText: s.cur ?? '', ring: s.ring, links: Object.keys(PAGES).map((id) => ({ id, href: id + '.dc.html' }))
+      curShow: s.cur ? 'block' : 'none', curText: s.cur ?? '', ring: s.ring, links: Object.keys(PAGES).filter((id) => id !== 'Sandbox').map((id) => ({ id, href: id + '.dc.html' }))
     };
   }
 }

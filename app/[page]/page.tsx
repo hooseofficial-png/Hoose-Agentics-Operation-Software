@@ -8,6 +8,8 @@ export default async function Page({ params }: { params: Promise<{ page: string 
   const { page } = await params, name = decodeURIComponent(page).replace(/\.dc\.html$/, '');
   // หน้า API Keys เดิมเป็นภาพต้นแบบ ปิดไว้จนกว่าจะมีระบบจริง · แอปที่เชื่อมอยู่หน้า Connect
   if (name === 'ApiKeys') redirect('/Connect.dc.html');
+  // เจ้าของสั่งปิด Sandbox (23 ธ.ค.) จนกว่าจะสั่งเปิด · โค้ดและข้อมูลยังอยู่ ลบบรรทัดนี้เพื่อเปิดใหม่ (และคืนเมนูใน Top.dc.html)
+  if (name === 'Sandbox') redirect('/Library.dc.html');
   if (!PAGES.has(name)) notFound();
   const u = await currentUser(); if (!u) redirect('/login');
   // บัญชีใหม่: สร้าง Workspace หรือเข้าร่วมด้วย Party Code ก่อนเข้าแอป

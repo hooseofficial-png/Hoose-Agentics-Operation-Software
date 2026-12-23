@@ -11,7 +11,7 @@ const store = () => (window as any).__hooseEco4;
 const me = () => { try { return localStorage.getItem('eco-owner') ?? ''; } catch { return ''; } };
 const clip = (s: unknown, n: number) => String(s ?? '').slice(0, n);
 const wait = (ms: number) => new Promise((f) => setTimeout(f, ms));
-const note = (text: string, st = 'warn', page = 'Sandbox') => store()?.set((v: any) => ({ notes: [{ id: rid().slice(0, 12), text, page, st, at: Date.now() }, ...(v.notes ?? [])].slice(0, 30) }));
+const note = (text: string, st = 'warn', page = 'Library') => store()?.set((v: any) => ({ notes: [{ id: rid().slice(0, 12), text, page, st, at: Date.now() }, ...(v.notes ?? [])].slice(0, 30) }));
 const SAY: Record<string, string> = { off: 'AI ยังปิดอยู่ เจ้าของเปิดได้ที่หน้า Connect', credits: 'credits ไม่พอ', plan: 'แพ็กเกจนี้ยังสร้างของใหม่ไม่ได้', budget: 'งบ AI เดือนนี้เต็มแล้ว', too_long: 'ข้อมูลยาวเกิน ลองลดไฟล์ใน Pool' };
 const why = (b: any) => b?.say ?? SAY[b?.error] ?? 'ทำไม่สำเร็จ ลองใหม่อีกครั้ง';
 const mask = (t: string) => t.replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '••••').replace(/\d(?:[ -]?\d){12,15}/g, '••••').replace(/(?:\+66|0)[ -]?\d(?:[ -]?\d){7,8}/g, '••••');
@@ -110,7 +110,7 @@ function settle() {
       // มีคนอื่นสั่งชิ้นนี้อยู่: ถอยสิ่งที่เครื่องนี้เพิ่งจดไว้กลับ (ก่อนซิงก์) งานของคนแรกจึงไม่ถูกทับ
       if (r.busy) { const back = was.get(x.rq) ?? { ai: 'fail', err: r.say, rq: '' }; was.delete(x.rq); patchIn(l, x.id, (y) => ({ ...y, ...back })); toast(r.say!, 'bad'); continue; }
       was.delete(x.rq);
-      if (!r.ok) { const keep = l === 'assets' && x.job === 'fix'; patchIn(l, x.id, (y) => ({ ...y, ai: keep ? 'done' : 'fail', job: keep ? 'make' : y.job, err: r.say, rq: '' })); note('Claude: “' + clip(nm, 40) + '” ไม่สำเร็จ · ' + r.say, 'warn', l === 'data' ? 'Data' : 'Sandbox'); toast((keep ? 'แก้ไม่สำเร็จ ของเดิมยังอยู่: ' : 'ไม่สำเร็จ: ') + r.say, 'bad'); continue; }
+      if (!r.ok) { const keep = l === 'assets' && x.job === 'fix'; patchIn(l, x.id, (y) => ({ ...y, ai: keep ? 'done' : 'fail', job: keep ? 'make' : y.job, err: r.say, rq: '' })); note('Claude: “' + clip(nm, 40) + '” ไม่สำเร็จ · ' + r.say, 'warn', l === 'data' ? 'Data' : 'Library'); toast((keep ? 'แก้ไม่สำเร็จ ของเดิมยังอยู่: ' : 'ไม่สำเร็จ: ') + r.say, 'bad'); continue; }
       const d = r.data;
       if (l === 'assets') { patchIn(l, x.id, (y) => APPLY[y.job === 'fix' ? 'fix' : 'make'](y, d)); toast(x.job === 'fix' ? 'แก้เป็นรอบใหม่แล้ว' : 'Claude เขียน “' + clip(nm, 40) + '” เสร็จแล้ว'); if (x.job === 'fix') celebrate(); }
       else if (l === 'data') { patchIn(l, x.id, (y) => ({ ...y, ai: 'done', err: '', rq: '', say: d.say, learned: (d.learned ?? []).slice(0, 8), avoid: (d.avoid ?? []).slice(0, 8), readAt: Date.now() })); toast('อ่าน “' + clip(nm, 40) + '” แล้ว · จำได้ ' + (d.learned ?? []).length + ' ข้อ'); }
@@ -188,7 +188,7 @@ export function installReal() {
     async link(list: string, id: string, url: string) { const { ok, b } = await api('/api/read', { json: { url } }); patchIn(list, id, (x) => ok ? { ...x, text: mask(b.text), info: 'ลิงก์ · ' + Number(b.text.length).toLocaleString() + ' ตัวอักษร' } : { ...x, info: 'อ่านลิงก์ไม่ได้: ' + why(b) }); if (!ok) toast('อ่านลิงก์ไม่ได้: ' + why(b), 'bad'); },
     async guard(q: any) { const { ok, b } = q.get ? await api('/api/guard?ws=' + encodeURIComponent(q.ws)) : await api('/api/guard', { json: q }); return ok ? { ...b, ok: true } : { ...b, ok: false, say: why(b) }; },
     async ask(text: string, page: string, reply: (m: any) => void) {
-      const v = store()?.get() ?? {}, PAGES = ['Main', 'Sandbox', 'Structure', 'Data', 'Library', 'Problems', 'Jobs', 'Account', 'Connect'];
+      const v = store()?.get() ?? {}, PAGES = ['Main', 'Structure', 'Data', 'Library', 'Problems', 'Jobs', 'Account', 'Connect'];
       const proto = { page, teams: Object.values(v.teams ?? {}).map((t: any) => t.name).slice(0, 12), agents: (v.assets ?? []).filter((a: any) => a.kind === 'agent').map((a: any) => a.name).slice(0, 20), library: (v.assets ?? []).filter((a: any) => a.kind !== 'agent').map((a: any) => a.name).slice(0, 20), pages: PAGES };
       const r = await ask(rid(), { action: 'ask', text, proto }); if (!r.ok) return reply({ me: false, text: r.say });
       const acts = (r.data.actions ?? []).filter((x: any) => x.do === 'open_page' && PAGES.includes(x.target)).slice(0, 2).map((x: any) => ({ t: 'เปิด ' + x.target, do: 'go', page: x.target }));
