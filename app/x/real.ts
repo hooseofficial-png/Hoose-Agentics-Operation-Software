@@ -129,6 +129,14 @@ function sweep() { const st = store(), ws = st.cur(), now = filesIn(st.get()); i
 
 export function installReal() {
   const w = window as any; if (w.__ecoReal) return;
+  // ออฟฟิศ: วางโครงห้อง (ถูก) · ส่งงานทั้งห้องเข้าคิวประหยัด · เช็กผล
+  const post = (url: string, b: unknown) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) { toast(j.say ?? 'Claude ทำไม่สำเร็จ (' + (j.error ?? r.status) + ')', 'bad'); throw new Error(j.error); } refresh(); return j; });
+  w.__ecoOffice = {
+    brief: (q: any) => post('/api/office/brief', { ...q, requestId: rid() }),
+    run: (q: any) => { const id = rid(); return post('/api/office/run', { ...q, requestId: id }).then((j) => j.id); },
+    meet: (q: any) => post('/api/office/meet', { ...q, requestId: rid() }),
+    status: (id: string) => fetch('/api/office/status?id=' + encodeURIComponent(id), { cache: 'no-store' }).then((r) => r.json()).then((j) => j.state === 'done' ? { state: 'done', files: [...(j.data?.files ?? []), { name: '99 · สรุปห้อง', by: 'ทีม', text: j.data?.summary ?? '' }] } : j.state === 'failed' ? (toast('คิวงานของห้องล้มเหลว · คืน credits แล้ว ลองอนุมัติใหม่', 'bad'), { state: 'failed' }) : { state: 'run' }),
+  };
   // ระหว่างที่คำขอยังส่งไม่ถึง server ให้ถามก่อนปิดหน้า · หลังจากนั้นกลับมารับคำตอบได้
   let sending = 0; addEventListener('beforeunload', (e) => { if (sending) e.preventDefault(); });
   w.__ecoReal = {
