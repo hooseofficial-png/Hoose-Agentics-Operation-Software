@@ -32,10 +32,10 @@ function guardReset() {
   if (sessionStorage.getItem('eco-gr')) fetch('/api/auth/fresh', { cache: 'no-store' }).then((r) => r.json()).then(async (j) => { sessionStorage.removeItem('eco-gr'); if (!j.fresh) return; const r = await w.__ecoReal.guard({ ws: w.__hooseEco4.cur(), do: 'reset' }); if (!r.ok) { toast(r.say ?? 'รีเซ็ตไม่ได้', 'bad'); return; } w.__hooseEco4.set(() => ({ lock: null, locks: [] })); toast('ยืนยันตัวตนแล้ว · ตั้ง Passcode ยามใหม่ได้เลย'); setTimeout(() => dispatchEvent(new CustomEvent('hoose-guard', { detail: { do: 'set' } })), 900); }).catch(() => {});
   w.__ecoJoin = async (code: string) => { if (await joinParty(code)) { celebrate(); toast('🎉 เข้าร่วม Workspace แล้ว'); setTimeout(() => location.reload(), 900); } };
 }
-// วางแดชบอร์ดสดไว้ใต้หัวหน้าภาพรวม
+// วางแดชบอร์ดสดในกล่อง "สถานะระบบโดยรวม" ของหน้าภาพรวม (data-live-host) หรือใต้หัวหน้าถ้าไม่มี
 function LiveSlot() {
   const [host, setHost] = useState<HTMLElement | null>(null);
-  useEffect(() => { let d: HTMLElement | null = null, t = 0; const find = () => { const m = document.querySelector('main'); if (!m) { t = window.setTimeout(find, 200); return; } d = document.createElement('div'); d.dataset.live = '1'; m.insertBefore(d, m.children[1] ?? null); setHost(d); }; find(); return () => { clearTimeout(t); d?.remove(); }; }, []);
+  useEffect(() => { let d: HTMLElement | null = null, t = 0; const find = () => { const slot = document.querySelector('[data-live-host]') as HTMLElement | null, m = document.querySelector('main'); if (!slot && !m) { t = window.setTimeout(find, 200); return; } d = document.createElement('div'); d.dataset.live = '1'; if (slot) slot.appendChild(d); else m!.insertBefore(d, m!.children[1] ?? null); setHost(d); }; find(); return () => { clearTimeout(t); d?.remove(); }; }, []);
   return host ? createPortal(<LiveBoard />, host) : null;
 }
 export function Proto({ name, user }: { name: string; user: { id: string; owner: boolean } }) {
