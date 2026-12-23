@@ -13,7 +13,7 @@ after(async () => { for (const n of names) await root.query('drop database if ex
 test('ฐานว่าง: ลงครบทุกไฟล์ตามลำดับ รันซ้ำไม่ทำอะไร สองเครื่องพร้อมกันลงครั้งเดียว และทุกตารางเปิด RLS', async () => {
   const n = await fresh('a'), all = steps(), want = all.map((s) => s.name);
   await use(n, async (c) => { const r = await migrate(c, all, { check: true }); assert.deepEqual(r.left, want); assert.equal((await c.query("select count(*)::int n from pg_tables where schemaname = 'public'")).rows[0].n, 0, '--check ไม่แก้ฐาน'); });
-  const [x, y] = await Promise.all([use(n, (c) => migrate(c, all)), use(n, (c) => migrate(c, all))]);
+  const [x, y] = await Promise.all([use(n, (c) => migrate(c, all, { preview: true })), use(n, (c) => migrate(c, all, { preview: true }))]);
   assert.deepEqual([...x.done, ...y.done], want); assert.ok(!x.done.length || !y.done.length);
   await use(n, async (c) => {
     assert.deepEqual(await migrate(c, all), { done: [], left: [], changed: [] });
@@ -30,6 +30,7 @@ test('ฐานที่เคยลงด้วยมือ: ไม่เดา
     const boom = all.map((s) => ({ ...s, sql: 'select 1/0' }));
     assert.equal((await migrate(c, boom, { baseline: all.at(-1)!.name.slice(0, 3) })).done.length, all.length);
     await assert.rejects(migrate(c, all, { baseline: '001' }), /ซ้ำไม่ได้/);
+    await assert.rejects(migrate(c, [...all, extra], { preview: true }), /production/); // ฐานที่ผ่าน baseline ห้ามลงจาก Preview
     assert.deepEqual((await migrate(c, [...all, extra])).done, ['900_new.sql']);
   });
 });

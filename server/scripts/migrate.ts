@@ -2,6 +2,7 @@
 //   npm run migrate -- --check           ดูว่าเหลือไฟล์ไหน ไม่แก้อะไร (ออก 1 ถ้ายังเหลือหรือไฟล์ถูกแก้)
 //   npm run migrate -- --baseline=020    ฐานที่ลงด้วยมือมาก่อน: จดว่าลงถึงเลขนี้แล้ว โดยไม่รันซ้ำ
 //   npm run migrate                      ลงไฟล์ที่เหลือ
+//   --preview                            ใช้ตอน Vercel build: ลงเฉพาะเมื่อ VERCEL_ENV=preview และไม่ใช่ฐานที่ผ่าน --baseline (production)
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -18,7 +19,7 @@ export function steps(dir = new URL('../sql/', import.meta.url)): Step[] {
   return names.map((name) => { const sql = readFileSync(new URL(name, dir), 'utf8'); return { name, sql, sum: sha(sql) }; });
 }
 
-export async function migrate(db: pg.ClientBase, list: Step[], opt: { check?: boolean; baseline?: string } = {}) {
+export async function migrate(db: pg.ClientBase, list: Step[], opt: { check?: boolean; baseline?: string; preview?: boolean } = {}) {
   const has = async (t: string) => (await db.query('select to_regclass($1) is not null as ok', ['public.' + t])).rows[0].ok as boolean;
   const look = async () => {
     const rows = (await has('eco_migrations')) ? (await db.query('select name, sum from eco_migrations')).rows : [];
@@ -29,6 +30,7 @@ export async function migrate(db: pg.ClientBase, list: Step[], opt: { check?: bo
   await db.query("select pg_advisory_lock(hashtext('eco_migrations'))"); // สองเครื่องสั่งพร้อมกัน: เครื่องหลังรอ
   try {
     const now = await look(), done: string[] = [];
+    if (opt.preview && now.any && (await db.query('select 1 from eco_migrations where baseline limit 1')).rowCount) throw new Error('Preview ต่อกับฐาน production อยู่ ไม่ลง migration · ตั้ง DATABASE_URL ของ Preview ใหม่');
     if (now.changed.length) throw new Error(`ไฟล์ที่ลงแล้วถูกแก้: ${now.changed.join(', ')} · ให้เพิ่มไฟล์เลขถัดไปแทน`);
     if (opt.baseline !== undefined) {
       if (now.any) throw new Error('ฐานนี้มีบันทึกแล้ว ใช้ --baseline ซ้ำไม่ได้');
@@ -55,15 +57,17 @@ export async function migrate(db: pg.ClientBase, list: Step[], opt: { check?: bo
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const args = process.argv.slice(2), base = args.find((a) => a.startsWith('--baseline='))?.slice(11), url = process.env.DATABASE_URL;
-  const odd = args.find((a) => a !== '--check' && !/^--baseline=\d{3}$/.test(a));
+  const args = process.argv.slice(2), base = args.find((a) => a.startsWith('--baseline='))?.slice(11), preview = args.includes('--preview');
+  if (preview && process.env.VERCEL_ENV !== 'preview') { console.log('ไม่ใช่ Preview: ไม่ลง migration'); process.exit(0); }
+  const url = preview ? process.env.DATABASE_URL?.replace('-pooler.', '.') : process.env.DATABASE_URL;
+  const odd = args.find((a) => a !== '--check' && a !== '--preview' && !/^--baseline=\d{3}$/.test(a));
   if (odd || !url || (args.length > 1)) { console.error(odd ? `ไม่รู้จัก ${odd}` : !url ? 'ต้องตั้ง DATABASE_URL' : 'ใช้ทีละตัวเลือก'); process.exit(2); }
   // advisory lock อยู่กับ session: ต้องต่อตรง ไม่ผ่าน pooler ของ Neon
   if (/-pooler\./.test(url)) { console.error('ใช้ DATABASE_URL แบบต่อตรง (host ที่ไม่มี -pooler)'); process.exit(2); }
   const db = new pg.Client({ connectionString: url.replace(/([?&])sslmode=(require|prefer|verify-ca)\b/, '$1sslmode=verify-full') });
   try {
     await db.connect();
-    const check = args.includes('--check'), r = await migrate(db, steps(), { check, baseline: base });
+    const check = args.includes('--check'), r = await migrate(db, steps(), { check, baseline: base, preview });
     console.log(`${new URL(url).hostname}\n${base ? 'จดแล้ว' : 'ลงแล้ว'}: ${r.done.join(', ') || '-'}\nเหลือ: ${r.left.join(', ') || '-'}${r.changed.length ? `\nถูกแก้หลังลง: ${r.changed.join(', ')}` : ''}`);
     if (check && (r.left.length || r.changed.length)) process.exitCode = 1;
   } catch (e) { console.error((e as Error).message); process.exitCode = 1; } finally { await db.end(); }
