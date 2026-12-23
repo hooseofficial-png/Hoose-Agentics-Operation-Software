@@ -25,6 +25,14 @@ export async function currentUser(cookie = COOKIE): Promise<User | null> {
     where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id
     returning u.id, u.email, u.name, a.plan, a.credits_left, u.verified_at is not null as verified,
       (u.verified_at is not null or a.plan <> 'free' or exists (select 1 from eco_free_grants f where f.account_id = u.id)) as trusted`, [sha(t)]);
+  // Existing verified accounts may predate OWNER_EMAIL. Only sync QUARK sessions.
+  const owner = process.env.OWNER_EMAIL?.trim().toLowerCase();
+  if (cookie === COOKIE && owner && u?.verified && u.plan !== 'owner' && u.email.toLowerCase() === owner) {
+    const updated = await one<{ plan: string }>(`update eco_accounts a set plan = 'owner'
+      from eco_users v where a.id = $1 and v.id = a.id and v.verified_at is not null
+      and lower(v.email) = $2 returning a.plan`, [u.id, owner]);
+    if (updated) u.plan = updated.plan;
+  }
   return u ?? null;
 }
 
