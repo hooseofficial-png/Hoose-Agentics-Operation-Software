@@ -57,9 +57,6 @@ function knows(key: string, max: number) {
   const v = store().get(), own = key.startsWith('a:') ? v.assets.find((a: any) => 'a:' + a.id === key)?.prompt : v.mem?.[key]?.text, mine = v.data.filter((d: any) => d.to.includes(key));
   return clip([own, ...mine.flatMap((d: any) => [...(d.learned ?? []), ...(d.avoid ?? []).map((t: string) => 'ห้าม: ' + t)]), ...mine.filter((d: any) => !d.learned?.length && d.text).map((d: any) => clip(d.text, 400))].filter(Boolean).join('\n'), max);
 }
-// Agent ที่มาจาก GHOLA: key เต็มส่งไปตรวจที่ server ครั้งเดียว ในเบราว์เซอร์เก็บแค่รหัสลิงก์
-const qsOf = (key: string) => (store()?.get().assets ?? []).find((a: any) => 'a:' + a.id === key)?.qs;
-const qsTag = (key: string) => { const qs = qsOf(key), st = store(); return qs ? { qs, at: st.list().find((x: any) => x.id === st.cur())?.name ?? '' } : {}; };
 // แหล่งอ้างอิงของผลงาน: ไฟล์ที่อัปโหลดส่งเป็น id · โน้ตและลิงก์ส่งข้อความ · ลูกค้าที่สรุปแล้วใช้สรุปแทนไฟล์
 function sources(a: any) {
   const v = store().get(), files: any[] = [], skip: string[] = [], clients: any[] = [], done = new Set<string>();
@@ -71,7 +68,7 @@ function job(a: any) {
   const v = store().get(), light = a.kind === 'agent' || a.kind === 'flow', { files, skip, clients } = sources(a), n = Math.max(1, a.parts?.length ?? 1), flow = v.flows?.[a.pid];
   const lib = (a.refs ?? []).filter((r: any) => r.key.startsWith('l:')).map((r: any) => v.assets.find((x: any) => 'l:' + x.id === r.key)).filter(Boolean).slice(0, 3).map((x: any) => ({ name: x.name, body: clip((x.body ?? []).map((b: any) => b.t + ': ' + b.p).join('\n') || x.prompt, 900) }));
   const proto: any = { kind: a.kind, client: a.client, clients, process: a.proc, steps: flow ? flow.nodes.filter((x: any) => x.type === 'think').map((x: any) => clip(x.name + ': ' + (x.text ?? ''), 200)) : [], outline: flow ? [] : a.outline ?? [], chain: a.chain, corrections: a.extra ?? [], library: lib, structure: structure(),
-    agents: (a.parts ?? []).map((p: any) => ({ key: p.key, name: p.name, note: p.note, ...qsTag(p.key), knows: knows(p.key, Math.floor((light ? 1200 : 2400) / n)) })) };
+    agents: (a.parts ?? []).map((p: any) => ({ key: p.key, name: p.name, note: p.note, knows: knows(p.key, Math.floor((light ? 1200 : 2400) / n)) })) };
   if (light) { proto.files = files.map((f) => ({ ref: f.ref, name: f.name, text: clip(f.text, 1500) })); files.filter((f) => f.ft === 'pdf').forEach((f) => skip.push(f.name)); }
   return { skip, body: { action: a.kind === 'agent' ? 'agent' : a.kind === 'flow' ? 'think' : files.length ? 'deliver_ref' : 'deliver', text: a.prompt || a.name, proto, ...(files.length && !light ? { files: files.slice(0, 10).map((f) => f.id ? { ref: f.ref, id: f.id } : { ref: f.ref, name: f.name, text: f.text }) } : {}) } };
 }
@@ -181,25 +178,13 @@ export function installReal() {
     },
     // ทีมประชุม: Claude คิดแทนทุก Agent จากบทบาท ข้อมูล และ Process ของแต่ละคน · ไม่สำเร็จก็ไม่แต่งบทสนทนาขึ้นมาแทน
     plan(q: any) {
-      const agents = q.agents.map((a: any) => ({ key: a.key, name: a.name, duty: a.duty, ...qsTag(a.key), process: a.process, lead: a.key === q.head, learned: knows(a.key, 1500), steps: a.steps.slice(0, 12).map((t: string) => clip(t, 160)), data: a.data.slice(0, 6).map((t: string) => clip(t, 600)) }));
+      const agents = q.agents.map((a: any) => ({ key: a.key, name: a.name, duty: a.duty, process: a.process, lead: a.key === q.head, learned: knows(a.key, 1500), steps: a.steps.slice(0, 12).map((t: string) => clip(t, 160)), data: a.data.slice(0, 6).map((t: string) => clip(t, 600)) }));
       return { action: 'team', by: me(), ws: store().cur(), text: q.prompt, requestId: rid(), proto: { team: q.team.name, goal: q.team.goal, ...(q.before ? { before: { team: q.before.by, name: q.before.name, result: q.before.lines } } : {}), agents } };
     },
     meet(m: any) {
       const id = m.req?.requestId; if (!id || (m.req.by && m.req.by !== me())) return; const r = meetAsk(m.req); if (!r) return; const x = store().get().meet; if (!x?.wait || x.req?.requestId !== id) return;
       const c = r.ok ? compose(m.out, m.req.proto.agents, r.data) : null; if (!c) { const say = r.ok ? 'ทีมประชุมแล้วแต่ไม่ได้ข้อสรุป ลองบอกโจทย์ให้ละเอียดขึ้น' : r.say!; store().set(() => ({ meet: null })); note('AI: ' + say, 'warn', 'Structure'); toast(say, 'bad'); return; }
       store().set((v: any) => { const { req, ...y } = v.meet; return { meet: { ...y, wait: false, t: Date.now(), i: 0, ...c } }; });
-    },
-    qsCheck: (key: string) => api('/api/ghola-link/check', { json: { key } }),
-    async qsLink(key: string, secret: string) {
-      const id = key.replace(/^a:/, ''), st = store(), ws = st.list().find((x: any) => x.id === st.cur())?.name ?? '';
-      const { ok, b } = await api('/api/ghola-link', { json: { key: secret, place: ws } });
-      if (!ok) { st.set((v: any) => ({ assets: v.assets.filter((x: any) => x.id !== id), teams: Object.fromEntries(Object.entries(v.teams ?? {}).map(([k, t]: any) => [k, { ...t, slots: t.slots.filter((s: any) => s.key !== key) }])) })); toast('เชื่อม GHOLA ไม่สำเร็จ: ' + (b.say ?? 'ลองใหม่'), 'bad'); return; }
-      patchIn('assets', id, (x) => ({ ...x, qs: b.id, duty: b.role, prompt: b.role, can: b.can })); toast('เชื่อม ' + b.name + ' จาก GHOLA แล้ว');
-    },
-    // เปิดแอปแล้วอัปเดตชื่อ หน้าที่ และความสามารถตามที่แก้ใน Lab
-    async qsSync() {
-      const st = store(); if (!(st?.get().assets ?? []).some((a: any) => a.qs)) return; const r = await fetch('/api/ghola-link', { cache: 'no-store' }).catch(() => null); if (!r?.ok) return; const { links } = await r.json();
-      for (const a of st.get().assets.filter((x: any) => x.qs)) { const l = links.find((x: any) => x.id === a.qs), on = !!l?.live && l.active; if (l && (a.name !== l.name || a.duty !== l.role || JSON.stringify(a.can) !== JSON.stringify(l.can))) patchIn('assets', a.id, (x) => ({ ...x, name: l.name, duty: l.role, prompt: l.role, can: l.can })); if (!on && a.qsOn !== false) note('GHOLA: ' + a.name + (l?.live ? ' ปิดใช้งานอยู่' : ' ใช้ไม่ได้ key ถูกยกเลิกหรือหมดอายุ'), 'warn', 'Data'); if (a.qsOn !== on) patchIn('assets', a.id, (x) => ({ ...x, qsOn: on })); }
     },
     // ลองคิดตาม Process: หน้าโครงสร้างเรียกซ้ำจนกว่าจะได้คำตอบ
     proc(r: any) { const q = meetAsk(r.req); if (!q) return; const x = store().get().run; if (x?.req?.requestId !== r.req.requestId || x.done || x.err) return; const c = q.ok ? compose(r.base, r.req.proto.agents, q.data) : null; store().set((v: any) => ({ run: { ...v.run, ...(c ? { done: c.out } : { err: q.ok ? 'Claude คิดแล้วแต่ไม่ได้ข้อสรุป ลองใส่โจทย์ให้ละเอียดขึ้น' : q.say }) } })); },

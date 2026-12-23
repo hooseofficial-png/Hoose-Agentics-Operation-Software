@@ -6,7 +6,6 @@ import { db, one } from '@/lib/db';
 import { startSession } from '@/lib/auth';
 import { googleUser } from '@/server/src/account';
 import { Err } from '@/server/src/space';
-import { gholaIn } from '@/lib/ghola';
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams, jar = await cookies(), st = jar.get('eco_g')?.value; const lab = jar.get('eco_n')?.value === 'ghola'; const back = (_: Request, e: string) => NextResponse.redirect(new URL((lab ? '/ghola' : '/login') + '?err=' + e, req.url)); jar.delete({ name: 'eco_g', path: '/api/auth/google' }); jar.delete({ name: 'eco_n', path: '/api/auth/google' });
   if (q.get('error')) return back(req, 'google_cancel');
@@ -18,7 +17,7 @@ export async function GET(req: Request) {
     const me = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { authorization: 'Bearer ' + t.access_token }, signal: AbortSignal.timeout(10000) }).then((r) => r.json());
     if (!me.email || me.email_verified !== true) return back(req, 'google_email');
     const u = await googleUser(db, { email: String(me.email), name: String(me.name ?? me.email.split('@')[0]).slice(0, 60) }, process.env.OWNER_EMAIL);
-    if (lab) { await gholaIn(u.id); return NextResponse.redirect(new URL('/ghola', req.url)); }
+    if (lab) { const { gholaIn } = await import('@/lib/ghola'); await gholaIn(u.id); return NextResponse.redirect(new URL('/ghola', req.url)); }
     await startSession(u.id);
     const has = await one('select 1 from eco_app_state where account_id = $1', [u.id]);
     return NextResponse.redirect(new URL((u.fresh || !has ? '/start' : '/Main.dc.html') + (u.reclaimed ? '?pw=off' : ''), req.url));

@@ -1,9 +1,5 @@
-// จุดเดียวที่ QUARK คุยกับ GHOLA: เชื่อม agent ด้วย API Key · ใช้ session ของ QUARK
-import { json, guard, body } from '@/lib/http';
-import { db } from '@/lib/db';
-import { handle } from '@/server/src/ghola/api';
-async function run(req: Request, { params }: { params: Promise<{ path?: string[] }> }) {
-  const w = req.method !== 'GET', g = await guard(req, w); if (g.res) return g.res;
-  const r = await handle(db, process.env as any, g.user, req.method, ['links', ...((await params).path ?? [])], undefined, w ? await body(req) : {}); return json(r.body, r.status);
-}
-export { run as GET, run as POST };
+// การเชื่อม Agent จากแอปอื่นพักไว้ตามคำสั่งเจ้าของ (AGENTS.md 23 ธ.ค. 2026: QUARK FIRST) · QUARK ใช้ Agent ภายในเท่านั้น
+// ลิงก์เดิมในฐานข้อมูลไม่ถูกแตะ · ไม่เรียกโมดูลหรือฐานของ GHOLA
+import { json, guard, run } from '@/lib/http';
+const paused = (req: Request) => run(async () => { const g = await guard(req, req.method !== 'GET'); return g.res ?? json({ error: 'paused', say: 'การเชื่อม Agent จากแอปอื่นยังไม่เปิดใช้ · สร้าง Agent ใน Sandbox ได้เลย' }, 503); });
+export { paused as GET, paused as POST };
