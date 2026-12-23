@@ -1,0 +1,6 @@
+# QUARK — Claude review and release checks
+
+1. Verify OWNER_EMAIL in Vercel matches the designated verified Google account. Never put the actual address or credentials in commits. QUARK currentUser reconciles a matching verified user to the existing owner plan. This persists on the shared account. Confirm intended shared-account impact before merge. Removing the variable does not revoke prior grants. Verify ordinary, unverified and GHOLA sessions cannot trigger promotion. Check account switching, server limits, credit deductions, AI jobs and absence of upgrade offers for owner. Keep provider spending safeguards.
+2. On Connect check /api/oauth as owner. Missing settings are owner-only. Confirm callback origin, provider console, token storage, consent, first sync, refresh and disconnect separately for each provider. Google sign-in alone does not grant Drive/Calendar. Check verification status before enabling OAUTH_GOOGLE_CONNECT. Report actual failure stage without tokens.
+3. Office: test physical WASD with Thai and English layouts, arrows, E, text entry, blur and collision on the deployed preview. Confirm visible avatar displacement.
+4. Run npm test, production build and preview checks on latest main plus this patch. Record failures and fixes. Require human review before release.
