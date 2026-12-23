@@ -22,7 +22,7 @@
 // Markdown → ชิ้นข้อความ · แสดงเป็นตัวหนังสือล้วน ไม่แปลง HTML ในเนื้อหา และไม่ทำลิงก์ให้กดเอง (ผลงานมาจาก AI และไฟล์ภายนอก)
 // ข้อความยาวผิดปกติไม่วิเคราะห์ แสดงตามเดิม: กันเนื้อหาที่จงใจทำให้หน้าค้าง
 const LINE = 1500, PARA = 4000;
-const plain = (t) => t.length > PARA ? t : t.replace(/!\[([^\]]*)\]\([^)]*\)/g, 'รูป: $1').replace(/\[([^\]]+)\]\(([^)\s]+)[^)]*\)/g, '$1 ($2)').replace(/`([^`]+)`/g, '$1');
+const plain = (t) => t.length > PARA ? t : t.replace(/!\[([^\]]*)\]\([^)]*\)/g, 'รูป: $1').replace(/\[([^\]]+)\]\(([^)\s]+)(?:\s[^)]*)?\)/g, '$1 ($2)').replace(/`([^`]+)`/g, '$1');
 const bare = (t) => plain(t).replace(/\*\*|__/g, '');
 const spans = (t) => t.length > PARA ? [{ t, w: 400 }] : plain(t).split(/(\*\*[^*]+\*\*|__[^_]+__)/).filter(Boolean).map((x) => /^(\*\*|__).+\1$/.test(x) ? { t: x.slice(2, -2), w: 600 } : { t: x, w: 400 });
 const cells = (l) => l.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((x) => bare(x.replace(/\\\|/g, '|').trim()));
