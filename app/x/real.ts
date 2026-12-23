@@ -131,7 +131,7 @@ function sweep() { const st = store(), ws = st.cur(), now = filesIn(st.get()); i
 
 export function installReal() {
   const w = window as any; if (w.__ecoReal) return;
-  w.__ecoOffice = office({ api, follow, why, refresh, knows, ws: () => store()?.cur() });
+  w.__ecoOffice = office({ api, why, refresh, knows, ws: () => store()?.cur() });
   // ระหว่างที่คำขอยังส่งไม่ถึง server ให้ถามก่อนปิดหน้า · หลังจากนั้นกลับมารับคำตอบได้
   let sending = 0; addEventListener('beforeunload', (e) => { if (sending) e.preventDefault(); });
   w.__ecoReal = {

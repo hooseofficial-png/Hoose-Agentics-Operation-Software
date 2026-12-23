@@ -779,7 +779,7 @@ function zz(c, px, py, t) { c.font = F(700, 10); c.fillStyle = 'rgba(110,86,207,
 function mapMeet(r, reps) { const by = (n) => reps.find((x) => x.rname === n) ?? reps.find((x) => String(n).includes(x.rname)); return { turns: (r.turns ?? []).map((t) => { const p = by(t.room); return { room: p?.room ?? '', key: p?.key ?? '', name: p?.name ?? String(t.room), rname: p?.rname ?? '', kind: t.kind, text: t.text }; }), items: (r.items ?? []).map((it, i) => ({ id: 'it' + i, decision: '', title: it.title, from: by(it.from)?.rname ?? String(it.from), detail: it.detail, risk: it.risk ?? '' })) }; }
 // งานของห้องและแฟ้มเก็บแยกเป็นชิ้น (work, rfiles, backlog) เพื่อให้สองเครื่องหรือสองคนแก้คนละห้องแล้วรวมกันได้
 const OFFLINE = { ok: false, say: 'หน้านี้ยังไม่ได้เชื่อมกับระบบจริง' };
-const claude = () => window.__ecoOffice ?? { send() {}, take: () => OFFLINE, stopping: () => false, cancel: async () => OFFLINE.say };
+const claude = () => window.__ecoOffice ?? { send() {}, take: () => OFFLINE, job: () => null, stopping: () => false, cancel: async () => OFFLINE.say };
 const myId = () => { try { return localStorage.getItem('eco-owner') ?? ''; } catch { return ''; } };
 const BUSY = ['outline', 'run'], OPEN = ['outline', 'review', 'run', 'fail'];
 const took = (t) => { const s = Math.max(0, (Date.now() - (t ?? Date.now())) / 1000); return s < 3600 ? mmss(s) + ' นาที' : Math.floor(s / 3600) + ' ชม. ' + Math.floor(s % 3600 / 60) + ' นาที'; };
@@ -845,22 +845,26 @@ class Component extends DCLogic {
     this.say('คุณ', 'อนุมัติห้อง ' + r.name + ' · ส่งงานให้ Claude แล้ว', '#1F9D63');
   }
   async cancel(rid) { const st = this.obj()?.rooms[rid]; if (st?.phase !== 'run' || !confirm('ยกเลิกงานของห้องนี้? credits จะคืนเมื่อ Claude ยืนยันว่ายกเลิกแล้ว')) return; const bad = await claude().cancel(st.rq); this.say(this.roomBy(rid)?.name ?? 'ห้อง', bad ? 'ยกเลิกไม่ได้: ' + bad : 'ขอยกเลิกแล้ว รอ Claude ยืนยัน', bad ? '#D93036' : '#8A8D96'); this.settle(); }
-  // รับผลที่มาถึงแล้วไปใส่ในงานที่รออยู่ · ทำเฉพาะงานที่บัญชีนี้เป็นคนสั่ง และเฉพาะ Workspace ที่เปิดอยู่
+  // รับผลที่มาถึงแล้วไปใส่ในงานที่รออยู่ เฉพาะ Workspace ที่เปิดอยู่ · งานเป็นของ Workspace สมาชิกทุกคนรับผลได้แม้คนสั่งปิดเครื่อง
+  // รหัส คนสั่ง และเวลาใช้ค่าจาก server ทุกเครื่องจึงได้ข้อมูลเหมือนกัน ไม่ชนกันตอนซิงก์
+  real(x) { const j = claude().job(x.rq); return j && (j.id !== x.rq || j.by !== x.by || j.at !== x.at) ? { rq: j.id, by: j.by, at: j.at, n: Number(j.id.split('-').pop()) || x.n } : null; }
   settle() {
-    const ob = this.obj(), me = myId(), yay = (t) => dispatchEvent(new CustomEvent('eco-yay', { detail: { t } }));
+    for (const [rid, st] of Object.entries(this.obj()?.rooms ?? {})) { const j = BUSY.includes(st.phase) && st.rq && this.real(st); if (j) this.setRoom(rid, () => j); }
+    const mj = office().meet; if (mj?.status === 'ask' && mj.rq) { const j = this.real(mj); if (j) this.setMeet(mj.id, j); }
+    const ob = this.obj(), yay = (t) => dispatchEvent(new CustomEvent('eco-yay', { detail: { t } }));
     for (const [rid, st] of Object.entries(ob?.rooms ?? {})) {
-      if (!BUSY.includes(st.phase) || st.by !== me) continue; const run = st.phase === 'run', r = claude().take(run ? 'run' : 'brief', st.rq), nm = this.roomBy(rid)?.name ?? 'ห้องที่ถูกลบ'; if (!r) continue;
+      if (!BUSY.includes(st.phase) || !st.rq) continue; const run = st.phase === 'run', r = claude().take(run ? 'run' : 'brief', st.rq), nm = this.roomBy(rid)?.name ?? 'ห้องที่ถูกลบ'; if (!r) continue;
       if (!r.ok) { this.setRoom(rid, () => ({ phase: st.outline ? 'review' : 'fail', rq: '', err: r.say })); this.say(nm, (run ? 'รันงานไม่สำเร็จ: ' : 'วางโครงไม่สำเร็จ: ') + r.say, '#D93036'); }
-      else if (run) { const c = this.keep(rid, st.rq, ob, r.data); this.setRoom(rid, () => ({ phase: 'done', rq: '', doneAt: Date.now() })); this.say(nm, 'เสร็จแล้ว · เก็บ ' + c + ' ไฟล์ในแฟ้ม', '#18181B'); yay('ห้อง ' + nm + ' ทำเสร็จแล้ว'); }
+      else if (run) { const c = this.keep(rid, r.id ?? st.rq, ob, r.data, r.end); this.setRoom(rid, () => ({ phase: 'done', rq: '', doneAt: r.end ?? st.at })); this.say(nm, 'เสร็จแล้ว · เก็บ ' + c + ' ไฟล์ในแฟ้ม', '#18181B'); yay('ห้อง ' + nm + ' ทำเสร็จแล้ว'); }
       else { this.setRoom(rid, () => ({ phase: 'review', rq: '', outline: r.data })); this.say(nm, 'วางโครงเสร็จ · รอคุณมาคุยและอนุมัติ', '#E8890C'); }
     }
-    for (const x of Store.get().late ?? []) { if (x.by !== me) continue; const r = claude().take('run', x.id); if (!r) continue; const nm = this.roomBy(x.room)?.name ?? 'ห้องที่ถูกลบ'; if (r.ok) this.keep(x.room, x.id, x, r.data); Store.set((v) => ({ late: v.late.filter((y) => y.id !== x.id) })); this.say(nm, r.ok ? 'งานของ Objective ก่อนหน้าเสร็จแล้ว เก็บในแฟ้ม' : 'งานของ Objective ก่อนหน้าไม่สำเร็จ: ' + r.say, r.ok ? '#18181B' : '#D93036'); }
-    const mt = office().meet; if (mt?.status === 'ask' && mt.by === me) {
+    for (const x of Store.get().late ?? []) { const r = claude().take('run', x.id); if (!r) continue; const nm = this.roomBy(x.room)?.name ?? 'ห้องที่ถูกลบ'; if (r.ok) this.keep(x.room, x.id, x, r.data, r.end); Store.set((v) => ({ late: v.late.filter((y) => y.id !== x.id) })); this.say(nm, r.ok ? 'งานของ Objective ก่อนหน้าเสร็จแล้ว เก็บในแฟ้ม' : 'งานของ Objective ก่อนหน้าไม่สำเร็จ: ' + r.say, r.ok ? '#18181B' : '#D93036'); }
+    const mt = office().meet; if (mt?.status === 'ask' && mt.rq) {
       const r = claude().take('meet', mt.rq); if (r) { const m = r.ok ? mapMeet(r.data, mt.reps) : null, ok = !!m?.turns.length; this.setMeet(mt.id, ok ? { ...m, status: 'decide', rq: '' } : { status: 'fail', rq: '', err: r.ok ? 'ที่ประชุมไม่ได้ข้อเสนอ ลองบอกหัวข้อให้ละเอียดขึ้น' : r.say }); if (ok) { this.play = { id: mt.id, n: 0 }; this.turnAt = 0; } }
     }
   }
   // ไฟล์มาจากคำตอบของ Claude เท่านั้น · รหัสไฟล์ผูกกับคำขอ รับผลซ้ำก็ไม่เกิดไฟล์ซ้ำ
-  keep(rid, rq, ob, d) { const folder = 'Objective ' + ob.date + ' · ' + cutTo(ob.text, 40), at = Date.now(), list = [...(d.files ?? []).map((f) => ({ name: f.name, by: f.by, body: String(f.text ?? '') })), ...(d.summary ? [{ name: 'สรุปของห้อง', by: 'ทีม', body: d.summary }] : [])]; this.addFiles(rid, list.map((f, i) => ({ id: rq + '-' + i, folder, at, ...f }))); return list.length; }
+  keep(rid, rq, ob, d, end) { const folder = 'Objective ' + ob.date + ' · ' + cutTo(ob.text, 40), at = end ?? Date.now(), list = [...(d.files ?? []).map((f) => ({ name: f.name, by: f.by, body: String(f.text ?? '') })), ...(d.summary ? [{ name: 'สรุปของห้อง', by: 'ทีม', body: d.summary }] : [])]; this.addFiles(rid, list.map((f, i) => ({ id: rq + '-' + i, folder, at, ...f }))); return list.length; }
   setMeet(id, x) { setOffice((o) => o.meet?.id === id ? { meet: { ...o.meet, ...x } } : {}); }
   // ---- ทุกเฟรม ----
   step(dt) {
@@ -1119,12 +1123,12 @@ class Component extends DCLogic {
       rm: sr ? (() => { const mem = sim.filter((a) => a.room === sr.id), lead = mem.find((a) => !a.jan), ol = rst?.outline, stopping = rph === 'run' && claude().stopping(rst.rq), ru = rulesOf(sr); return { hasRules: !!ru, rules: ru ? (ru.text || 'ยังไม่ได้เขียนรายละเอียดในโครงสร้าง') : '', rulesFrom: ru?.from?.length ? 'รับงานจาก: ' + ru.from.join(', ') : '', rulesTo: ru?.to?.length ? 'ส่งต่อให้: ' + ru.to.join(', ') : '', noRules: !ru && sr.kind === 'team', name: sr.name, kind: KINDS[sr.kind], dot: sr.color, n: mem.length + ' Agents', ph: PH[rph][0], phc: PH[rph][1],
         rtabs: [...(rst ? [['brief', 'บรีฟ']] : []), ['people', 'คนในห้อง ' + mem.length], ['files', 'แฟ้ม ' + rfiles.length]].map(([id, t]) => tabBtn(id, t, s.rtab, 'rtab')), isBrief: s.rtab === 'brief' && !!rst, isPeople: s.rtab === 'people' || (s.rtab === 'brief' && !rst), isFiles: s.rtab === 'files' && !openFile, isFile: s.rtab === 'files' && !!openFile,
         // บรีฟ: หัวหน้าห้องเล่า Outline และสิ่งที่อยากให้คุณช่วย · คุณแก้ Prompt แนบไฟล์เล็กๆ แล้วอนุมัติ (ต้องเดินเข้ามาในห้องก่อน)
-        lead: lead?.name ?? 'ทีม', leadCol: lead?.col ?? sr.color, thinking: rph === 'outline', review: rph === 'review', running: rph === 'run', finished: rph === 'done', failed: rph === 'fail', err: rst?.err ?? '', hasErr: !!rst?.err, canStop: rph === 'run' && !stopping && rst.by === myId(), stop: () => this.cancel(sr.id),
+        lead: lead?.name ?? 'ทีม', leadCol: lead?.col ?? sr.color, thinking: rph === 'outline', review: rph === 'review', running: rph === 'run', finished: rph === 'done', failed: rph === 'fail', err: rst?.err ?? '', hasErr: !!rst?.err, canStop: rph === 'run' && !stopping && (rst.by === myId() || !Store.cur().startsWith('p_')), stop: () => this.cancel(sr.id),
         summary: ol?.summary ?? '', steps: (ol?.steps ?? []).map((t, i) => ({ t, i: String(i + 1) })), ctas: (ol?.ctas ?? []).map((t) => ({ t })), assign: (ol?.assign ?? []).map((x) => ({ who: this.sim[x.key]?.name ?? x.key, t: x.task })),
         prompt: rst?.prompt ?? '', setPrompt: (e) => this.setRoom(sr.id, () => ({ prompt: e.target.value.slice(0, 1500) })), att: (rst?.files ?? []).map((f, i) => ({ t: f.name, rm: () => this.setRoom(sr.id, (c) => ({ files: (c.files ?? []).filter((_, k) => k !== i) })) })),
         upload: (e) => { const fl = [...(e.target.files ?? [])].slice(0, 3); e.target.value = ''; fl.forEach((f) => { const no = (t) => this.say(sr.name, f.name + ' ' + t, '#D93036'); if (f.size > 200000) return no('ใหญ่เกิน 200 KB · ใส่ใน Sandbox แทน'); if (!/\.(md|txt|csv|json)$/i.test(f.name)) return no('อ่านไม่ได้ในห้องนี้ · PDF ใช้ใน Sandbox'); const rd = new FileReader(); rd.onerror = () => no('อ่านไม่สำเร็จ'); rd.onload = () => { const text = String(rd.result); if (!text.trim()) return no('ไม่มีข้อความข้างใน'); if (text.length > 20000) no('ยาวเกิน ใช้ 20,000 ตัวอักษรแรก'); this.setRoom(sr.id, (c) => ({ files: [...(c.files ?? []), { name: f.name, text: text.slice(0, 20000) }].slice(0, 5) })); }; rd.readAsText(f); }); },
         redo: () => { if (inside || rph === 'fail') this.brief(sr.id); }, inside, outside: !inside, walk: () => this.walkTo(sr.id), approve: () => inside && this.approve(sr.id), apBg: inside ? '#1F9D63' : '#C9C9D1', apT: inside ? 'อนุมัติ เริ่มรันงาน' : 'เดินเข้าห้องก่อนจึงอนุมัติได้',
-        runNote: stopping ? 'ขอยกเลิกแล้ว รอ Claude ยืนยัน · credits คืนเมื่อยืนยัน' : 'Claude กำลังทำงานนี้ในคิวประหยัด (ลด 50%) · ผ่านไป ' + took(rst?.at) + ' · ส่วนใหญ่ไม่กี่นาที ช้าสุด 24 ชม. ปิดหน้าไปก่อนได้',
+        runNote: stopping ? 'ขอยกเลิกแล้ว รอ Claude ยืนยัน · credits คืนเมื่อยืนยัน' : 'Claude กำลังทำงานนี้ในคิวประหยัด (ลด 50%) · ผ่านไป ' + took(rst?.at) + ' · ส่วนใหญ่ไม่กี่นาที ช้าสุด 24 ชม. ปิดหน้าไปก่อนได้' + (rst?.by && rst.by !== myId() ? ' · สมาชิกในทีมเป็นคนอนุมัติ' : ''),
         people: mem.map((a) => { const sc = stOf(a); return { name: a.name, col: a.col, st: sc[0], stc: sc[1], text: a.task.text, pct: since(a), go: () => this.setState({ sel: a.key, tab: 'agent', atab: 'progress' }) }; }), noPeople: !mem.length,
         folders, noFiles: !rfiles.length,
         f: openFile ? { name: openFile.name, by: openFile.by + ' · ' + ago(openFile.at), path: (openFile.folder ?? '') + ' /', body: openFile.body || 'ไม่มีเนื้อหา', back: () => this.setState({ file: '' }) } : { name: '', by: '', path: '', body: '', back: () => {} },
