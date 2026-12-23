@@ -5,7 +5,8 @@ import { db, all, one } from '@/lib/db';
 import { think, type Action } from '@/server/src/brain';
 import { AGENTS, ACTIONS } from '@/lib/agents';
 import { forAi } from '@/server/src/files';
-import { brainFor } from '@/server/src/ghola/api';
+import { runAgent } from '@/server/src/agentlink';
+import { agentApi } from '@/lib/agentapi';
 // งานที่หน้าแอปสั่งได้เพิ่มจากรายการคำสั่ง: แก้ผลงาน และงานที่อ่านไฟล์จริง
 const MORE = ['fix', 'refine', 'deliver_ref', 'train', 'client_sum'], READS = ['deliver_ref', 'train', 'client_sum'];
 
@@ -23,10 +24,16 @@ export const POST = (req: Request) => run(async () => {
   const ws = await one('select id, name from eco_workspaces where id = $1', [u.workspace]);
   const clients = clientIds.length ? await all('select name from eco_clients where workspace_id = $1 and id = any($2::uuid[])', [u.workspace, clientIds]) : [];
   const proto = b.proto && typeof b.proto === 'object' ? b.proto : null;
-  // Agent ที่เชื่อมด้วย key จาก GHOLA: ดึงหน้าที่ บทเรียน และความรู้ล่าสุดจาก Lab ทุกครั้งที่ทำงาน
-  if (Array.isArray(proto?.agents)) await Promise.all(proto.agents.slice(0, 12).map(async (a: any) => { const link = a?.qs; if (!link) return; const at = String(a.at || ws?.name || '').slice(0, 60); delete a.qs; delete a.at; const r = await brainFor(db, u.id, link, text, at); if ('brain' in r) a.brain = r.brain; else a.note = 'ใช้สมองจาก GHOLA ไม่ได้: ' + r.off; }));
+  // Agent ภายนอกที่เชื่อมด้วย API key: เรียกให้ทำงานจริงผ่าน API ก่อน แล้วใช้เฉพาะผลลัพธ์ · คำขอซ้ำหรือ credits หมดต้องไม่ไปเรียกให้ปลายทางคิดเงิน
+  const t0 = Date.now(), ext = Array.isArray(proto?.agents) ? proto.agents.slice(0, 12).filter((a: any) => a?.qs) : [];
+  if (ext.length) {
+    if (await one('select 1 from eco_ai_calls where id = $1', [u.id + ':' + rid])) return json({ error: 'duplicate', say: SAY.duplicate }, HTTP.duplicate);
+    if (u.plan !== 'owner' && u.credits_left <= 0) return json({ error: 'credits', say: SAY.credits }, HTTP.credits);
+    if (!(await one('select enabled from eco_ai_settings'))?.enabled) return json({ error: 'off', say: SAY.off }, HTTP.off);
+    await Promise.all(ext.map(async (a: any, i: number) => { const id = a.qs, at = String(a.at || ws?.name || '').slice(0, 60); delete a.qs; delete a.at; if (i >= 3) { a.note = 'ยังไม่ได้เรียก Agent นี้ เรียกได้ครั้งละ 3 ตัว'; return; } const r = await runAgent(db, u.id, agentApi(req), id, text, at); if ('result' in r) { a.result = r.result; a.note = 'result คือผลงานจริงจาก Agent ตัวนี้ ใช้เป็นข้อมูลหลัก'; } else a.note = 'เรียก Agent นี้ไม่ได้: ' + r.off; }));
+  }
   const context = proto ? { workspace: ws?.name, ...proto } : { workspace: ws?.name, agents: AGENTS.filter((a) => keys.includes(a.key)).map(({ key, name, role, duty }) => ({ key, name, role, duty })), clients: clients.map((c) => c.name) };
-  const r: any = await think(db, process.env as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: u.workspace, action: action as Action, text, context, files });
+  const r: any = await think(db, (ext.length ? { ...process.env, AI_BUDGET_MS: String(Math.max(20_000, 54_000 - (Date.now() - t0))) } : process.env) as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: u.workspace, action: action as Action, text, context, files });
   return r.ok ? json(r) : json({ error: r.reason, say: r.reason === 'credits' && !u.trusted ? 'ยืนยันอีเมลก่อน เพื่อรับ 100 credits ฟรี' : SAY[r.reason] ?? 'ทำไม่สำเร็จ' }, HTTP[r.reason] ?? 502);
 });
 
