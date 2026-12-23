@@ -4,6 +4,7 @@ import '../globals.css';
 import { useState } from 'react';
 import { Logo } from '../components/Logo';
 import { celebrate } from '../x/fx';
+import { wsName } from '@/lib/wsname';
 const KINDS = ['บริษัท', 'ทีม', 'ส่วนตัว'];
 export default function Start() {
   const [mode, setMode] = useState<'new' | 'join'>('new'), [name, setName] = useState(''), [kind, setKind] = useState('บริษัท'), [code, setCode] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
@@ -17,7 +18,7 @@ export default function Start() {
         <button role="radio" aria-checked={mode === 'join'} onClick={() => { setMode('join'); setErr(''); }} style={pick(mode === 'join')}><b style={{ display: 'block' }}>เข้าร่วมด้วย Party Code</b><span className="mut" style={{ fontSize: 12 }}>ใส่รหัสที่เจ้าของ Workspace ส่งให้</span></button>
       </div>
       {mode === 'new' ? <form onSubmit={(e) => { e.preventDefault(); send('/api/start', { name, kind }); }} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <label>ชื่อ Workspace<input className="inp" required maxLength={50} value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น HOOSE Studio" autoFocus /></label>
+        <label>ชื่อ Workspace<input className="inp" required maxLength={50} value={name} onChange={(e) => setName(e.target.value)} placeholder="ชื่อคุณหรือชื่อทีม" autoFocus />{name.trim() && <span className="mut" style={{ fontSize: 12 }}>จะแสดงเป็น “{wsName(name)}”</span>}</label>
         <div role="radiogroup" aria-label="ประเภท" style={{ display: 'flex', gap: 8 }}>{KINDS.map((k) => <button type="button" key={k} role="radio" aria-checked={kind === k} onClick={() => setKind(k)} style={{ minHeight: 40, padding: '0 16px', borderRadius: 999, border: `1px solid ${kind === k ? '#18181B' : '#E1E1E6'}`, background: kind === k ? '#18181B' : '#fff', color: kind === k ? '#fff' : '#18181B', font: '500 13px inherit', cursor: 'pointer' }}>{k}</button>)}</div>
         {err && <span role="alert" className="err">{err}</span>}
         <button className="btn" disabled={busy} style={{ minHeight: 46 }}>{busy ? 'กำลังสร้าง…' : 'สร้างและเข้าใช้งาน'}</button>

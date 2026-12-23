@@ -133,22 +133,25 @@ const meetAsk = (req: any) => { const id = req.requestId; if (!met.has(id)) { me
 const size = (n: number) => n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
 // ไฟล์ที่ถูกลบออกจาก Workspace นี้จนไม่มีใครอ้างถึง: ลบออกจาก server ด้วย (รอ 15 วินาทีเผื่อกู้จากถัง)
 const filesIn = (v: any) => new Set<string>([...(v.sources ?? []), ...(v.data ?? []), ...(v.trash ?? []).map((t: any) => t.item ?? {})].map((x: any) => x.file).filter(Boolean));
-let had = { ws: '', set: new Set<string>(), work: new Set<string>() };
+// Agent จาก GHOLA ที่ออกจากถังแล้ว: ลบ key ที่เก็บไว้บน server ด้วย
+const linksIn = (v: any) => new Set<string>([...(v.assets ?? []), ...(v.trash ?? []).map((t: any) => t.item ?? {})].map((x: any) => x.mod?.link).filter(Boolean));
+let had = { ws: '', set: new Set<string>(), work: new Set<string>(), link: new Set<string>() };
 // ผลงานที่ออกจากถังขยะแล้ว: ลบประวัติบน server ด้วย · server ตรวจซ้ำว่าไม่มีใครอ้างถึงก่อนลบ
 const worksIn = (v: any) => new Set<string>([...(v.assets ?? []), ...(v.trash ?? []).filter((t: any) => t.type === 'asset').map((t: any) => t.item ?? {})].filter((x: any) => x.kind !== 'agent').map((x: any) => x.id).filter(Boolean));
-function sweep() { const st = store(), ws = st.cur(), now = filesIn(st.get()), work = worksIn(st.get()); if (had.ws === ws) for (const id of had.work) if (!work.has(id)) setTimeout(async () => { if (st.all()[ws] && !worksIn(st.all()[ws]).has(id)) { await (window as any).__ecoFlush?.(); api('/api/outcomes?ws=' + encodeURIComponent(ws) + '&asset=' + encodeURIComponent(id), { method: 'DELETE' }); } }, 15_000);
-  if (had.ws === ws) for (const id of had.set) if (!now.has(id)) setTimeout(() => { if (st.all()[ws] && !filesIn(st.all()[ws]).has(id)) api('/api/files/' + id, { method: 'DELETE' }); }, 15_000); had = { ws, set: now, work }; }
+function sweep() { const st = store(), ws = st.cur(), now = filesIn(st.get()), work = worksIn(st.get()), link = linksIn(st.get()); if (had.ws === ws) for (const id of had.link) if (!link.has(id)) setTimeout(() => { if (st.all()[ws] && !linksIn(st.all()[ws]).has(id)) api('/api/agent-keys?ws=' + encodeURIComponent(ws) + '&id=' + id, { method: 'DELETE' }); }, 15_000);
+  if (had.ws === ws) for (const id of had.work) if (!work.has(id)) setTimeout(async () => { if (st.all()[ws] && !worksIn(st.all()[ws]).has(id)) { await (window as any).__ecoFlush?.(); api('/api/outcomes?ws=' + encodeURIComponent(ws) + '&asset=' + encodeURIComponent(id), { method: 'DELETE' }); } }, 15_000);
+  if (had.ws === ws) for (const id of had.set) if (!now.has(id)) setTimeout(() => { if (st.all()[ws] && !filesIn(st.all()[ws]).has(id)) api('/api/files/' + id, { method: 'DELETE' }); }, 15_000); had = { ws, set: now, work, link }; }
 
 export function installReal() {
   const w = window as any; if (w.__ecoReal) return;
   // แจ้งผลของห้อง: อยู่ในออฟฟิศเห็นในบันทึกความเคลื่อนไหว · อยู่หน้าอื่นเด้งบอกและขึ้นกระดิ่ง
   const tell = (t: Told) => { dispatchEvent(new CustomEvent('eco-room', { detail: t })); if (t.done) dispatchEvent(new CustomEvent('eco-yay', { detail: { t: 'ห้อง ' + t.room + ' ทำเสร็จแล้ว' } })); if (!/Office/.test(location.pathname)) { note('ห้อง ' + t.room + ' ' + t.text, t.tone === 'bad' ? 'warn' : 'ok', 'Office'); if (!t.done) toast('ห้อง ' + t.room + ' ' + t.text, t.tone === 'bad' ? 'bad' : undefined); } };
-  w.__ecoOffice = office({ store, tell, api, why, refresh, knows, ws: () => store()?.cur() });
+  w.__ecoOffice = office({ store, tell, api, why, refresh, knows, link: (key) => store()?.get().assets.find((a: any) => 'a:' + a.id === key)?.mod?.link, ws: () => store()?.cur() });
   // ระหว่างที่คำขอยังส่งไม่ถึง server ให้ถามก่อนปิดหน้า · หลังจากนั้นกลับมารับคำตอบได้
   let sending = 0; addEventListener('beforeunload', (e) => { if (sending) e.preventDefault(); });
   w.__ecoReal = {
     // เรียกครั้งเดียวหลังข้อมูลพร้อม: รับงานที่ค้างจากหน้าก่อน
-    resume() { const st = store(); if (!st || w.__ecoOn) return; w.__ecoOn = true; had = { ws: st.cur(), set: filesIn(st.get()), work: worksIn(st.get()) }; let t: any; st.on(() => { clearTimeout(t); t = setTimeout(() => { sweep(); settle(); w.__ecoOffice.settle(); }, 400); }); settle(); w.__ecoOffice.settle(); },
+    resume() { const st = store(); if (!st || w.__ecoOn) return; w.__ecoOn = true; had = { ws: st.cur(), set: filesIn(st.get()), work: worksIn(st.get()), link: linksIn(st.get()) }; let t: any; st.on(() => { clearTimeout(t); t = setTimeout(() => { sweep(); settle(); w.__ecoOffice.settle(); }, 400); }); settle(); w.__ecoOffice.settle(); },
     make(id: string, reason = '') {
       const a = store().get().assets.find((x: any) => x.id === id); if (!a) return; const { body, skip } = job(a), rq = rid(); going.add(rq);
       if (skip.length) toast('Claude อ่านไม่ได้: ' + skip.slice(0, 3).join(', ') + (a.kind === 'agent' || a.kind === 'flow' ? ' (งานนี้ยังไม่อ่าน PDF)' : ' · อัปโหลดไฟล์นั้นใหม่'), 'bad');
@@ -186,6 +189,8 @@ export function installReal() {
     },
     // ลิงก์ที่ใส่ใน Pool หรือข้อมูลของ Agent: server อ่านข้อความในหน้านั้นมาให้
     async link(list: string, id: string, url: string) { const { ok, b } = await api('/api/read', { json: { url } }); patchIn(list, id, (x) => ok ? { ...x, text: mask(b.text), info: 'ลิงก์ · ' + Number(b.text.length).toLocaleString() + ' ตัวอักษร' } : { ...x, info: 'อ่านลิงก์ไม่ได้: ' + why(b) }); if (!ok) toast('อ่านลิงก์ไม่ได้: ' + why(b), 'bad'); },
+    // Import: ตรวจ key กับ GHOLA ที่ server · key ไม่ถูกเก็บในหน้าจอ
+    async agentKey(key: string) { const { ok, b } = await api('/api/agent-keys', { json: { ws: store().cur(), key } }); return ok ? { ok: true, ...b } : { ok: false, say: why(b) }; },
     async guard(q: any) { const { ok, b } = q.get ? await api('/api/guard?ws=' + encodeURIComponent(q.ws)) : await api('/api/guard', { json: q }); return ok ? { ...b, ok: true } : { ...b, ok: false, say: why(b) }; },
     async ask(text: string, page: string, reply: (m: any) => void) {
       const v = store()?.get() ?? {}, PAGES = ['Main', 'Structure', 'Data', 'Library', 'Problems', 'Jobs', 'Account', 'Connect'];

@@ -18,7 +18,7 @@ const sum = (x: any): Sum => { const l = items(x); return { k: hash(canon(x)), .
 export const sums = (s: Obj): Sums => Object.fromEntries(Object.entries(s ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => [k, sum(v)]));
 const empty = (x: any) => x == null || x === '' || x === 0 || x === false || (typeof x === 'object' && !Object.keys(x).length);
 // ค่าที่ระบบจดเอง ไม่ใช่งานของคน: ชนกันแล้วใช้ของเครื่องนี้ ไม่ต้องถาม
-const AUTO = new Set(['notes', 'jan', 'mind', 'rank', 'care', 'swept', 'desk', 'sfold', 'go', 'real', 'fresh', 'sessions', 'joined', 'office.cur', 'office.known']);
+export const AUTO = new Set(['notes', 'members', 'jan', 'mind', 'rank', 'care', 'swept', 'desk', 'sfold', 'go', 'real', 'fresh', 'sessions', 'joined', 'office.cur', 'office.known']);
 export const dirty = (local: Obj, base?: Sums) => { if (!base) return true; const now = sums(local); return Object.keys({ ...now, ...base }).some((k) => now[k]?.k !== base[k]?.k && !(base[k] === undefined && empty(local[k]))); };
 
 export function merge(local: Obj, server: Obj, base: Sums = {}, prefer?: 'mine' | 'theirs'): { data: Obj; clash: Clash[] } {

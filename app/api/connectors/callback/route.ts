@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { currentUser } from '@/lib/auth';
 import { db, one } from '@/lib/db';
-import { spaceOf } from '@/server/src/space';
+import { editOf } from '@/server/src/space';
 import { open } from '@/lib/seal';
 import { MCP, exchange } from '@/lib/mcp';
 import { saveMcp, pull } from '@/lib/connect';
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   const name = MCP[st.provider].name;
   if (q.get('error') || !q.get('code')) return fail(req, 'ยกเลิกการอนุญาต ' + name);
   // ระหว่างไปหน้าอนุญาต อาจถูกเอาออกจาก Workspace แล้ว
-  if (!(await spaceOf(db, u.id, st.workspace_id).catch((e: any) => { if (e.status) return null; throw e; }))) return fail(req, 'ไม่พบ Workspace นี้แล้ว');
+  if (!(await editOf(db, u.id, st.workspace_id).catch((e: any) => { if (e.status) return null; throw e; }))) return fail(req, 'ไม่พบ Workspace นี้แล้ว');
   try {
     const { verifier, client } = JSON.parse(open(st.verifier_enc)), tokens = await exchange(client, q.get('code')!, verifier);
     const n = await one('select count(*)::int n from eco_sources where account_id = $1', [u.id]); if (n.n >= 50) return fail(req, 'เชื่อมได้สูงสุด 50 แหล่งต่อบัญชี');

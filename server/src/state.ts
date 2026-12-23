@@ -3,14 +3,14 @@ import type { Pool, PoolClient } from 'pg';
 import { Err, sid, type Q } from './space.ts';
 import { same } from '../../lib/merge.ts';
 export type Item = { id: string; name: string; kind?: string };
-export type Conflict = { id: string; ver: number; data?: any; gone?: boolean };
+export type Conflict = { id: string; ver: number; data?: any; gone?: boolean; view?: boolean };
 export type Save = { put?: Item[]; del?: { id: string; base: number }[]; cur?: string; spaces?: Record<string, { base: number; data: any }> };
 type Obj = Record<string, any>;
 const ID = /^[A-Za-z0-9_-]{1,40}$/, obj = (x: any): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x);
 const bad = (say: string) => new Err(400, 'bad_request', say), int = (v: unknown) => { if (!Number.isInteger(v) || (v as number) < 0) throw bad('ข้อมูลรุ่นไม่ถูกต้อง'); return v as number; };
 const own = (v: unknown) => { if (typeof v !== 'string' || !ID.test(v) || v.startsWith('p_') || v in {}) throw bad('รหัส Workspace ไม่ถูกต้อง'); return v; };
 
-const joined = async (db: Q, me: string, light = false) => (await db.query(`select m.owner_id, m.space_id, coalesce(p.name, '') as name, ${light ? '' : 's.data, '}s.ver, u.name as owner_name
+const joined = async (db: Q, me: string, light = false) => (await db.query(`select m.owner_id, m.space_id, m.role, coalesce(p.name, '') as name, ${light ? '' : 's.data, '}s.ver, u.name as owner_name
   from eco_party_members m left join eco_party p on p.owner_id = m.owner_id and p.space_id = m.space_id
   left join eco_shared_space s on s.owner_id = m.owner_id and s.space_id = m.space_id join eco_users u on u.id = m.owner_id where m.member_id = $1 order by m.joined_at`, [me])).rows;
 const hosted = async (db: Q, me: string, light = false) => (await db.query('select s.space_id, s.ver' + (light ? '' : ', s.data') + ' from eco_shared_space s where s.owner_id = $1 and exists (select 1 from eco_party_members m where m.owner_id = s.owner_id and m.space_id = s.space_id)', [me])).rows;
@@ -39,7 +39,7 @@ export async function saveState(pool: Pool, me: string, b: Save) {
   const put = b.put ?? [], del = b.del ?? [], spaces = b.spaces ?? {}; if (!Array.isArray(put) || !Array.isArray(del) || !obj(spaces) || put.length > 100 || Object.keys(spaces).length > 100) throw bad('รูปแบบข้อมูลไม่ถูกต้อง');
   const puts = put.map((w) => { const name = String(w?.name ?? '').trim().slice(0, 60); if (!name) throw bad('Workspace ต้องมีชื่อ'); return { id: own(w?.id), name, ...(typeof w.kind === 'string' ? { kind: w.kind.slice(0, 20) } : {}) }; });
   for (const [id, x] of Object.entries(spaces)) { if (!id.startsWith('p_')) own(id); int(x?.base); if (!obj(x.data)) throw bad('รูปแบบข้อมูลไม่ถูกต้อง'); }
-  const c = await pool.connect(), vers: Record<string, number> = {}, conflicts: Conflict[] = [], codes: [string, string, string][] = [];
+  const c = await pool.connect(), vers: Record<string, number> = {}, conflicts: Conflict[] = [];
   try {
     await c.query('begin'); await c.query(`insert into eco_app_state (account_id, data) values ($1, '{"list":[],"spaces":{}}') on conflict do nothing`, [me]);
     const mem = new Map((await joined(c, me)).map((m) => [sid(m.owner_id, m.space_id), m]));
@@ -54,7 +54,7 @@ export async function saveState(pool: Pool, me: string, b: Save) {
     }
     for (const w of puts) { if (!has(w.id) && !Object.hasOwn(spaces, w.id)) continue; const i = list.findIndex((y) => y.id === w.id); if (i >= 0 && same(list[i], { ...list[i], ...w })) continue; list = i >= 0 ? list.map((y, j) => j === i ? { ...y, ...w } : y) : [...list, w]; moved = true; }
     for (const [id, x] of Object.entries(spaces)) {
-      if (id.startsWith('p_')) { const m = mem.get(id); if (m) await shared(c, m.owner_id, m.space_id, x, id); continue; }
+      if (id.startsWith('p_')) { const m = mem.get(id); if (m) await shared(c, m.owner_id, m.space_id, x, id, m.role === 'view'); continue; }
       if (!has(id)) { if (x.base) { conflicts.push({ id, ver: 0, gone: true }); continue; } d.spaces[id] = x.data; V[id] = vers[id] = 1; if (!list.some((w) => w.id === id)) list = [...list, { id, name: 'Workspace', kind: 'บริษัท' }]; moved = true; continue; }
       if (host.has(id)) { if (await shared(c, me, id, x, id)) { d.spaces[id] = x.data; V[id] = vers[id]; } continue; }
       const cur = seen(id); if (same(cur, x.data)) { vers[id] = now(id); continue; } if (x.base !== now(id)) { conflicts.push({ id, ver: now(id), data: cur }); continue; }
@@ -64,16 +64,18 @@ export async function saveState(pool: Pool, me: string, b: Save) {
     const at = typeof b.cur === 'string' && ID.test(b.cur) && (has(b.cur) || mem.has(b.cur)) ? b.cur : d.cur && (has(d.cur) || mem.has(d.cur)) ? d.cur : list[0]?.id;
     await c.query('update eco_app_state set data = $2, vers = $3, updated_at = now() where account_id = $1', [me, JSON.stringify({ cur: at, list, spaces: d.spaces }), JSON.stringify(V)]);
     if (moved) { for (const w of list) if (ID.test(w.id)) await c.query('select eco_space_register($1,$2,$3)', [me, w.id, w.name]); await c.query('update eco_space_map set removed_at = now() where owner_id = $1 and removed_at is null and space_id <> all($2::text[])', [me, list.map((w) => w.id)]); }
-    for (const w of list) { const code = d.spaces[w.id]?.join; if (w.id in spaces || moved) if (typeof code === 'string' && /^[A-Z0-9]{6,8}$/.test(code)) codes.push([code, w.id, w.name]); }
+    // ชื่อบนหน้าเชิญตามชื่อ Workspace เสมอ · รหัสเชิญสร้างที่ server เท่านั้น (members.ts) ไม่รับจากหน้าจอ
+    if (moved) await c.query('update eco_party p set name = l.name from jsonb_to_recordset($2::jsonb) as l(id text, name text) where p.owner_id = $1 and p.space_id = l.id and p.name <> l.name', [me, JSON.stringify(list.map((w) => ({ id: w.id, name: w.name })))]);
     await c.query('commit');
   } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
-  for (const [code, id, name] of codes) await pool.query('insert into eco_party (code, owner_id, space_id, name) values ($1,$2,$3,$4) on conflict (owner_id, space_id) do update set code = excluded.code, name = excluded.name where not exists (select 1 from eco_party x where x.code = excluded.code and x.owner_id <> excluded.owner_id)', [code, me, id, name]).catch((e: any) => { if (e.code !== '23505') throw e; });
   return { ok: true, vers, conflicts };
 
   // ชุดกลางของ Workspace ร่วม: เทียบรุ่นและเขียนในคำสั่งเดียว
-  async function shared(c: PoolClient, owner: string, space: string, x: { base: number; data: any }, id: string) {
+  async function shared(c: PoolClient, owner: string, space: string, x: { base: number; data: any }, id: string, look = false) {
     const cur = (await c.query('select data, ver from eco_shared_space where owner_id = $1 and space_id = $2', [owner, space])).rows[0]; if (!cur) { conflicts.push({ id, ver: 0, gone: true }); return false; }
     if (same(cur.data, x.data)) { vers[id] = cur.ver; return false; }
+    // สิทธิ์ดูอย่างเดียว: ไม่เขียน ส่งของจริงกลับไปแทน
+    if (look) { conflicts.push({ id, ver: cur.ver, data: cur.data, view: true }); return false; }
     const r = (await c.query('update eco_shared_space set data = $3, ver = ver + 1, updated_by = $5, updated_at = now() where owner_id = $1 and space_id = $2 and ver = $4 returning ver', [owner, space, JSON.stringify(x.data), x.base, me])).rows[0];
     if (!r) { conflicts.push({ id, ver: cur.ver, data: cur.data }); return false; }
     vers[id] = r.ver; if (owner !== me) await c.query("update eco_app_state set data = jsonb_set(data, array['spaces', $2::text], $3::jsonb), vers = jsonb_set(vers, array[$2::text], to_jsonb($4::int)) where account_id = $1 and data->'spaces' ? $2", [owner, space, JSON.stringify(x.data), r.ver]); return true;
@@ -97,7 +99,7 @@ export async function joinSpace(pool: Pool, me: string, code: string) {
     const alone = !(await c.query('select 1 from eco_party_members where owner_id = $1 and space_id = $2', [p.owner_id, p.space_id])).rowCount;
     // ยังไม่มีสมาชิก: ชุดของเจ้าของคือของล่าสุด · มีสมาชิกแล้ว: ห้ามแตะชุดกลาง
     if (alone) await c.query('insert into eco_shared_space (owner_id, space_id, data, ver, updated_by) values ($1,$2,$3,$4,$1) on conflict (owner_id, space_id) do update set data = excluded.data, ver = greatest(eco_shared_space.ver, excluded.ver) + 1, updated_at = now()', [p.owner_id, p.space_id, JSON.stringify(o.d), o.ver]);
-    await c.query('insert into eco_party_members (owner_id, space_id, member_id) values ($1,$2,$3) on conflict do nothing', [p.owner_id, p.space_id, me]); const id = sid(p.owner_id, p.space_id);
+    await c.query('insert into eco_party_members (owner_id, space_id, member_id, role) values ($1,$2,$3,$4) on conflict do nothing', [p.owner_id, p.space_id, me, p.role]); const id = sid(p.owner_id, p.space_id);
     await c.query(`insert into eco_app_state (account_id, data) values ($1, jsonb_build_object('cur', $2::text, 'list', '[]'::jsonb, 'spaces', '{}'::jsonb)) on conflict (account_id) do update set data = jsonb_set(eco_app_state.data, '{cur}', to_jsonb($2::text))`, [me, id]);
     await c.query('commit'); return { id, name: p.name as string };
   } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }

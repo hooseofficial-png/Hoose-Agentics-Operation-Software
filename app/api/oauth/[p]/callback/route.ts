@@ -4,7 +4,7 @@ import { NextResponse } from 'next/server';
 import { createHash } from 'node:crypto';
 import { currentUser } from '@/lib/auth';
 import { db, one } from '@/lib/db';
-import { spaceOf } from '@/server/src/space';
+import { editOf } from '@/server/src/space';
 import { open } from '@/lib/seal';
 import { PROV, ready, allowed, tokenCall } from '@/lib/oauth';
 import { saveTokens, pull } from '@/lib/connect';
@@ -19,7 +19,7 @@ export async function GET(req: Request, { params }: P) {
   const st = await one("delete from eco_oauth_states where state_hash = $1 and created_at > now() - interval '10 minutes' returning *", [createHash('sha256').update(q.get('state') ?? '').digest('hex')]);
   if (!st || st.account_id !== u.id || st.provider !== p) return back(req, 'err=' + encodeURIComponent('คำขอหมดอายุ ลองกด Authorize ใหม่'));
   // ระหว่างไปหน้าอนุญาต อาจถูกเอาออกจาก Workspace แล้ว
-  if (!(await spaceOf(db, u.id, st.workspace_id).catch((e: any) => { if (e.status) return null; throw e; }))) return back(req, 'err=' + encodeURIComponent('ไม่พบ Workspace นี้แล้ว'));
+  if (!(await editOf(db, u.id, st.workspace_id).catch((e: any) => { if (e.status) return null; throw e; }))) return back(req, 'err=' + encodeURIComponent('ไม่พบ Workspace นี้แล้ว'));
   const code = q.get('code') ?? ''; if (!code) return back(req, 'err=code');
   try {
     const j = await tokenCall(p, { grant_type: 'authorization_code', code, redirect_uri: new URL('/api/oauth/' + p + '/callback', req.url).toString(), ...(st.verifier_enc ? { code_verifier: open(st.verifier_enc) } : {}) });

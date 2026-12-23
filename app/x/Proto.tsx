@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { prepare, component, setOwner } from './runtime';
 import { bootSync, joinParty } from './sync';
+import { members } from './members';
 import { installReal } from './real';
 import { celebrate, toast } from './fx';
 import { Connect } from './Connect';
@@ -43,7 +44,7 @@ function Slot({ at: mark, children }: { at: string; children: ReactNode }) {
 export function Proto({ name, user }: { name: string; user: { id: string; owner: boolean } }) {
   const [ready, setReady] = useState(false), [err, setErr] = useState('');
   const own = name === 'Connect';
-  useEffect(() => { let live = true; (setOwner(user.owner), installReal(), bootSync(user.id)).then(() => own ? Promise.all([prepare('Top'), prepare('Copilot')]).then(() => undefined) : prepare(name)).then(() => { watch(); guardReset(); (window as any).__ecoReal.resume(); if (live) setReady(true); setTimeout(() => hello(user.id), 300); if (new URLSearchParams(location.search).get('pw') === 'off') { history.replaceState(null, '', location.pathname); toast('ยืนยันอีเมลด้วย Google แล้ว · รหัสผ่านเดิมถูกยกเลิก ตั้งใหม่ได้จาก “ลืมรหัสผ่าน”'); } }, (e) => live && setErr(String(e))); return () => { live = false; }; }, [name, user.id, user.owner, own]);
+  useEffect(() => { let live = true; (setOwner(user.owner), installReal(), bootSync(user.id)).then(() => own ? Promise.all([prepare('Top'), prepare('Copilot')]).then(() => undefined) : prepare(name)).then(() => { watch(); guardReset(); (window as any).__ecoReal.resume(); members(name, () => (window as any).__hooseEco4); if (live) setReady(true); setTimeout(() => hello(user.id), 300); if (new URLSearchParams(location.search).get('pw') === 'off') { history.replaceState(null, '', location.pathname); toast('ยืนยันอีเมลด้วย Google แล้ว · รหัสผ่านเดิมถูกยกเลิก ตั้งใหม่ได้จาก “ลืมรหัสผ่าน”'); } }, (e) => live && setErr(String(e))); return () => { live = false; }; }, [name, user.id, user.owner, own]);
   if (err) return <p style={{ padding: 24, font: '14px Inter, sans-serif' }}>เปิดหน้านี้ไม่ได้: {err}</p>;
   if (!ready) return <div aria-busy="true" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F6F6F8', color: '#5E6068', font: '14px Inter, sans-serif' }}>กำลังเปิด…</div>;
   const bar = (window as any).__ecoTrusted === false ? <VerifyBar /> : null;

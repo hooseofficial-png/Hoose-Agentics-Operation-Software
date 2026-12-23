@@ -2,7 +2,7 @@
 import type { Pool } from 'pg';
 import { mask } from './brain.ts';
 import { patch, whoIs } from '../../lib/outcome.ts';
-import { Err, spaceOf, type Q, type Space } from './space.ts';
+import { Err, spaceOf, editOf, type Q, type Space } from './space.ts';
 type Obj = Record<string, any>;
 export type Section = { title: string; points: string[]; who: string; ref: number };
 export type Body = { name: string; client: string; sections: Section[]; missing: string[]; decide?: string };
@@ -54,7 +54,7 @@ export async function round(db: Q, me: string, ws: unknown, asset: unknown, n: u
 }
 // ลบถาวรเมื่อออกจากถังขยะแล้วเท่านั้น: ถ้าข้อมูลที่บันทึกล่าสุดยังอ้างถึงผลงานนี้อยู่ ไม่ลบ
 export async function drop(db: Q, me: string, ws: unknown, asset: unknown) {
-  const id = aid(asset), at = await spaceOf(db, me, ws);
+  const id = aid(asset), at = await editOf(db, me, ws);
   const d = (await db.query("select coalesce((select s.data from eco_shared_space s where s.owner_id = $1 and s.space_id = $2 and exists (select 1 from eco_party_members m where m.owner_id = $1 and m.space_id = $2)), (select a.data->'spaces'->$2 from eco_app_state a where a.account_id = $1)) as d", [at.owner, at.space])).rows[0]?.d;
   if (!d) throw new Err(409, 'busy', 'Workspace ยังบันทึกไม่เสร็จ ลองใหม่อีกครั้ง');
   if (list(d.assets, 1e5).some((x) => x?.id === id) || list(d.trash, 1e5).some((x) => x?.item?.id === id)) throw new Err(409, 'in_use', 'ผลงานนี้ยังอยู่ใน Library หรือถังขยะ');

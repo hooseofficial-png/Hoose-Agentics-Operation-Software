@@ -50,7 +50,7 @@ export async function createUser(pool: Pool, n: New) {
     await c.query("insert into eco_accounts (id, plan, credits_left) values ($1, 'free', 0)", [id]);
     await c.query('insert into eco_users (id, email, name, pass_hash, terms_version, terms_at) values ($1,$2,$3,$4,$5, case when $5::text is null then null else now() end)', [id, email, n.name.trim().slice(0, 60), hash, n.terms ?? null]);
     const ws = 'ws_' + randomBytes(6).toString('hex');
-    await c.query('insert into eco_workspaces (id, name, owner_id) values ($1,$2,$3)', [ws, (n.name.trim() || 'Workspace').slice(0, 50) + ' Workspace', id]);
+    await c.query('insert into eco_workspaces (id, name, owner_id) values ($1,$2,$3)', [ws, (n.name.trim() || 'My').slice(0, 45) + "'s workspace", id]);
     await c.query("insert into eco_members values ($1,$2,'owner')", [ws, id]);
     await c.query('commit'); return id;
   } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }

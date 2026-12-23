@@ -1,7 +1,8 @@
 // ออฟฟิศ: ตรวจข้อมูลที่หน้าจอส่งมา ผูกกับ Workspace จริง แล้วส่งให้ Claude · ไม่มีคำตอบจากกฎ
 import { think, type Answer, type Db, type Env, type Reason } from './brain.ts';
 import { submitRun, collect, cancelRun, closeStale, STALE, type State } from './batch.ts';
-import { spaceOf, Err, type Space } from './space.ts';
+import { askAgent } from './agentkeys.ts';
+import { spaceOf, editOf, canEdit, Err, type Space } from './space.ts';
 type Obj = Record<string, any>;
 const str = (v: unknown, n: number) => typeof v === 'string' ? v.slice(0, n) : '', list = (v: unknown, n: number): any[] => Array.isArray(v) ? v.slice(0, n) : [], obj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
 const bad = (say: string) => new Err(400, 'bad_request', say);
@@ -29,7 +30,7 @@ const want = (b: Obj) => (b.prompt ? '\nคำกำชับของคน: ' 
 export async function brief(db: Db, env: Env, me: string, b: Obj): Promise<Got> {
   const id = rid(b.requestId), text = need(b.objective, 300, 'พิมพ์ Objective ก่อน'), room = need(b.room?.name, 60, 'ไม่รู้ว่าเป็นห้องไหน'), agents = crew(b.agents, 0);
   if (!agents.length) throw new Err(400, 'no_agents', 'ห้องนี้ยังไม่มี Agent ย้าย Agent เข้าห้องก่อน');
-  const at = await spaceOf(db, me, b.ws);
+  const at = await editOf(db, me, b.ws);
   const got = await once(db, at, 'brief', id, me, (requestId) => think(db, env, { requestId, accountId: me, workspaceId: at.id, action: 'brief', text: 'Objective: ' + text + want(b), context: { workspace: at.name, room, rules: rules(b.rules), agents, files: files(b.files, 3000) } }));
   // แบ่งงานได้เฉพาะ Agent ที่อยู่ในห้องจริง
   if (got.r?.ok) { got.r.data = { ...got.r.data, assign: list(got.r.data.assign, 20).filter((x) => agents.some((a) => a.key === x?.key)) }; await db.query('update eco_ai_calls set result = $2 where id = $1', [me + ':' + id, JSON.stringify(got.r.data)]); }
@@ -38,16 +39,22 @@ export async function brief(db: Db, env: Env, me: string, b: Obj): Promise<Got> 
 export async function meet(db: Db, env: Env, me: string, b: Obj): Promise<Got> {
   const id = rid(b.requestId), topic = need(b.topic, 120, 'พิมพ์หัวข้อประชุมก่อน');
   const rooms = list(b.rooms, 12).filter(obj).map((r) => ({ name: str(r.name, 40), rep: str(r.rep, 40), rules: rules(r.rules), out: str(r.out, 600) })).filter((r) => r.name && r.rep); if (!rooms.length) throw new Err(400, 'no_agents', 'ยังไม่มี Agent ในห้องทีม');
-  const at = await spaceOf(db, me, b.ws);
+  const at = await editOf(db, me, b.ws);
   return once(db, at, 'meet', id, me, (requestId) => think(db, env, { requestId, accountId: me, workspaceId: at.id, action: 'meet', text: 'หัวข้อประชุม: ' + topic, context: { workspace: at.name, rooms } }));
 }
 export async function start(db: Db, env: Env, me: string, b: Obj): Promise<{ ok: true; job: Job } | { ok: false; reason: Reason }> {
   const id = rid(b.requestId), text = need(b.objective, 300, 'พิมพ์ Objective ก่อน'), room = need(b.room?.name, 60, 'ไม่รู้ว่าเป็นห้องไหน'), o = b.outline;
   if (!obj(o) || !list(o.steps, 1).length) throw bad('ต้องมี Outline ที่อนุมัติแล้วก่อนรัน');
-  const at = await spaceOf(db, me, b.ws), agents = crew(b.agents, 1200); if (!agents.length) throw new Err(400, 'no_agents', 'ห้องนี้ยังไม่มี Agent ย้าย Agent เข้าห้องก่อน');
+  const at = await editOf(db, me, b.ws), agents = crew(b.agents, 1200); if (!agents.length) throw new Err(400, 'no_agents', 'ห้องนี้ยังไม่มี Agent ย้าย Agent เข้าห้องก่อน');
   const outline = { summary: str(o.summary, 800), steps: list(o.steps, 10).map((x) => str(x, 300)), assign: list(o.assign, 20).filter(obj).map((x) => ({ key: str(x.key, 60), task: str(x.task, 400) })) };
   const { request, ...job } = await take(db, at, 'run', id, me); if (job.joined) return { ok: true, job };
   await db.query('update eco_office_jobs set about = $2 where request_id = $1', [request, JSON.stringify({ objective: text, room })]);
+  // Agent จาก GHOLA ทำส่วนของตัวเองก่อนผ่าน API ของเขา แล้วผลจริงถูกส่งให้ห้องรวมงาน · ตอบไม่ได้ = ไม่เริ่มงาน ไม่หัก credits
+  const linked = list(b.agents, 20).filter((a) => obj(a) && a.link && agents.some((x) => x.key === a.key)); if (linked.length > 5) { await free(db, { request }); throw bad('หนึ่งห้องใช้ Agent จาก GHOLA ได้ไม่เกิน 5 ตัว'); }
+  if (linked.length) try {
+    const said = await Promise.all(linked.map((a) => askAgent(db, env as any, at, a.link, 'Objective: ' + text + want(b) + '\nห้อง: ' + room + '\nงานส่วนของคุณ: ' + (outline.assign.find((x) => x.key === a.key)?.task || outline.steps.join('\n')))));
+    linked.forEach((a, i) => { const x: Obj = agents.find((y) => y.key === a.key)!; x.result = said[i]; });
+  } catch (e) { await free(db, { request }); throw e; }
   const r = await submitRun(db, env, { requestId: request, accountId: me, workspaceId: at.id, text: 'ทำงานของห้อง ' + room + ' ให้ Objective นี้สำเร็จ: ' + text + want(b), context: { workspace: at.name, room, rules: rules(b.rules), agents, outline }, files: files(b.files, 20000) });
   if ('reason' in r) { await free(db, { request }); return r; } return { ok: true, job };
 }
@@ -87,7 +94,7 @@ async function keep(db: Db, j: { id: string; request_id: string; account_id: str
 }
 export async function status(db: Db, env: Env, me: string, ws: unknown, key: unknown): Promise<View> { const j = await find(db, me, ws, key); return view(db, env, j, await look(db, env, j)); }
 export async function cancel(db: Db, env: Env, me: string, ws: unknown, key: unknown): Promise<View> {
-  const j = await find(db, me, ws, key); if (j.kind !== 'run') throw new Err(400, 'bad_request', 'งานนี้ยกเลิกไม่ได้');
+  const j = await find(db, me, ws, key); canEdit(j.at); if (j.kind !== 'run') throw new Err(400, 'bad_request', 'งานนี้ยกเลิกไม่ได้');
   if (me !== j.account_id && me !== j.at.owner) throw new Err(403, 'forbidden', 'ยกเลิกได้เฉพาะคนที่สั่ง หรือเจ้าของ Workspace');
   return view(db, env, j, await cancelRun(db, env, j.request_id, j.account_id));
 }
