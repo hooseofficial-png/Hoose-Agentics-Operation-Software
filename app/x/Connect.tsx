@@ -108,5 +108,5 @@ function Setup({ apps }: { apps: Record<string, any> }) {
       <span style={{ width: 110, fontWeight: 600 }}>{NAME[k] ?? k}</span><a href={x.console} target="_blank" rel="noreferrer" style={{ color: '#6E56CF' }}>สร้างแอป</a>
       <input readOnly value={x.callback} aria-label={'Callback URL ' + k} style={{ flex: '1 1 260px', minWidth: 0, minHeight: 30, padding: '0 8px', border: '1px solid #E1E1E6', borderRadius: 8, font: '11px ui-monospace,Menlo,monospace' }} />
       <button style={{ ...btn2, minHeight: 30 }} onClick={() => { navigator.clipboard.writeText(x.callback); setCopied(k); setTimeout(() => setCopied(''), 1500); }}>{copied === k ? 'คัดลอกแล้ว' : 'คัดลอก Callback'}</button>
-      <code style={{ fontSize: 11, color: '#5E6068' }}>{x.env}</code>{x.login && <span style={{ flexBasis: '100%', fontSize: 12, color: '#5E6068' }}>ใส่ Redirect URI เพิ่มอีกอัน (ใช้ Login ด้วย Google): <code>{x.login}</code></span>}</div>)}</div></details>;
+      <code style={{ fontSize: 11, color: '#5E6068' }}>{x.env}</code>{x.missing?.length > 0 && <span style={{ flexBasis: '100%', color: '#9A5700' }}>{x.missing.join(' · ')}</span>}{x.login && <span style={{ flexBasis: '100%', fontSize: 12, color: '#5E6068' }}>ใส่ Redirect URI เพิ่มอีกอัน (ใช้ Login ด้วย Google): <code>{x.login}</code></span>}</div>)}</div></details>;
 }
