@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams, jar = await cookies(), st = jar.get('eco_g')?.value; const lab = jar.get('eco_n')?.value === 'ghola'; const back = (_: Request, e: string) => NextResponse.redirect(new URL((lab ? '/ghola' : '/login') + '?err=' + e, req.url)); jar.delete({ name: 'eco_g', path: '/api/auth/google' }); jar.delete({ name: 'eco_n', path: '/api/auth/google' });
   if (q.get('error')) return back(req, 'google_cancel');
   if (!st || st !== q.get('state') || !q.get('code')) return back(req, 'google_state');
-  const c = creds('google'); if (!c.id) return back(req, 'google_off');
+  const c = creds(lab ? 'ghola' : 'google'); if (!c.id) return back(req, 'google_off');
   try {
     const t = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: q.get('code')!, client_id: c.id, client_secret: c.secret, redirect_uri: new URL('/api/auth/google/callback', req.url).toString(), grant_type: 'authorization_code' }), signal: AbortSignal.timeout(10000) }).then((r) => r.json());
     if (!t.access_token) return back(req, 'google_token');

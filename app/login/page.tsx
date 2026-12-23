@@ -20,6 +20,8 @@ export default function Login() {
   };
   const closed = mode === 'up' && can?.signup === false, noMail = mode === 'forgot' && can?.mail === false;
   const link: React.CSSProperties = { all: 'unset', cursor: 'pointer', color: '#6E56CF', fontSize: 13 };
+  // กดเพื่ออ่าน เปิดแท็บใหม่ ไม่แย่งความสนใจจากฟอร์ม
+  const quiet = { color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }, legal = <><a href="/terms" target="_blank" style={quiet}>Terms of Service</a> · <a href="/privacy" target="_blank" style={quiet}>นโยบายความเป็นส่วนตัว</a></>;
   return (<AuthCard sub="Agentics ทำงานร่วมกัน คุณเป็นคนควบคุม">
     {can?.google && mode !== 'forgot' && !closed && <>
       <a href="/api/auth/google" style={{ minHeight: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, border: '1px solid #DADCE0', borderRadius: 999, background: '#fff', color: '#18181B', fontWeight: 500, textDecoration: 'none' }}><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>{mode === 'up' ? 'สมัครด้วย Google' : 'เข้าสู่ระบบด้วย Google'}</a>
@@ -35,9 +37,9 @@ export default function Login() {
           {mode !== 'forgot' && <label>รหัสผ่าน<input className="inp" type="password" required minLength={8} maxLength={200} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} /></label>}
           {err && <span role="alert" className="err">{err}</span>}{ok && <span role="status" className="okc">{ok}</span>}
           <button className="btn" disabled={busy} style={{ minHeight: 46 }}>{busy ? 'กำลังส่ง…' : mode === 'in' ? 'เข้าสู่ระบบ' : mode === 'up' ? 'สมัคร' : 'ส่งลิงก์ให้ฉัน'}</button>
-          {mode === 'up' && <p className="mut" style={{ margin: 0, fontSize: 12 }}>ยืนยันอีเมลแล้วรับ 100 credits ฟรี · การสมัครถือว่ายอมรับ<a href="/terms" target="_blank">ข้อตกลงการใช้งาน</a> และรับทราบ<a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a></p>}
+          {mode === 'up' && <p className="mut" style={{ margin: 0, fontSize: 12 }}>ยืนยันอีเมลแล้วรับ 100 credits ฟรี · สมัครแล้วถือว่ายอมรับ {legal}</p>}
         </form>}
     {mode === 'in' && <button type="button" style={link} onClick={() => go('forgot')}>ลืมรหัสผ่าน</button>}{mode === 'forgot' && <button type="button" style={link} onClick={() => go('in')}>กลับไปเข้าสู่ระบบ</button>}
-    {mode !== 'up' && <p className="mut" style={{ margin: 0, fontSize: 12 }}><a href="/terms">ข้อตกลงการใช้งาน</a> · <a href="/privacy">ความเป็นส่วนตัว</a></p>}
+    {mode !== 'up' && <p className="mut" style={{ margin: 0, fontSize: 12 }}>{legal}</p>}
   </AuthCard>);
 }
