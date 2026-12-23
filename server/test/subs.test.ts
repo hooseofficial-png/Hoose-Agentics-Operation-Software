@@ -13,7 +13,7 @@ const one = { name: 'Vercel', amount: 20, currency: 'USD', period: 'month' };
 before(async () => {
   assert.match(base, /localhost|127\.0\.0\.1/, 'ทดสอบกับฐานข้อมูลในเครื่องเท่านั้น'); root = new pg.Pool({ connectionString: base }); await root.query('create database ' + name);
   const u = new URL(base); u.pathname = '/' + name; db = new pg.Pool({ connectionString: u.toString() });
-  for (const f of ['001_ai_credits', '019_subscriptions', '019_subscriptions']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
+  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '019_subscriptions', '019_subscriptions', '020_receipts', '020_receipts']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
 });
 after(async () => { await db.end(); await root.query('drop database ' + name); await root.end(); });
 
@@ -40,4 +40,10 @@ test('ข้อมูลผิดตอบ 400 และเกิน 100 รา�
   await assert.rejects(dropSub(db, me, 'ไม่ใช่รหัส'), bad(404));
   await db.query("insert into eco_subscriptions (account_id, name, amount, currency, period) select $1, 'x', 1, 'THB', 'month' from generate_series(1, 100)", [me]);
   await assert.rejects(saveSub(db, me, one), bad(409));
+});
+
+test('เพิ่มพร้อมกันตอนมี 99 รายการ: สำเร็จหนึ่ง อีกอันได้ 409', async () => {
+  const me = await person(); await db.query("insert into eco_subscriptions (account_id, name, amount, currency, period) select $1, 'x', 1, 'THB', 'month' from generate_series(1, 99)", [me]);
+  const r = await Promise.allSettled([saveSub(db, me, one), saveSub(db, me, one)]); assert.equal(r.filter((x) => x.status === 'fulfilled').length, 1); assert.equal((r.find((x) => x.status === 'rejected') as any).reason.status, 409);
+  assert.equal((await db.query('select count(*)::int n from eco_subscriptions where account_id = $1', [me])).rows[0].n, 100);
 });

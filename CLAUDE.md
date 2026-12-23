@@ -141,7 +141,7 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` `012` (หลัง `007`) `014` `015` (หลัง `012` และ `014`) `016` (หลัง `015`) `017` (หลัง `016`) `018` (หลัง `017`) และ `019` (หลัง `001`) · ต้องลงก่อน deploy โค้ด (013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` `012` (หลัง `007`) `014` `015` (หลัง `012` และ `014`) `016` (หลัง `015`) `017` (หลัง `016`) `018` (หลัง `017`) `019` (หลัง `001`) และ `020` (หลัง `005`) · ต้องลงก่อน deploy โค้ด (013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 ## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
 **ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/deliver_ref/agent/think) · แก้ใหม่ (fix/refine) · เทรน Agent (train) · สรุปลูกค้า (client_sum) · ลองคิดตาม Process และประชุมทีม (team) · ตัวชมพูตอบคำถาม (ask) · AI เปิดแล้ว (เพดาน $50/เดือน)
@@ -231,3 +231,4 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - คิว: จด `eco_ai_batches` ก่อนส่งเสมอ · ส่งแล้วไม่รู้ผล = รอ แล้วถาม Claude หลัง 10 นาที ห้ามคืน credits โดยเดา · ยกเลิกคืน credits เมื่อ Claude ยืนยัน · `closeStale` ปิดงานค้างเมื่อเปิดหน้าปัญหาหรือถามผล
 - ข้อความ error ของงาน AI อยู่ที่ `lib/aierr.ts` ที่เดียว
 - **ผลงาน Office** (016): `status` เก็บเข้า `eco_outcomes` ครั้งเดียวต่อ `request_id` ผลจึงไม่หายหลัง 7 วัน · หน้าจอสร้าง asset `of-<รหัสงาน>` ใน Library · Markdown แสดงผ่าน `<dc-import name="Md" text>` เป็นตัวหนังสือล้วน ห้ามใช้ innerHTML และจำกัดความยาวบรรทัดกันหน้าค้าง
+- **ค่าระบบจาก Gmail** (020, `server/src/receipts.ts`): `OAUTH_GMAIL_ID` + `OAUTH_GMAIL_SECRET` (Google Cloud คนละโปรเจกต์กับ Login) · เปิดเฉพาะแพ็กเกจ owner จนกว่า `OAUTH_GMAIL_PUBLIC=1` · ห้ามเก็บเนื้ออีเมลหรือใส่ `eco_source_items` (สมาชิกและ AI อ่านได้) · นับยอดเมื่อคนยืนยันเจ้านั้นแล้วเท่านั้น
