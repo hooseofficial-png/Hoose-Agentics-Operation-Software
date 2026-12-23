@@ -144,6 +144,9 @@ export function installReal() {
   // ระหว่างที่คำขอยังส่งไม่ถึง server ให้ถามก่อนปิดหน้า · หลังจากนั้นกลับมารับคำตอบได้
   let sending = 0; addEventListener('beforeunload', (e) => { if (sending) e.preventDefault(); });
   w.__ecoReal = {
+    ghola(data: {key?:string; link?:string; input?:string}) {
+      return api('/api/ghola-link/' + (data.key ? 'check' : 'run'), {json:{...data,ws:store()?.cur()}});
+    },
     // เรียกครั้งเดียวหลังข้อมูลพร้อม: รับงานที่ค้างจากหน้าก่อน
     resume() { const st = store(); if (!st || w.__ecoOn) return; w.__ecoOn = true; had = { ws: st.cur(), set: filesIn(st.get()), work: worksIn(st.get()) }; let t: any; st.on(() => { clearTimeout(t); t = setTimeout(() => { sweep(); settle(); }, 400); }); settle(); },
     make(id: string, reason = '') {
@@ -185,8 +188,8 @@ export function installReal() {
     async link(list: string, id: string, url: string) { const { ok, b } = await api('/api/read', { json: { url } }); patchIn(list, id, (x) => ok ? { ...x, text: mask(b.text), info: 'ลิงก์ · ' + Number(b.text.length).toLocaleString() + ' ตัวอักษร' } : { ...x, info: 'อ่านลิงก์ไม่ได้: ' + why(b) }); if (!ok) toast('อ่านลิงก์ไม่ได้: ' + why(b), 'bad'); },
     async guard(q: any) { const { ok, b } = q.get ? await api('/api/guard?ws=' + encodeURIComponent(q.ws)) : await api('/api/guard', { json: q }); return ok ? { ...b, ok: true } : { ...b, ok: false, say: why(b) }; },
     async ask(text: string, page: string, reply: (m: any) => void) {
-      const v = store()?.get() ?? {}, PAGES = ['Main', 'Sandbox', 'Structure', 'Data', 'Library', 'Problems', 'Jobs', 'Account', 'Connect'];
-      const proto = { page, teams: Object.values(v.teams ?? {}).map((t: any) => t.name).slice(0, 12), agents: (v.assets ?? []).filter((a: any) => a.kind === 'agent').map((a: any) => a.name).slice(0, 20), library: (v.assets ?? []).filter((a: any) => a.kind !== 'agent').map((a: any) => a.name).slice(0, 20), pages: PAGES };
+      const v = store()?.get() ?? {}, PAGES = ['Main', 'Office', 'Sandbox', 'Structure', 'Data', 'Library', 'Problems', 'Jobs', 'Account', 'Connect'];
+      const proto = { page, objective:mask(clip(v.office?.obj?.text,300)), rooms:(v.office?.maps??[]).flatMap((m:any)=>m.rooms??[]).slice(0,24).map((room:any)=>({name:room.name,phase:v.work?.[room.id]?.phase})), teams: Object.values(v.teams ?? {}).map((t: any) => t.name).slice(0, 12), agents: (v.assets ?? []).filter((a: any) => a.kind === 'agent').map((a: any) => a.name).slice(0, 20), library: (v.assets ?? []).filter((a: any) => a.kind !== 'agent').map((a: any) => a.name).slice(0, 20), pages: PAGES };
       const r = await ask(rid(), { action: 'ask', text, proto }); if (!r.ok) return reply({ me: false, text: r.say });
       const acts = (r.data.actions ?? []).filter((x: any) => x.do === 'open_page' && PAGES.includes(x.target)).slice(0, 2).map((x: any) => ({ t: 'เปิด ' + x.target, do: 'go', page: x.target }));
       reply({ me: false, text: r.data.say, ...(acts.length ? { acts } : {}) });
