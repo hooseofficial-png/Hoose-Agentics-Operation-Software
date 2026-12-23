@@ -20,3 +20,15 @@ test('เนื้อหาผิดรูปยังค้นด้วยช�
   assert.ok(hit(row({ name: 'n', body: 'ข้อความล้วน' }), 'ข้อความล้วน'));
   const good = { name: 'n', body: [{ t: 'a', p: 'b' }] }; assert.equal(safe(good), good);
 });
+
+test('ค้น → ทิ้ง → กู้ → รีเฟรช: ได้ของเดิมทุกค่า ไม่มีชิ้นซ้ำ', () => {
+  const shared = (n: string) => html.match(new RegExp('^const ' + n + ' = .*$', 'm'))![0];
+  for (const body of [['ข้อความเดิม', { t: 'หัวข้อ' }], 'ข้อความล้วน', [null], { x: 1 }, [{ t: 'a', p: 'b', extra: 1 }]]) {
+    const asset = { id: 'a1', kind: 'deck', name: 'Pitch', body }, original = JSON.stringify(asset); let v: any = { assets: [JSON.parse(original)], trash: [], data: [], outs: [] };
+    const Store = { get: () => v, set: (f: any) => { v = { ...v, ...f(v) }; } };
+    const { discard, untoss } = new Function('Store', 'let n = 0; const newId = () => "t" + ++n;\n' + [shared('toss'), shared('untoss'), line('discard')].join('\n') + '\nreturn { discard, untoss };')(Store);
+    assert.ok(hit(row(v.assets[0]), 'pitch')); discard('a1'); assert.equal(v.assets.length, 0); v = JSON.parse(JSON.stringify(v));
+    untoss(v.trash[0].id); v = JSON.parse(JSON.stringify(v)); assert.equal(v.assets.length, 1); assert.equal(v.trash.length, 0); assert.equal(JSON.stringify(v.assets[0]), original);
+  }
+  assert.doesNotMatch(html, /toss\('asset', a\)(?!;? *Store\.set\(\(w\) => \(\{ assets: w\.assets\.filter\(\(y\) => y\?\.id)/);
+});
