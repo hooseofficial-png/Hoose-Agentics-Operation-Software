@@ -16,7 +16,7 @@
 
 ## ผลซ้อม 23 ธ.ค. 2026
 
-ข้อมูลจริง อ่านต้นทางใน transaction แบบอ่านอย่างเดียว นำเข้า Neon branch แยก (PostgreSQL 18.7) 2 รอบ ได้ผลเท่ากัน
+ซ้อมบน project ทดลองซึ่งลบไปแล้ว · ข้อมูลจริง อ่านต้นทางใน transaction แบบอ่านอย่างเดียว นำเข้า Neon branch แยก (PostgreSQL 18.7) 2 รอบ ได้ผลเท่ากัน
 
 | ตาราง | ต้นทาง | ปลายทาง | checksum |
 |---|---|---|---|
@@ -44,8 +44,8 @@
 
 ## สลับระบบ (เจ้าของอนุมัติทีละขั้น)
 
-1. เลือกภูมิภาคของฐาน GHOLA ให้อยู่ใกล้ที่แอปรัน **ก่อน** ลงตารางจริง เพราะเปลี่ยนภูมิภาคของ project เดิมไม่ได้
-2. ลง `001` `002` แล้วสร้างผู้ใช้ล็อกอินที่ได้แค่ `ghola_app`
+1. ✓ ฐาน GHOLA อยู่สิงคโปร์ ใกล้ที่แอปรัน (23 ธ.ค. 2026)
+2. ✓ ลง `001` `002` แล้ว โครงสร้างตรงกับไฟล์ใน repo ยังไม่มีข้อมูลผู้ใช้ · **ยังต้องทำ:** เจ้าของสร้างผู้ใช้ล็อกอินเองใน SQL Editor ของ Neon ด้วย `create role ghola_web login password '…' in role ghola_app;` (อย่าสร้างจากหน้า Roles เพราะจะได้สิทธิ์ผู้ดูแล และห้ามส่งรหัสในแชต)
 3. ตั้งตัวแปรบน Vercel: `GHOLA_DATABASE_URL` (ผู้ใช้จากขั้น 2) `GHOLA_SECRET` `GHOLA_OWNER_EMAIL` `GHOLA_ANTHROPIC_API_KEY` และ `OAUTH_GHOLA_ID` `OAUTH_GHOLA_SECRET` · Redirect URI: `/api/ghola/auth/google/callback`
 4. ลง `server/sql/013_agent_links.sql` ที่ฐาน QUARK
 5. หยุดรับงานเขียนของ GHOLA รอให้งานค้างจบ แล้วรัน `ghola-migrate.ts --offer` เก็บลิงก์รับสิทธิ์ไว้ส่วนตัว
