@@ -81,3 +81,14 @@ test('อีเมล: ส่งจริงผ่าน API หนี HTML แ�
   const m = { to: 'a@t.co', subject: 's', lines: ['<b>x</b>'], button: 'กด', url: 'https://q.co/verify#abc' }; got = []; await sendMail(env, m); assert.equal(got[0].url, '/emails'); assert.equal(got[0].auth, 'Bearer test-only'); assert.deepEqual(got[0].b.to, ['a@t.co']); assert.match(got[0].b.html, /&lt;b&gt;/); assert.match(got[0].b.text, /verify#abc/);
   reply = 500; await assert.rejects(sendMail(env, m), err(502, 'mail')); reply = 200; await assert.rejects(sendMail({}, m), err(503, 'mail_off')); assert.equal(mailReady({ RESEND_API_KEY: 'x' }), false);
 });
+
+test('second configured owner must verify first and requires an exact address', async () => {
+  const owner = OWNER + ', Second@hoose.test';
+  const id = await mk('second@hoose.test', {owner});
+  assert.notEqual((await acct(id)).plan, 'owner');
+  await verified(db,id,owner);
+  assert.equal((await acct(id)).plan,'owner');
+  const other = await mk('notsecond@hoose.test', {owner});
+  await verified(db,other,owner);
+  assert.notEqual((await acct(other)).plan,'owner');
+});
