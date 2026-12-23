@@ -27,12 +27,12 @@ main{animation:pg-fade .36s cubic-bezier(.22,1,.36,1) both}main>*{animation:pg-r
 
 <main style="max-width:1280px;margin:0 auto;padding:36px 32px 132px;display:flex;flex-direction:column;gap:32px">
   <section style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px">
-    <div style="flex:1 1 300px"><h1 style="margin:0;font-size:30px;font-weight:600;letter-spacing:-.7px;line-height:1.15">Overview</h1><p style="margin:6px 0 0;color:#6F727A;font-size:13px">งาน ทีม และแอปที่เชื่อมของ Workspace นี้</p><div style="display:flex;flex-wrap:wrap;gap:16px;margin-top:10px;font-size:12px;color:#5E6068"><span style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:4px;background:#1F9D63"></span>ปกติ</span><span style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:4px;background:#E8890C"></span>พบปัญหา</span><span style="display:flex;align-items:center;gap:6px"><span style="width:8px;height:8px;border-radius:4px;background:#D93036"></span>Error</span></div></div>
+    <div style="flex:1 1 300px"><h1 style="margin:0;font-size:30px;font-weight:600;letter-spacing:-.7px;line-height:1.15">Overview</h1><p style="margin:6px 0 0;color:#6F727A;font-size:13px">งาน ทีม และแอปที่เชื่อมของ Workspace นี้</p></div>
     
     <a href="Connect.dc.html" style="min-height:44px;box-sizing:border-box;padding:0 16px;border-radius:999px;border:1px solid #E1E1E6;background:#fff;font:500 13px Inter,'Noto Sans Thai',sans-serif;color:#18181B;display:inline-flex;align-items:center">+ เชื่อมแอป</a>
-    <a href="Sandbox.dc.html" style="min-height:44px;box-sizing:border-box;padding:0 16px;border-radius:999px;background:#18181B;font:500 13px Inter,'Noto Sans Thai',sans-serif;color:#fff;display:inline-flex;align-items:center">+ สร้างงาน</a>
+    <a href="Office.dc.html" style="min-height:44px;box-sizing:border-box;padding:0 16px;border-radius:999px;background:#18181B;font:500 13px Inter,'Noto Sans Thai',sans-serif;color:#fff;display:inline-flex;align-items:center">เปิดออฟฟิศ</a>
   </section>
-<dc-import name="Chiefs" hint-size="100%,80px"></dc-import><dc-import name="LiveRow" hint-size="100%,40px"></dc-import><sc-if value="{{isEmpty}}" hint-placeholder-val="{{ false }}"><section style="min-height:300px;border:1px solid #ECECF0;border-radius:20px;background:#fff;box-shadow:0 1px 2px rgba(16,16,24,.04);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center"><h2 style="margin:0;font-size:22px;font-weight:600;letter-spacing:-.5px">Workspace นี้ยังว่าง</h2><span style="color:#6F727A">พิมพ์สั่งงานด้านบน หรือเชื่อมแอปแรก</span><a href="Connect.dc.html" style="min-height:44px;padding:0 22px;border-radius:999px;background:#18181B;color:#fff;font-weight:500;display:flex;align-items:center">เชื่อมแอป</a></section></sc-if></main>
+<dc-import name="Today" hint-size="100%,260px"></dc-import><dc-import name="LiveRow" hint-size="100%,180px"></dc-import><div data-after-today="1"><dc-import name="Chiefs" hint-size="100%,80px"></dc-import></div></main>
 <dc-import name="Janitor" hint-size="0px,0px"></dc-import><dc-import name="Command" page="Main" hint-size="100%,93px"></dc-import><dc-import name="Copilot" page="Main" hint-size="0px,0px"></dc-import>
 </div>
 </x-dc>
@@ -501,7 +501,7 @@ const inside = (el, e) => { if (!el) return false; const r = el.getBoundingClien
 class Component extends DCLogic {
   componentDidMount() { this.unsub = Store.on(() => this.forceUpdate()); }
   componentWillUnmount() { this.unsub?.(); }
-  renderVals() { const v = Store.get(); return { isEmpty: !v.assets.length && !(v.sources ?? []).length && !Object.keys(v.flows).length && !Object.keys(v.teams).length && !v.outs.length }; }
+  renderVals() { return {}; }
 }
 </script>
 </body>

@@ -2,6 +2,7 @@
 // งานทุกชิ้นมี rq (id คำขอ) เก็บไว้กับตัวงาน: เปลี่ยนหน้า รีเฟรช หรือสลับ Workspace แล้วกลับมารับคำตอบเดิมได้โดยไม่หัก credits ซ้ำ
 import { toast, celebrate } from './fx';
 import { office } from './office';
+import type { Told } from './settle';
 import { patch, whoIs } from '@/lib/outcome';
 type Res = { ok: boolean; data?: any; say?: string; busy?: boolean };
 const rid = () => crypto.randomUUID().replace(/-/g, '');
@@ -140,12 +141,14 @@ function sweep() { const st = store(), ws = st.cur(), now = filesIn(st.get()), w
 
 export function installReal() {
   const w = window as any; if (w.__ecoReal) return;
-  w.__ecoOffice = office({ api, why, refresh, knows, ws: () => store()?.cur() });
+  // แจ้งผลของห้อง: อยู่ในออฟฟิศเห็นในบันทึกความเคลื่อนไหว · อยู่หน้าอื่นเด้งบอกและขึ้นกระดิ่ง
+  const tell = (t: Told) => { dispatchEvent(new CustomEvent('eco-room', { detail: t })); if (t.done) dispatchEvent(new CustomEvent('eco-yay', { detail: { t: 'ห้อง ' + t.room + ' ทำเสร็จแล้ว' } })); if (!/Office/.test(location.pathname)) { note('ห้อง ' + t.room + ' ' + t.text, t.tone === 'bad' ? 'warn' : 'ok', 'Office'); if (!t.done) toast('ห้อง ' + t.room + ' ' + t.text, t.tone === 'bad' ? 'bad' : undefined); } };
+  w.__ecoOffice = office({ store, tell, api, why, refresh, knows, ws: () => store()?.cur() });
   // ระหว่างที่คำขอยังส่งไม่ถึง server ให้ถามก่อนปิดหน้า · หลังจากนั้นกลับมารับคำตอบได้
   let sending = 0; addEventListener('beforeunload', (e) => { if (sending) e.preventDefault(); });
   w.__ecoReal = {
     // เรียกครั้งเดียวหลังข้อมูลพร้อม: รับงานที่ค้างจากหน้าก่อน
-    resume() { const st = store(); if (!st || w.__ecoOn) return; w.__ecoOn = true; had = { ws: st.cur(), set: filesIn(st.get()), work: worksIn(st.get()) }; let t: any; st.on(() => { clearTimeout(t); t = setTimeout(() => { sweep(); settle(); }, 400); }); settle(); },
+    resume() { const st = store(); if (!st || w.__ecoOn) return; w.__ecoOn = true; had = { ws: st.cur(), set: filesIn(st.get()), work: worksIn(st.get()) }; let t: any; st.on(() => { clearTimeout(t); t = setTimeout(() => { sweep(); settle(); w.__ecoOffice.settle(); }, 400); }); settle(); w.__ecoOffice.settle(); },
     make(id: string, reason = '') {
       const a = store().get().assets.find((x: any) => x.id === id); if (!a) return; const { body, skip } = job(a), rq = rid(); going.add(rq);
       if (skip.length) toast('Claude อ่านไม่ได้: ' + skip.slice(0, 3).join(', ') + (a.kind === 'agent' || a.kind === 'flow' ? ' (งานนี้ยังไม่อ่าน PDF)' : ' · อัปโหลดไฟล์นั้นใหม่'), 'bad');
