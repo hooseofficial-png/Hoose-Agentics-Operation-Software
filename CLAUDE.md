@@ -141,7 +141,9 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` `012` (หลัง `007`) `014` `015` (หลัง `012` และ `014`) `016` (หลัง `015`) `017` (หลัง `016`) `018` (หลัง `017`) `019` (หลัง `001`) และ `020` (หลัง `005`) · ต้องลงก่อน deploy โค้ด (013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` `012` (หลัง `007`) `014` `015` (หลัง `012` และ `014`) `016` (หลัง `015`) `017` (หลัง `016`) `018` (หลัง `017`) `019` (หลัง `001`) `020` (หลัง `005`) และ `021` (หลัง `006`) · ต้องลงก่อน deploy โค้ด (013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+
+**ตัวรัน migration** (`server/scripts/migrate.ts`, จดใน `eco_migrations`): `npm run migrate -- --check` ดูที่เหลือ · `npm run migrate` ลงไฟล์ที่เหลือตามเลข (ข้าม `002`) · ฐานที่ลงด้วยมือมาก่อน เช่น production ต้องใช้ `-- --baseline=<เลขล่าสุดที่ลงแล้ว>` ครั้งแรกครั้งเดียว · ใช้ host ที่ไม่มี `-pooler` · Preview ลงฐาน staging เองตอน build (`vercel-build`) production ไม่ลงเอง · ไฟล์ที่ลงแล้วห้ามแก้ ให้เพิ่มเลขถัดไป · ถ้าลงผ่าน Neon MCP ต้องเพิ่มแถวใน `eco_migrations` ด้วย
 
 ## สถานะ (22 ธ.ค. 2026) และสิ่งที่ต้องทำต่อ
 **ใช้ Claude จริงแล้ว:** Sandbox สร้าง (deliver/deliver_ref/agent/think) · แก้ใหม่ (fix/refine) · เทรน Agent (train) · สรุปลูกค้า (client_sum) · ลองคิดตาม Process และประชุมทีม (team) · ตัวชมพูตอบคำถาม (ask) · AI เปิดแล้ว (เพดาน $50/เดือน)
@@ -232,3 +234,9 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - ข้อความ error ของงาน AI อยู่ที่ `lib/aierr.ts` ที่เดียว
 - **ผลงาน Office** (016): `status` เก็บเข้า `eco_outcomes` ครั้งเดียวต่อ `request_id` ผลจึงไม่หายหลัง 7 วัน · หน้าจอสร้าง asset `of-<รหัสงาน>` ใน Library · Markdown แสดงผ่าน `<dc-import name="Md" text>` เป็นตัวหนังสือล้วน ห้ามใช้ innerHTML และจำกัดความยาวบรรทัดกันหน้าค้าง
 - **ค่าระบบจาก Gmail** (020, `server/src/receipts.ts`): `OAUTH_GMAIL_ID` + `OAUTH_GMAIL_SECRET` (Google Cloud คนละโปรเจกต์กับ Login) · เปิดเฉพาะแพ็กเกจ owner จนกว่า `OAUTH_GMAIL_PUBLIC=1` · ห้ามเก็บเนื้ออีเมลหรือใส่ `eco_source_items` (สมาชิกและ AI อ่านได้) · นับยอดเมื่อคนยืนยันเจ้านั้นแล้วเท่านั้น
+
+## Round 23 Dec 2026 (สมาชิกจริง · Import จาก GHOLA · staging)
+- **สมาชิก** (021, `server/src/members.ts`, `app/x/members.ts`): คนในทีมต้องมีบัญชีและเข้าร่วมผ่าน `/join/<รหัส>` เท่านั้น · สิทธิ์มีสองแบบ `edit` / `view` ตั้งที่ลิงก์เชิญ · **เส้นทางที่เขียนข้อมูล Workspace ต้องใช้ `editOf()` หรือ `canEdit()`** ไม่ใช่แค่ `spaceOf()` · รหัสเชิญสร้างที่ server ไม่รับจากข้อมูลหน้าจอ · ออนไลน์ = เห็นใน 45 วินาที · ห้ามส่ง id บัญชีหรืออีเมลของสมาชิกออกหน้าจอ (`face()`)
+- **Import Agent** (`server/src/agentkeys.ts`): รับเฉพาะ key `hoose_ag_…` เรียก GHOLA ผ่าน API ที่เผยแพร่เท่านั้น · หน้าจอเก็บแค่รหัสลิงก์ `mod.link`
+- **ค่าระบบ:** ไม่มีการจดเอง · ห้ามเพิ่มกลับ
+- **Staging:** Preview ใช้ Neon project `hoose-ecosystem-staging` (`empty-mouse-07168095`) แยกจาก production · migration ใหม่ต้องลงที่นี่ก่อน production

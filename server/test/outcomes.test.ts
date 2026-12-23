@@ -18,7 +18,7 @@ const save = async (me: string, data: any, id = 'w1') => { const v = (await one(
 let old: { me: string; key: string; request: string };
 before(async () => {
   assert.match(base, /localhost|127\.0\.0\.1/, 'ฐานในเครื่องเท่านั้น'); root = new pg.Pool({ connectionString: base }); await root.query('create database ' + name); const u = new URL(base); u.pathname = '/' + name; db = new pg.Pool({ connectionString: u.toString(), max: 12 });
-  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard', '011_auth', '014_workspace_map', '012_office', '015_office_jobs', '016_outcomes']) await db.query(sql(f));
+  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard', '011_auth', '014_workspace_map', '012_office', '015_office_jobs', '016_outcomes', '021_members']) await db.query(sql(f));
   // ผลงาน Office ที่เก็บไว้ก่อนมี 017
   const me = await person(), key = 'ro1-r-mkt-1', request = me + ':' + key, w = (await one("select workspace_id w from eco_space_map where owner_id = $1 and space_id = 'w1'", [me])).w; old = { me, key, request };
   await db.query("insert into eco_office_jobs (workspace_id, job_key, slot, kind, request_id, account_id) values ($1,$2,'s','run',$3,$4)", [w, key, request, me]);

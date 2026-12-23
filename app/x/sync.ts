@@ -2,7 +2,7 @@
 // ร่าง = ข้อมูลใน localStorage ที่ต่างจากรุ่นที่ server ยืนยันล่าสุด (META) · เก็บไว้เสมอจนกว่า server จะรับ แม้เน็ตหลุดหรือปิดหน้า
 // มีคนแก้จากอีกที่: แก้คนละชิ้นรวมให้เอง · แก้ชิ้นเดียวกันถามผู้ใช้ ไม่ทิ้งงานเงียบ ๆ
 import { toast } from './fx';
-import { merge, dirty, sums, same, type Sums, type Clash } from '@/lib/merge';
+import { merge, dirty, sums, same, AUTO, type Sums, type Clash } from '@/lib/merge';
 import { askClash } from './Clash';
 const KEY = 'hoose-eco-v3', META = 'eco-sync', OWNER = 'eco-owner', LOCAL = [KEY, META, 'eco-fresh', 'page:hoose-acct', 'page:shimeji', 'page:hoose-guard'];
 type Item = { id: string; name: string; kind?: string; shared?: boolean; owner?: string };
@@ -81,6 +81,8 @@ export async function push(): Promise<boolean> {
     for (const x of b.del) if (!failed.has(x.id)) { delete m.vers[x.id]; delete m.sums[x.id]; }
     for (const x of a.conflicts ?? []) {
       if (x.gone) { gone(n, m, x.id); ch = true; }
+      // สิทธิ์ดูอย่างเดียว: กลับไปเป็นของจริง · บอกเฉพาะเมื่อคนแก้เอง ไม่ใช่ค่าที่ระบบจด
+      else if (x.view) { const a = sums(n.spaces[x.id] ?? {}), z = sums(x.data); if (Object.keys({ ...a, ...z }).some((k) => !AUTO.has(k) && k !== 'office' && a[k]?.k !== z[k]?.k)) toast('คุณมีสิทธิ์ดูอย่างเดียว · การแก้ไขไม่ถูกบันทึก', 'bad'); n.spaces[x.id] = x.data; m.vers[x.id] = x.ver; m.sums[x.id] = z; ch = true; }
       // ลบที่เครื่องนี้ แต่อีกเครื่องเพิ่งแก้: ไม่ลบ เอากลับมาให้ดูก่อน
       else if (b.del.some((y) => y.id === x.id)) { n.list.push(m.list.find((w) => w.id === x.id) ?? { id: x.id, name: 'Workspace' }); n.spaces[x.id] = x.data; m.vers[x.id] = x.ver; m.sums[x.id] = sums(x.data); ch = true; toast('ยังไม่ลบ Workspace นี้ เพราะเพิ่งมีการแก้จากอีกเครื่อง', 'bad'); }
       else ch = take(n, m, x.id, x.ver, x.data) || ch;
@@ -119,7 +121,7 @@ export async function bootSync(userId: string) {
     write(META, m); sentCur = s.data?.cur ?? '';
     if (d.list.length) { write(KEY, d); localStorage.removeItem('eco-fresh'); }
     // บัญชีใหม่: Workspace แรกว่างเปล่า ไม่มีข้อมูลตัวอย่างและไม่มี Agents จนกว่าจะกดเพิ่มเอง
-    else { localStorage.removeItem(KEY); localStorage.setItem('eco-fresh', ((s.name || '').trim() || 'My') + ' Workspace'); }
+    else { localStorage.removeItem(KEY); localStorage.setItem('eco-fresh', ((s.name || '').trim() || 'My') + "'s workspace"); }
   });
   (window as any).__ecoTrusted = s.trusted !== false; (window as any).__ecoFlush = push;
   (window as any).__ecoMe = [...String(s.name || s.email || '').trim()].slice(0, 2).join('').toUpperCase();

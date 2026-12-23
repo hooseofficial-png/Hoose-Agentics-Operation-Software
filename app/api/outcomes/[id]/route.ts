@@ -1,6 +1,6 @@
 export const maxDuration = 60;
 import { json, guard, body, run } from '@/lib/http';
-import { spaceOf } from '@/server/src/space';
+import { spaceOf, editOf } from '@/server/src/space';
 import { db, all, one } from '@/lib/db';
 import { think } from '@/server/src/brain';
 type P = { params: Promise<{ id: string }> };
@@ -11,7 +11,7 @@ export const GET = (req: Request, { params }: P) => run(async () => {
 });
 // บอกให้แก้: ส่งผลงานรอบล่าสุดเป็นบริบท แล้วนำการแก้มาใช้เป็นรอบใหม่
 export const POST = (req: Request, { params }: P) => run(async () => {
-  const g = await guard(req, true); if (g.res) return g.res; const { id } = await params, b = await body(req), at = await spaceOf(db, g.user.id, b.ws), o = await mine(id, at.id); if (!o) return json({ error: 'not_found' }, 404);
+  const g = await guard(req, true); if (g.res) return g.res; const { id } = await params, b = await body(req), at = await editOf(db, g.user.id, b.ws), o = await mine(id, at.id); if (!o) return json({ error: 'not_found' }, 404);
   const text = String(b.text ?? '').slice(0, 2000), rid = String(b.requestId ?? ''); if (!/^[\w-]{8,64}$/.test(rid)) return json({ error: 'bad_request' }, 400);
   const last = await one('select body from eco_outcome_rounds where outcome_id = $1 order by round desc limit 1', [id]);
   const r: any = await think(db, process.env as any, { requestId: g.user.id + ':' + rid, accountId: g.user.id, workspaceId: at.id, action: 'fix', text, context: { work: last.body } });

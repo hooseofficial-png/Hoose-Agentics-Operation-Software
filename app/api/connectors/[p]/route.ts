@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { createHash, randomBytes } from 'node:crypto';
 import { currentUser } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { spaceOf } from '@/server/src/space';
+import { editOf } from '@/server/src/space';
 import { canSeal, seal } from '@/lib/seal';
 import { MCP, begin } from '@/lib/mcp';
 export const maxDuration = 60;
@@ -13,7 +13,7 @@ export async function GET(req: Request, { params }: P) {
   const { p } = await params, u = await currentUser(); if (!u) return NextResponse.redirect(new URL('/login', req.url));
   if (!Object.hasOwn(MCP, p)) return back(req, 'ไม่รู้จักระบบนี้');
   if (!canSeal()) return back(req, 'ระบบยังเก็บการอนุญาตแบบเข้ารหัสไม่ได้');
-  const ws = new URL(req.url).searchParams.get('ws') ?? ''; if (!(await spaceOf(db, u.id, ws).catch((e: any) => { if (e.status) return null; throw e; }))) return back(req, 'ไม่พบ Workspace นี้ เปิดหน้าใหม่แล้วลองอีกครั้ง');
+  const ws = new URL(req.url).searchParams.get('ws') ?? ''; if (!(await editOf(db, u.id, ws).catch((e: any) => { if (e.status) return null; throw e; }))) return back(req, 'ไม่พบ Workspace นี้ เปิดหน้าใหม่แล้วลองอีกครั้ง');
   await db.query("delete from eco_oauth_states where created_at < now() - interval '10 minutes'");
   // กันกดรัว: ผู้ให้บริการจะได้ไม่ถูกยิงลงทะเบียนไม่จำกัด
   const busy = (await db.query('select count(*)::int n from eco_oauth_states where account_id = $1', [u.id])).rows[0].n; if (busy >= 10) return back(req, 'กดเชื่อมถี่เกินไป รอสักครู่แล้วลองใหม่');

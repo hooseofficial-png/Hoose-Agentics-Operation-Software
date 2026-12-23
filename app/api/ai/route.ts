@@ -5,7 +5,7 @@ import { db, all, one } from '@/lib/db';
 import { think, type Action } from '@/server/src/brain';
 import { AGENTS, ACTIONS } from '@/lib/agents';
 import { forAi } from '@/server/src/files';
-import { spaceOr } from '@/server/src/space';
+import { spaceOr, canEdit } from '@/server/src/space';
 import { assetOf, keep, recall, claim, unclaim } from '@/server/src/outcomes';
 import { closeStale } from '@/server/src/batch';
 import { SAY, sorry } from '@/lib/aierr';
@@ -17,7 +17,7 @@ export const POST = (req: Request) => run(async () => {
   const g = await guard(req, true); if (g.res) return g.res; const u = g.user;
   const b = await body(req), action = String(b.action ?? ''), text = String(b.text ?? '').slice(0, 8000), rid = String(b.requestId ?? '');
   if (!(ACTIONS.some((a) => a.id === action) || MORE.includes(action)) || !/^[\w-]{8,64}$/.test(rid)) return json({ error: 'bad_request' }, 400);
-  const asset = assetOf(action, b.asset), at = await spaceOr(db, u.id, b.ws);
+  const asset = assetOf(action, b.asset), at = await spaceOr(db, u.id, b.ws); if (action !== 'ask') canEdit(at);
   const files = READS.includes(action) ? await forAi(db, u.id, b.files, at) : [];
   if (READS.includes(action) && !files.length) return json({ error: 'files', say: 'ยังไม่มีข้อมูลให้ Claude อ่าน' }, 400);
   const keys: string[] = Array.isArray(b.pool) ? b.pool.filter((k: unknown) => typeof k === 'string').slice(0, 12) : [];

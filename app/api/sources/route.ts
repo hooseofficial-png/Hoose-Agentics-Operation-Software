@@ -3,7 +3,7 @@ export const maxDuration = 60;
 import { randomBytes } from 'node:crypto';
 import { json, guard, body, run } from '@/lib/http';
 import { all, db, one } from '@/lib/db';
-import { spaceOf } from '@/server/src/space';
+import { spaceOf, editOf } from '@/server/src/space';
 // แหล่งข้อมูลเป็นของคนที่เชื่อม เก็บตาม id ที่คนนั้นเห็น (Workspace ร่วม = p_…) · ต้องเป็นสมาชิกพื้นที่นั้นจริงทุกครั้ง
 import { readUrl } from '@/lib/fetchsafe';
 export const GET = (req: Request) => run(async () => {
@@ -16,7 +16,7 @@ export const GET = (req: Request) => run(async () => {
   return json(list);
 });
 export const POST = (req: Request) => run(async () => {
-  const g = await guard(req, true); if (g.res) return g.res; const b = await body(req), w = String(b.ws ?? ''); await spaceOf(db, g.user.id, w);
+  const g = await guard(req, true); if (g.res) return g.res; const b = await body(req), w = String(b.ws ?? ''); await editOf(db, g.user.id, w);
   const n = await one('select count(*)::int n from eco_sources where account_id = $1', [g.user.id]); if (n.n >= 50) return json({ error: 'เชื่อมได้สูงสุด 50 แหล่งต่อบัญชี' }, 400);
   const app = String(b.app ?? '').slice(0, 30), name = String(b.name ?? '').trim().slice(0, 80);
   if (b.kind === 'webhook') {

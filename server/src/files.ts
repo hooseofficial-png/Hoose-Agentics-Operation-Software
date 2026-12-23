@@ -1,6 +1,6 @@
 // ไฟล์จริงของ Workspace: ตรวจชนิดจากเนื้อไฟล์ เข้ารหัสก่อนเก็บ และส่งให้ Claude อ่านได้เฉพาะคนใน Workspace นั้น
 import { sealBytes, openBytes } from '../../lib/seal.ts';
-import { Err, spaceOf, type Q, type Space } from './space.ts';
+import { Err, spaceOf, editOf, type Q, type Space } from './space.ts';
 import type { File as AiFile } from './brain.ts';
 export const MAX = 4 * 1024 * 1024, QUOTA = 100 * 1024 * 1024, COUNT = 300, AI_MAX = 12 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -8,6 +8,7 @@ const id = (v: unknown) => { if (typeof v !== 'string' || !UUID.test(v)) throw n
 const COLS = 'id, name, kind, size, created_at';
 // คนที่เปิดไฟล์นี้ได้: เจ้าของ Workspace หรือสมาชิกที่เข้าร่วม
 const CAN = '(f.account_id = $1 or exists (select 1 from eco_party_members m where m.owner_id = f.account_id and m.space_id = f.space_id and m.member_id = $1))';
+const EDIT = CAN.replace('m.member_id = $1', "m.member_id = $1 and m.role = 'edit'");
 
 // ชนิดไฟล์ดูจากเนื้อจริง ไม่เชื่อนามสกุล · ข้อความต้องอ่านออกเป็น UTF-8 หรือภาษาไทยแบบเก่า (windows-874)
 export function read(b: Buffer): { kind: 'pdf' | 'text'; body: Buffer } {
@@ -24,7 +25,7 @@ export function read(b: Buffer): { kind: 'pdf' | 'text'; body: Buffer } {
   return { kind: 'text', body: Buffer.from(t, 'utf8') };
 }
 export async function putFile(db: Q, me: string, ws: unknown, name: unknown, raw: Buffer) {
-  const s = await spaceOf(db, me, ws), n = String(name ?? '').replace(/[\u0000-\u001f\\/]/g, ' ').trim().slice(0, 120);
+  const s = await editOf(db, me, ws), n = String(name ?? '').replace(/[\u0000-\u001f\\/]/g, ' ').trim().slice(0, 120);
   if (!n) throw new Err(400, 'name', 'ไฟล์ต้องมีชื่อ'); if (!raw.length) throw new Err(400, 'empty', 'ไฟล์นี้ว่างเปล่า'); if (raw.length > MAX) throw new Err(413, 'too_big', 'ไฟล์ใหญ่เกิน 4 MB');
   const f = read(raw); if (f.body.length > MAX) throw new Err(413, 'too_big', 'ไฟล์ใหญ่เกิน 4 MB');
   // นับพื้นที่และเพิ่มในคำสั่งเดียว
@@ -37,7 +38,7 @@ export async function getFile(db: Q, me: string, fid: unknown) {
   const r = (await db.query(`select f.* from eco_files f where f.id = $2 and ${CAN}`, [me, id(fid)])).rows[0]; if (!r) throw new Err(404, 'not_found', 'ไม่พบไฟล์นี้');
   return { id: r.id, owner: r.account_id as string, space: r.space_id as string, name: r.name, kind: r.kind as 'pdf' | 'text', size: r.size, body: openBytes(r.body, r.account_id) };
 }
-export async function delFile(db: Q, me: string, fid: unknown) { const r = (await db.query(`delete from eco_files f where f.id = $2 and ${CAN} returning f.id`, [me, id(fid)])).rows[0]; if (!r) throw new Err(404, 'not_found', 'ไม่พบไฟล์นี้'); return { ok: true, id: r.id }; }
+export async function delFile(db: Q, me: string, fid: unknown) { const r = (await db.query(`delete from eco_files f where f.id = $2 and ${EDIT} returning f.id`, [me, id(fid)])).rows[0]; if (!r) throw new Err(404, 'not_found', 'ไม่พบไฟล์นี้'); return { ok: true, id: r.id }; }
 
 // แหล่งอ้างอิงที่ส่งให้ Claude: { ref, id } = ไฟล์ที่เก็บไว้ · { ref, name, text } = โน้ตหรือข้อความในหน้าจอ
 export async function forAi(db: Q, me: string, list: unknown, at?: Space): Promise<AiFile[]> {

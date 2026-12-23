@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { amountOf, readMail, plain, scan, setRule, monthStart, nameKey } from '../src/receipts.ts';
-import { listSubs, saveSub } from '../src/subs.ts';
+import { listSubs } from '../src/subs.ts';
 
 // Gmail จำลองมีเฉพาะในเทสต์ · ฐานเป็น Postgres จริง
 const base = process.env.TEST_DATABASE_URL ?? '', name = 'receipts_test_' + process.pid, NOW = new Date('2026-12-20T05:00:00Z'), real = globalThis.fetch; let root: pg.Pool, db: pg.Pool;
@@ -53,8 +53,6 @@ test('หลายกล่อง: นับเมื่อคนยืนยั
   r = await listSubs(db, me, NOW); assert.deepEqual([r.paid.USD, r.expected.USD, r.total.USD, r.total.THB], [40, 19, 59, 0]); assert.equal(r.vendors.length, 3, 'ใบแจ้งหนี้ถูกรวมกับใบเสร็จ');
   await setRule(db, me, { key: 'neon@stripe.com', rule: 'once' }); assert.equal(((await listSubs(db, me, NOW)) as any).total.USD, 40);
   const n = log.length; assert.deepEqual(await scan(db, a, 'A', NOW), { read: 0, left: 0 }); assert.equal(log.length, n + 1);
-  // จดเองชื่อเดียวกันไม่นับซ้ำ
-  await saveSub(db, me, { name: 'vercel', amount: 20, currency: 'USD', period: 'month' }); r = await listSubs(db, me, NOW); assert.equal(r.total.USD, 40); assert.equal(r.items[0].by_mail, true);
   // เลิกเชื่อมกล่อง = ใบเสร็จของกล่องนั้นหาย
   await db.query('delete from eco_sources where id = $1', [b.id]); assert.equal(((await listSubs(db, me, NOW)) as any).paid.USD, 20);
 });

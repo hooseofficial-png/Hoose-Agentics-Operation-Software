@@ -104,8 +104,7 @@ export async function receiptsOf(db: Db, uid: string, now = new Date()) {
     for (const c of ['THB', 'USD'] as const) { if (v.rule === 'month' || v.rule === 'once') paid[c] = r2(paid[c] + v.now[c]); if (wait) expected[c] = r2(expected[c] + v.before[c]); }
     return { ...v, state: wait ? 'wait' : came ? 'paid' : '' };
   });
-  const names = new Set(vendors.filter((v) => (v.rule === 'month' || v.rule === 'once') && v.state).map((v) => v.key.split('@')[0]));
-  return { vendors, paid, expected, names, unread: rows.filter((x) => x.skip === 'amount').length, untrusted: rows.filter((x) => x.skip === 'sender').length };
+  return { vendors, paid, expected, unread: rows.filter((x) => x.skip === 'amount').length, untrusted: rows.filter((x) => x.skip === 'sender').length };
 }
 export async function setRule(db: Db, uid: string, b: any) {
   const key = typeof b?.key === 'string' ? b.key : '', rule = b?.rule;

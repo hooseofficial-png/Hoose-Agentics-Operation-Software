@@ -15,7 +15,7 @@ const phantom = (id: string, n = 'ws_' + randomUUID().slice(0, 8)) => db.query('
 const save = (u: string, id: string, b: number, data: any) => saveState(db, u, { spaces: { [id]: { base: b, data } } });
 before(async () => {
   assert.match(base, /localhost|127\.0\.0\.1/, 'ฐานในเครื่องเท่านั้น'); root = new pg.Pool({ connectionString: base }); await root.query('create database ' + name); const u = new URL(base); u.pathname = '/' + name; db = new pg.Pool({ connectionString: u.toString(), max: 12 });
-  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard', '011_auth']) await db.query(sql(f));
+  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard', '011_auth', '021_members']) await db.query(sql(f));
 });
 after(async () => { await db.end(); await root.query('drop database ' + name); await root.end(); });
 
@@ -47,7 +47,7 @@ test('บันทึก: ข้อมูลผิดรูปแบบถูก
   assert.deepEqual((await save(a, 'p_000000000000', 1, { hack: 1 })).conflicts, [{ id: 'p_000000000000', ver: 0, gone: true }]);
 });
 test('Workspace ร่วม: เลขรุ่นต่อเนื่อง สมาชิกกับเจ้าของเห็นชุดเดียวกัน และเขียนพร้อมกันไม่หาย', async () => {
-  const a = await person(), b = await person(), x = await person(); await newSpace(db, a, 'w1', 'ทีมเรา', 'ทีม'); await save(a, 'w1', 1, { join: 'TEAM22', v: 1 }); const v0 = (await loadState(db, a)).vers.w1; assert.equal(v0, 2); const p = (await joinSpace(db, b, 'TEAM22')).id; assert.equal((await loadState(db, a)).vers.w1, v0, 'เจ้าของที่เปิดค้างไว้ไม่ชนเอง');
+  const a = await person(), b = await person(), x = await person(); await newSpace(db, a, 'w1', 'ทีมเรา', 'ทีม'); await save(a, 'w1', 1, { join: 'HACKED', v: 1 }); assert.equal(await one('select 1 from eco_party where owner_id = $1', [a]), undefined, 'รหัสเชิญสร้างที่ server เท่านั้น'); await db.query("insert into eco_party (code, owner_id, space_id, name) values ('TEAM22',$1,'w1','ทีมเรา')", [a]); const v0 = (await loadState(db, a)).vers.w1; assert.equal(v0, 2); const p = (await joinSpace(db, b, 'TEAM22')).id; assert.equal((await loadState(db, a)).vers.w1, v0, 'เจ้าของที่เปิดค้างไว้ไม่ชนเอง');
   assert.equal((await save(b, p, v0, { join: 'TEAM22', v: 2 })).vers[p], v0 + 1); assert.deepEqual((await loadState(db, a)).data!.spaces.w1.v, 2); const c = await save(a, 'w1', v0, { join: 'TEAM22', v: 3 }); assert.deepEqual([c.conflicts[0].ver, c.conflicts[0].data.v], [v0 + 1, 2]);
   const r = await Promise.all([save(a, 'w1', v0 + 1, { v: 'a' }), save(b, p, v0 + 1, { v: 'b' })]); assert.equal(r.filter((y) => y.conflicts.length).length, 1); assert.deepEqual((await loadState(db, a)).data!.spaces.w1, (await loadState(db, b)).shared[0].data); assert.equal((await save(x, p, v0 + 2, { v: 'x' })).conflicts[0].gone, true);
   const ch = await changes(db, b, { [p]: v0 }); assert.deepEqual([ch.spaces.length, ch.spaces[0].shared, ch.spaces[0].ver], [1, true, v0 + 2]); assert.equal((await changes(db, b, { [p]: v0 + 2, '@': 9 })).spaces.length, 0);

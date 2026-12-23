@@ -6,9 +6,9 @@ type Kind = 'brief' | 'run' | 'meet';
 export type Job = { id: string; by: string; at: number };
 export type Res = { ok: boolean; data?: any; say?: string; id: string; end?: number };
 type Reply = { ok: boolean; net?: boolean; b: any };
-type Deps = { store: () => any; tell: (t: Told) => void; api: (url: string, init?: any) => Promise<Reply>; why: (b: any) => string; refresh: () => void; knows: (key: string, max: number) => string; ws: () => string };
+type Deps = { link: (key: string) => string | undefined; store: () => any; tell: (t: Told) => void; api: (url: string, init?: any) => Promise<Reply>; why: (b: any) => string; refresh: () => void; knows: (key: string, max: number) => string; ws: () => string };
 const wait = (ms: number) => new Promise((f) => setTimeout(f, ms));
-export function office({ store, tell, api, why, refresh, knows, ws }: Deps) {
+export function office({ store, tell, api, why, refresh, knows, link, ws }: Deps) {
   const box = new Map<string, Res | null>(), job = new Map<string, Job>(), stop = new Set<string>(), ping = () => dispatchEvent(new Event('eco-office'));
   const put = (id: string, r: Res) => { box.set(id, r); stop.delete(id); refresh(); ping(); };
   const seen = (id: string, b: any) => { const j = { id: b.id, by: b.by, at: +new Date(b.at) }, o = job.get(id); if (b.id && (o?.id !== j.id || o?.at !== j.at)) { job.set(id, j); ping(); } if (b.stopping && !stop.has(id)) { stop.add(id); ping(); } };
@@ -27,7 +27,7 @@ export function office({ store, tell, api, why, refresh, knows, ws }: Deps) {
     settle() { const s = store(); if (!s || busy) return; busy = true; try { settleRooms(s, self as any, tell); } finally { busy = false; } },
     send(kind: Kind, id: string, body: any) {
       if (box.has(id)) return; box.set(id, null); const space = ws();
-      const crew = body.agents, more = kind === 'run' && crew ? { agents: crew.map((a: any) => ({ ...a, knows: knows(a.key, Math.floor(6000 / Math.max(5, crew.length))) })) } : {};
+      const crew = body.agents, more = kind === 'run' && crew ? { agents: crew.map((a: any) => ({ ...a, ...(link(a.key) ? { link: link(a.key) } : {}), knows: knows(a.key, Math.floor(6000 / Math.max(5, crew.length))) })) } : {};
       api('/api/office/' + kind, { json: { ws: space, ...body, ...more, requestId: id } }).then((r): Res | Promise<Res> => {
         if (!r.ok) return r.net || !(r.b?.error || r.b?.say) ? watch(kind, id, space) : { ok: false, say: why(r.b), id };
         seen(id, r.b); return r.b.data ? { ok: true, data: r.b.data, id: r.b.id } : watch(kind, id, space, r.b.id);

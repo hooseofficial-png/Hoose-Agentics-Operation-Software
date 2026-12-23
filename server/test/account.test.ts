@@ -24,7 +24,7 @@ before(async () => {
   for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard']) await sql(f);
   // บัญชีที่มีอยู่ก่อนอัปเดต: ได้ 100 credits ไปแล้ว
   oldId = randomUUID(); await db.query("insert into eco_accounts (id, plan, credits_left) values ($1,'free',40)", [oldId]); await db.query("insert into eco_users (id, email, name, pass_hash) values ($1,'old.user@gmail.com','เดิม','x')", [oldId]);
-  await sql('011_auth'); await sql('011_auth'); await sql('014_workspace_map');
+  await sql('011_auth'); await sql('011_auth'); await sql('014_workspace_map'); await sql('021_members');
   box = createServer((q, r) => { let t = ''; q.on('data', (d) => (t += d)).on('end', () => { got.push({ url: q.url, auth: q.headers.authorization, b: JSON.parse(t) }); r.writeHead(reply, { 'content-type': 'application/json' }).end('{"id":"1"}'); }); }); await new Promise<void>((f) => box.listen(0, '127.0.0.1', f));
   env = { RESEND_API_KEY: 'test-only', MAIL_FROM: 'QUARK <no-reply@t.co>', RESEND_BASE_URL: 'http://127.0.0.1:' + (box.address() as any).port };
 });
