@@ -32,7 +32,7 @@ export async function GET(req: Request) {
           const d = await snap(uid, w, at.id), j = JSON.stringify(d);
           if (j !== last) { last = j; if (!send('data: ' + j + '\n\n')) break; } else if (!send(': ping\n\n')) break;
           // แอปที่ Authorize ไว้และข้อมูลเก่ากว่า 2 นาที: ดึงใหม่ทีละอัน ไม่ให้หน้าค้าง
-          const old = d.sources.find((s: any) => s.kind === 'oauth' && s.status !== 'error' && (!s.last_at || Date.now() - new Date(s.last_at).getTime() > 120_000));
+          const old = d.sources.find((s: any) => s.kind === 'oauth' && s.app !== 'gmail' && s.status !== 'error' && (!s.last_at || Date.now() - new Date(s.last_at).getTime() > 120_000));
           if (old && !pulling) { pulling = true; pull({ id: old.id, app: old.app }).catch(() => {}).finally(() => { pulling = false; }); }
         } catch { if (!send(': err\n\n')) break; }
         await new Promise((r) => setTimeout(r, 3000));

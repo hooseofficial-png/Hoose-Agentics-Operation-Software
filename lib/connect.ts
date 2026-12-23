@@ -2,6 +2,7 @@
 import { db, one } from './db';
 import { seal, open } from './seal';
 import { PROV, tokenCall } from './oauth';
+import { scan } from '@/server/src/receipts';
 import { refresh, tools, type Client, type Tokens } from './mcp';
 export async function saveTokens(sourceId: string, j: any) {
   const exp = j.expires_in ? new Date(Date.now() + (Number(j.expires_in) - 60) * 1000) : null, extra: Record<string, any> = {};
@@ -35,9 +36,24 @@ async function checkMcp(s: { id: string }, t: any) {
   await db.query("update eco_sources set status = 'ok', last_at = now(), last_error = null where id = $1", [s.id]);
   return { chars: 0, tools: list.length, t: { access, extra: {} as Record<string, any> } };
 }
+// กล่องเมล: เก็บเฉพาะยอดจากใบเสร็จ ไม่ลง eco_source_items เพราะตรงนั้นสมาชิก Workspace และ AI อ่านได้
+async function mail(id: string) {
+  const s = await one('select id, account_id from eco_sources where id = $1', [id]);
+  try {
+    const t = await token({ id, app: 'gmail' }).catch((e: any) => { throw new Error(/invalid_grant/.test(e.message) ? 'การอนุญาตหมดอายุ กดเชื่อม Gmail ใหม่' : e.message); }), got = await scan(db, s, t.access);
+    await db.query("update eco_sources set status = 'ok', last_at = now(), last_error = null where id = $1", [id]);
+    return { chars: 0, left: got.left, t };
+  } catch (e: any) { await db.query("update eco_sources set status = 'error', last_error = $2 where id = $1", [id, String(e.message ?? e).slice(0, 200)]); throw e; }
+}
+// เลิกเชื่อม Gmail: ถอนสิทธิ์ที่ Google ด้วย ไม่ใช่แค่ลบฝั่งเรา
+export async function revokeMail(id: string) {
+  const t = await one('select access_enc, refresh_enc from eco_oauth_tokens where source_id = $1', [id]); if (!t) return;
+  await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: open(t.refresh_enc ?? t.access_enc) }), signal: AbortSignal.timeout(8000) }).catch(() => {});
+}
 export async function pull(s: { id: string; app: string }) {
   const t0 = await one('select * from eco_oauth_tokens where source_id = $1', [s.id]);
   if (t0?.extra?.mcp) return checkMcp(s, t0).catch(async (e: any) => { await db.query("update eco_sources set status = 'error', last_error = $2 where id = $1", [s.id, String(e.message ?? e).slice(0, 200)]); throw e; });
+  if (s.app === 'gmail') return mail(s.id);
   const P = PROV[s.app]; if (!P) throw new Error('ไม่รู้จักระบบนี้');
   try {
     const t = await token(s), got = await P.fetch(t);

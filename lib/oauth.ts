@@ -10,6 +10,8 @@ const get = async (url: string, h: Record<string, string>, init: RequestInit = {
 const bearer = (t: Tok) => ({ authorization: 'Bearer ' + t.access });
 const lines = (title: string, rows: string[]) => ({ title, text: (rows.length ? rows : ['(ยังไม่มีข้อมูล)']).join('\n').slice(0, 20000) });
 const d = (s?: string) => s ? new Date(s).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short' }) : '';
+// ช่วงที่ Google ยังไม่ตรวจแอป: Gmail เปิดเฉพาะบัญชีเจ้าของ · ตรวจผ่านแล้วใส่ OAUTH_GMAIL_PUBLIC=1
+export const allowed = (p: string, plan: string) => p !== 'gmail' || plan === 'owner' || process.env.OAUTH_GMAIL_PUBLIC === '1';
 export const PROV: Record<string, Prov> = {
   github: { name: 'GitHub', console: 'https://github.com/settings/developers', auth: 'https://github.com/login/oauth/authorize', token: 'https://github.com/login/oauth/access_token', scope: 'read:user repo',
     label: async (t) => (await get('https://api.github.com/user', bearer(t))).login,
@@ -19,6 +21,9 @@ export const PROV: Record<string, Prov> = {
     label: async (t) => (await get('https://openidconnect.googleapis.com/v1/userinfo', bearer(t))).email,
     fetch: async (t) => { const f = await get('https://www.googleapis.com/drive/v3/files?pageSize=30&orderBy=modifiedTime%20desc&fields=files(name,mimeType,modifiedTime,webViewLink)', bearer(t)), now = new Date().toISOString(), c = await get('https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=25&timeMin=' + encodeURIComponent(now), bearer(t));
       return lines('Google · Drive และ Calendar', ['# ไฟล์ใน Drive ที่แก้ล่าสุด', ...(f.files ?? []).map((x: any) => `- ${x.name} · ${String(x.mimeType).split('.').pop()} · ${d(x.modifiedTime)}`), '', '# นัดที่กำลังจะถึง', ...(c.items ?? []).map((e: any) => `- ${d(e.start?.dateTime ?? e.start?.date)} · ${e.summary ?? '(ไม่มีชื่อ)'}${e.attendees ? ' · ' + e.attendees.length + ' คน' : ''}`)]); } },
+  // ใบเสร็จค่าระบบ: คนละ client กับ Google Login (โปรเจกต์ Google Cloud แยก) เพราะ gmail.readonly ต้องให้ Google ตรวจต่างหาก · ดึงด้วย server/src/receipts.ts ไม่เก็บเนื้ออีเมล
+  gmail: { name: 'Gmail', console: 'https://console.cloud.google.com/apis/credentials', auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', scope: 'https://www.googleapis.com/auth/gmail.readonly', pkce: true, params: { access_type: 'offline', prompt: 'consent select_account' },
+    fetch: async () => { throw new Error('Gmail อ่านผ่านตัวตรวจใบเสร็จเท่านั้น'); } },
   notion: { name: 'Notion', console: 'https://www.notion.so/profile/integrations', auth: 'https://api.notion.com/v1/oauth/authorize', token: 'https://api.notion.com/v1/oauth/token', basic: true, json: true, params: { owner: 'user' },
     label: async (t) => t.extra.workspace_name ?? 'Notion',
     fetch: async (t) => { const r = await get('https://api.notion.com/v1/search', { ...bearer(t), 'notion-version': '2022-06-28', 'content-type': 'application/json' }, { method: 'POST', body: JSON.stringify({ page_size: 40, sort: { direction: 'descending', timestamp: 'last_edited_time' } }) });
