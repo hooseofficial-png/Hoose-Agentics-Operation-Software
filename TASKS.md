@@ -122,3 +122,10 @@ Codex P1 ที่ `5767857`: ร่าง Objective ติดข้าม Works
 **UI-10 (สมาชิกจริงและลิงก์เชิญ, PR #29):** ตัดแผง "ทีม" ที่พิมพ์ชื่อเองออก · หัวหน้าโครงสร้างเหลือไอคอนของคนที่เปิดหน้านั้นอยู่จริง (เห็นภายใน 45 วินาที) · สิทธิ์ `edit` / `view` ตั้งที่ลิงก์เชิญ server บังคับทุกเส้นทางที่เขียน · `/join/<รหัส>` · `GET|POST|PUT|PATCH|DELETE /api/members` · เอาคนออกแล้วลิงก์เดิมใช้ไม่ได้ · ชื่อแสดงเป็น `<ชื่อ>'s workspace` (ข้อมูลเดิมไม่แก้) · migration `021`
 **UI-11 (Import จาก GHOLA):** เหลือ API key `hoose_ag_…` อย่างเดียว ตรวจกับ API ที่เผยแพร่ก่อนเก็บ เข้ารหัสด้วย `TOKEN_KEY` · `POST|DELETE /api/agent-keys` · ตัวที่ Import ทำงานจริงตอนรันห้องในออฟฟิศ (ยังไม่ร่วมประชุมทีม)
 **UI-12 (ค่าระบบอัตโนมัติเท่านั้น):** ตัดการจดเองออกทั้งหน้าจอและ API · ยอดมาจากใบเสร็จ Gmail ที่ยืนยันแล้ว · แถวที่เคยจดใน `eco_subscriptions` ยังอยู่แต่ไม่นับ
+
+**ส่งต่องาน PR #29 (23 ธ.ค., ย้ายไปทำต่อในโปรเจกต์ Quark):**
+- ผ่านแล้ว: เทสต์ 135/135 กับ Postgres ในเครื่อง, build, CI ของ `2535cd0`, เบราว์เซอร์จริงในเครื่องด้วยสองบัญชี, Import ด้วย key จริงจาก GHOLA ในเครื่อง, `021` บน Neon branch `check-019-subscriptions`
+- Staging: ฐาน `hoose-ecosystem-staging` ลง 001, 003–012, 014–021 แล้ว ยังไม่มีผู้ใช้ · Preview ตั้ง `DATABASE_URL` แยกแล้ว · **Staging Verified: ยังไม่ผ่าน** E2E รอบแรกติดที่ Vercel Authentication ก่อนถึงแอป (ลิงก์แชร์ชั่วคราวพาไปหน้า login ของ Vercel ยังไม่รู้สาเหตุ)
+- ต้องแก้: `003_app.sql` ไม่เปิด RLS ให้ `eco_users`, `eco_user_sessions`, `eco_workspaces`, `eco_members`, `eco_app_state` (production เปิดอยู่แล้ว แต่ฐานใหม่ไม่เปิด) → เพิ่ม `enable row level security` ใน migration แล้วลง staging
+- ยังไม่ลอง: Import บน Preview (server เรียก Preview ของตัวเองอาจติด Vercel Authentication ต้องใช้ `VERCEL_AUTOMATION_BYPASS_SECRET`), งาน Claude บน staging (AI ปิดอยู่)
+- ก่อน deploy: ลง `021` บน production และรอเจ้าของสั่งรวม
