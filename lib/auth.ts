@@ -25,6 +25,10 @@ export async function currentUser(cookie = COOKIE): Promise<User | null> {
     where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id
     returning u.id, u.email, u.name, a.plan, a.credits_left, u.verified_at is not null as verified,
       (u.verified_at is not null or a.plan <> 'free' or exists (select 1 from eco_free_grants f where f.account_id = u.id)) as trusted`, [sha(t)]);
+  if (u?.verified && u.plan !== 'owner' && process.env.OWNER_EMAIL?.split(',').some(v => v.trim().toLowerCase() === u.email.toLowerCase())) {
+    const result = await db.query("update eco_accounts a set plan='owner' from eco_users u where a.id=u.id and u.id=$1 and u.email=$2 and u.verified_at is not null returning a.plan", [u.id,u.email]);
+    if (result.rowCount) u.plan='owner';
+  }
   return u ?? null;
 }
 
