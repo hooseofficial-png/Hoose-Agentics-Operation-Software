@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "node scripts/build-proto.mjs && next build",
+    "vercel-build": "node server/scripts/migrate.ts --preview && npm run build",
     "start": "next start",
     "migrate": "node server/scripts/migrate.ts",
     "test": "node --test server/test/*.test.ts",
