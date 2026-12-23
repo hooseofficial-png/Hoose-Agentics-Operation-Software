@@ -50,7 +50,7 @@ export async function step(db: Pool, env: Env, u: User, id: string, run: string)
   const s: State = got.rows[0].state, epochs: any[] = got.rows[0].epochs; let calls: number = got.rows[0].calls, fatal = '';
   const a = s.agent, B = await brain(db, id), te = s.items.filter((x) => x.set === 'test'), tr = s.items.filter((x) => x.set === 'train');
   const ask = async (system: string, user: string, schema: unknown) => {
-    const r = await claude(db, env, { id: `qs:${run}:${++calls}`, accountId: u.id, workspaceId: u.workspace, job: 'qs_train', system, user, schema });
+    const r = await claude(db, env, { id: `qs:${run}:${++calls}`, accountId: u.id, job: 'qs_train', system, user, schema });
     if (r.ok === false) { if (['off', 'plan', 'credits', 'budget', 'too_long', 'no_account', 'unknown_action'].includes(r.reason)) fatal = SAY[r.reason] ?? 'เทรนต่อไม่ได้'; return null; } return r.data;
   };
   // ทำเฉพาะช่องที่ยังว่าง ครั้งละไม่เกิน 4 ชุด ชุดละ 5 ข้อ พร้อมกัน · ชุดที่พลาดจะลองใหม่ขั้นหน้า

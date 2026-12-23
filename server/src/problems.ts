@@ -7,8 +7,8 @@ export async function problems(db: Q, u: { id: string; plan: string }, ws: unkno
   const s = await spaceOf(db, u.id, ws), out: Problem[] = [];
   for (const x of (await db.query("select id, name, status, last_error, coalesce(last_at, created_at) as at from eco_sources where account_id = $1 and workspace_id = $2 and (status = 'error' or (kind = 'webhook' and last_at is null and created_at < now() - interval '1 day')) order by at desc limit 50", [s.owner, s.space])).rows)
     out.push(x.status === 'error' ? { id: 's:' + x.id, level: 'high', source: x.name, text: x.last_error || 'ดึงข้อมูลไม่ได้', at: x.at, page: 'Connect' } : { id: 's:' + x.id, level: 'low', source: x.name, text: 'สร้าง Webhook แล้ว แต่ยังไม่มีข้อมูลเข้ามาเลย', at: x.at, page: 'Connect' });
-  // งาน AI นับทั้งบัญชี รวมสาเหตุเดียวกันเป็นเรื่องเดียว
-  for (const x of (await db.query("select action, reason, count(*)::int n, max(at) as at from eco_ai_calls where account_id = $1 and status = 'refunded' and at > now() - interval '7 days' group by 1, 2 order by at desc limit 20", [u.id])).rows)
+  // งาน AI ของ Workspace นี้ (และงานเก่าที่ไม่ระบุพื้นที่) รวมสาเหตุเดียวกันเป็นเรื่องเดียว
+  for (const x of (await db.query("select action, reason, count(*)::int n, max(at) as at from eco_ai_calls where account_id = $1 and (workspace_id = $2 or workspace_id is null) and status = 'refunded' and at > now() - interval '7 days' group by 1, 2 order by at desc limit 20", [u.id, s.id])).rows)
     out.push({ id: 'a:' + x.action + ':' + x.reason, level: ['claude', 'timeout'].includes(x.reason) ? 'mid' : 'low', source: 'Claude', text: (ACT[x.action] ?? x.action) + ' ไม่สำเร็จ ' + x.n + ' ครั้งใน 7 วัน · ' + (WHY[x.reason] ?? 'ไม่ทราบสาเหตุ') + ' · คืน credits แล้ว', at: x.at, page: 'Sandbox' });
   if (u.plan === 'owner') {
     const b = (await db.query("select s.enabled, s.month_cap_usd::float cap, (select coalesce(sum(coalesce(cost_usd, held_usd)), 0) from eco_ai_calls where at >= date_trunc('month', now()))::float used from eco_ai_settings s")).rows[0];
