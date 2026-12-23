@@ -29,18 +29,18 @@
 
 ก่อนเริ่มงานแยกฐานหรือย้ายข้อมูล ให้อ่าน [คู่มือย้าย GHOLA และเกณฑ์ทดสอบ](docs/ghola/migration.md) และตรวจสภาพต้นทางกับปลายทางใหม่ทุกครั้ง
 
-รายการด้านล่างอธิบายโค้ดปัจจุบัน ส่วนที่ยังใช้ข้อมูลร่วมกันเป็นงานที่ต้องแยก ห้ามเพิ่มการพึ่งพาข้ามแอป
+สถานะโค้ดในสาขานี้: แยกแล้วและซ้อมย้ายผ่านแล้ว · ก่อนรวมเข้า `main` ต้องทำตาม [แผนสลับระบบ](docs/ghola/cutover.md) ไม่เช่นนั้น GHOLA จะตอบ 503
 - **GHOLA = Agentic Training Labs ไม่ใช่ Workspace** (เจ้าของย้ำ 22 ธ.ค. 2026) · QUARK = Workspace · งานที่สั่งใน GHOLA แก้ในโฟลเดอร์ `ghola` เท่านั้น ห้ามแตะ `design/prototype` และ `app/x` ถ้าไม่ได้สั่ง · ห้ามใช้คำว่า Workspace ในหน้า GHOLA
-- **ไม่มีหน้าเข้าสู่ระบบคั่น:** เปิด `/ghola` ได้เลย ถามเข้าสู่ระบบเมื่อต้องบันทึก ดูข้อมูลของตัวเอง หรือใช้ AI · session ของตัวเอง (cookie `ghola_s`, `lib/ghola.ts`) แยกจาก QUARK (`eco_s`) · บัญชีชุดเดียวกัน · ถ้าล็อกอิน QUARK อยู่จะเข้าได้เองเว้นแต่เพิ่งกดออก
-- เส้นทางเดิมที่ต้องเปลี่ยนเป็นการเรียก Agent API เท่านั้น ได้แก่ `/api/ghola-link` (ใช้ session ของ QUARK) และ `brainFor` · ชื่อเดิม Quasar เหลือแค่ตาราง `qs_*`, ไฟล์ SQL และลิงก์เก่าที่ redirect ใน `next.config.mjs`
-- งานค้างในการแยกระบบ — ปัจจุบันบัญชี ฐานข้อมูล และ credits ยังใช้ร่วมกับ Ecosystem · หน้า `app/ghola/route.ts` → `public/ghola/` (engine.js วาดตัวละคร + ตัวค้น · data.js กติกาและ Prompt ที่ server ใช้ร่วม · app.js หน้าจอ)
-- Server: `server/src/ghola/` api.ts (เส้นทาง + validation) · store.ts (SQL) · sandbox.ts + net.ts (โค้ดของเจ้าของ) · train.ts (เทรนทีละขั้น) · claude.ts (เรียก Claude ผ่าน `eco_ai_begin/end`) · SQL `008_quasar.sql` `009_quasar_link.sql`
+- **ไม่มีหน้าเข้าสู่ระบบคั่น:** เปิด `/ghola` ได้เลย ถามเข้าสู่ระบบเมื่อต้องบันทึก ดูข้อมูลของตัวเอง หรือใช้ AI · บัญชีและ session ของตัวเอง (cookie `ghola_s`, `lib/ghola.ts`, `server/src/ghola/account.ts`) · ลิงก์ในอีเมลและรหัสรับสิทธิ์อยู่หลัง `#`
+- **ฐานของตัวเอง:** `GHOLA_DATABASE_URL` · ไม่มีค่า = 503 ห้ามใช้ฐาน QUARK แทน · SQL อยู่ที่ `server/sql/ghola/` เท่านั้น ห้ามรัน 008/009 ในฐาน GHOLA · แอปต่อด้วยผู้ใช้ที่ได้แค่ role `ghola_app` · ห้ามแตะ `neon_auth`
+- หน้า `app/ghola/route.ts` → `public/ghola/` (engine.js วาดตัวละคร + ตัวค้น · data.js กติกาและ Prompt ที่ server ใช้ร่วม · app.js หน้าจอ) · ชื่อเดิม Quasar เหลือแค่ตาราง `qs_*` และลิงก์เก่าใน `next.config.mjs`
+- Server: `server/src/ghola/` api.ts (เส้นทาง + validation) · store.ts (SQL) · sandbox.ts + net.ts (โค้ดของเจ้าของ) · train.ts (เทรนทีละขั้น) · claude.ts (เรียก Claude ผ่าน `qs_ai_begin/end`)
 - เทรน: `POST agents/:id/train` แล้วเรียก `POST agents/:id/train/:run` ซ้ำจนจบ · ข้อสอบและคะแนนทำที่ server เท่านั้น · lease 75 วิ กันทำซ้อน · ปิดหน้าแล้วทำต่อได้
 - API ภายนอก: `GET|POST /api/ghola/v1/agent` ด้วย `Bearer hoose_ag_…` · สิทธิ์จริง = ของ key ∩ ของ agent · 30 ครั้ง/นาที
-- ใครใช้ AI ได้: `qs_settings.ai_plans` (ตอนนี้ `{owner}`) · เปิดเพิ่ม: `update qs_settings set ai_plans = '{owner,plus,ent}'` · ราคาใน `eco_ai_actions` แถว `qs_*`
+- ใครใช้ AI ได้: `qs_settings.ai_plans` (ตอนนี้ `{owner}`) · เปิด/ปิดและเพดานงบ: `ai_enabled` (เริ่มต้นปิด) `month_cap_usd` · ราคาใน `qs_ai_actions` · แก้ได้เฉพาะผู้ดูแลฐาน
 - **Lab = สมอง** (`009_quasar_link.sql`): แก้ใน Lab แล้วทุกที่ที่เชื่อมด้วย key ใช้ของใหม่ทันที · key scope `*` = ความสามารถทั้งหมดของ agent ตอนนั้น · key ที่เลือกสิทธิ์เองจะคงที่
 - เลเวล: ใช้งาน 1 งาน = 10 XP, เทรนที่ดีขึ้น = 30 XP, Lv = ⌊√(XP/30)⌋+1 · "ใช้อยู่ที่" มาจาก `qs_key_places` (การเรียกจริง) · Inactive = ทุกที่เรียกไม่ได้ (403 `inactive`)
-- การเชื่อมเดิมที่ต้องเปลี่ยนใน QUARK ผ่าน Agents › Import › API key วาง `hoose_ag_…` → `/api/ghola-link` เก็บแค่รหัสลิงก์ใน `asset.qs` ไม่เก็บ key · `/api/ai` ดึงสมองล่าสุดผ่าน `brainFor`
+- เข้า QUARK: Agents › Import › API key วาง `hoose_ag_…` → `/api/ghola-link` เก็บ key แบบเข้ารหัสใน `eco_agent_links` (`013`) · `/api/ai` สั่งงานผ่าน Agent API แล้วใช้เฉพาะผลลัพธ์ (`server/src/agentlink.ts`) · ไม่ลอง POST ซ้ำ เพราะคิดเงินต่อครั้ง
 - หน้าเว็บอื่น: key `hoose_pk_…` ผูก origin + เพดานต่อวัน · ฝังด้วย `public/ghola/embed.js` · server อื่นส่ง header `x-hoose-app` บอกชื่อแอป
 - โค้ดของเจ้าของ (`qs_codes`, เฉพาะ `ai_plans`): `server` รันใน QuickJS (`sandbox.ts` 16 MB, ไม่เห็น env/ไฟล์/DB, fetch ผ่าน `net.ts` กัน SSRF) agent เรียกเองได้ ≤2 ครั้งต่องาน · `page` รันในเว็บที่ฝัง Mod · ไม่ออก Community
 - โมเดล Sonnet 5.5 ทุกแพ็กเกจ · ตัวตั้งต้น 6 ตัวอยู่ในตาราง `qs_public_agents` ไม่ได้ฝังในโค้ด
@@ -139,6 +139,7 @@ asset = { id, kind: deck|contract|scope|template|flow|agent, name, prompt, parts
 npm install
 npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
+# เทสต์ GHOLA บน Postgres 18: เพิ่ม GHOLA_TEST_DATABASE_URL=… (ฐานในเครื่องเท่านั้น)
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
 migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` และ `011` (ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
@@ -201,7 +202,7 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - **ออกจากระบบเองของ GHOLA** มีผลเฉพาะ GHOLA ไม่ทำให้ QUARK หลุด
 
 ## Round 23 Dec 2026 (สมัครและเข้าสู่ระบบ)
-- **QUARK กับ GHOLA เป็นคนละแอป แยกกัน 100%** (เจ้าของย้ำ 23 ธ.ค. 2026) · ห้ามเอาชื่อ GHOLA มาใส่ในหน้า อีเมล หรือข้อตกลงของ QUARK และกลับกัน · Google Login ใช้คนละ client: QUARK = `OAUTH_GOOGLE_*` (โปรเจกต์ Google Cloud `quark-518604` ของ zhoujirapat@gmail.com), GHOLA = `OAUTH_GHOLA_*` · ปุ่มเชื่อม Drive/Calendar ในหน้า Connect เปิดแยกด้วย `OAUTH_GOOGLE_CONNECT=1` หลัง Google ตรวจแอปแล้ว · ตอนนี้ตารางบัญชียังเป็นชุดเดียวกัน (`eco_users`)
+- **QUARK กับ GHOLA เป็นคนละแอป แยกกัน 100%** (เจ้าของย้ำ 23 ธ.ค. 2026) · ห้ามเอาชื่อ GHOLA มาใส่ในหน้า อีเมล หรือข้อตกลงของ QUARK และกลับกัน · Google Login ใช้คนละ client: QUARK = `OAUTH_GOOGLE_*` (โปรเจกต์ Google Cloud `quark-518604` ของ zhoujirapat@gmail.com), GHOLA = `OAUTH_GHOLA_*` · ปุ่มเชื่อม Drive/Calendar ในหน้า Connect เปิดแยกด้วย `OAUTH_GOOGLE_CONNECT=1` หลัง Google ตรวจแอปแล้ว · ตารางผู้ใช้แยกกัน: `eco_users` กับ `qs_users`
 - Terms of Service และนโยบาย: เป็นลิงก์เล็กกดเพื่ออ่าน ไม่โชว์เด่น
 - **สมัครทุกทางผ่าน `join()` ใน `lib/auth.ts`** หรือ `googleUser()` · ห้ามเพิ่มผู้ใช้ด้วย SQL ตรงจากที่อื่น
 - **Credits ฟรีให้หลังยืนยันอีเมลเท่านั้น** ครั้งเดียวต่อคน: `eco_free_grants` เก็บ hash ของอีเมลแบบมาตรฐาน (`eco_email_key` ตัด +tag และจุดของ Gmail) · ลบบัญชีแล้วสมัครใหม่ก็ไม่ได้ซ้ำ · บัญชีก่อน 011 บันทึกว่าได้แล้ว

@@ -4,7 +4,7 @@ import { AG } from '../../../public/ghola/engine.js';
 import { norm, chunk, rowChunks, meta, SCOPES, type Agent } from './core.ts';
 
 export class Err extends Error { status: number; code: string; constructor(status: number, code: string, say: string) { super(say); this.status = status; this.code = code; } }
-export type User = { id: string; email: string; name: string; plan: string; workspace?: string };
+export type User = { id: string; email: string; name: string; plan: string };
 export type Pool = pg.Pool;
 export type Row = [string, string, 0 | 1];
 
@@ -35,7 +35,7 @@ export async function saveAgent(db: Pool, u: string, id: string, raw: any, ver: 
   if (typeof raw.role !== 'string' || !raw.role.trim()) throw new Err(400, 'role', 'ต้องมีหน้าที่ของ agent');
   const a = norm({ ...raw, id });
   return tx(db, async (c) => {
-    if (!ver) { await c.query('select 1 from eco_accounts where id = $1 for update', [u]); if (Number((await c.query('select count(*) n from qs_agents where account_id = $1', [u])).rows[0].n) >= 200) throw new Err(409, 'limit', 'มี agent ได้สูงสุด 200 ตัวต่อบัญชี'); }
+    if (!ver) { await c.query('select 1 from qs_accounts where id = $1 for update', [u]); if (Number((await c.query('select count(*) n from qs_agents where account_id = $1', [u])).rows[0].n) >= 200) throw new Err(409, 'limit', 'มี agent ได้สูงสุด 200 ตัวต่อบัญชี'); }
     const p = [id, u, a.name, a.kind, JSON.stringify(specOf(a)), JSON.stringify(a.train.lessons)];
     const r = ver ? await c.query('update qs_agents set name = $3, kind = $4, spec = $5, lessons = $6, ver = ver + 1, updated_at = now() where id = $1 and account_id = $2 and ver = $7 returning ver, updated_at', [...p, ver])
       : await c.query('insert into qs_agents (id, account_id, name, kind, spec, lessons) values ($1,$2,$3,$4,$5,$6) on conflict (id) do nothing returning ver, updated_at', p);

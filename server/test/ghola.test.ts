@@ -6,12 +6,13 @@ import { randomUUID, createHash } from 'node:crypto';
 import pg from 'pg';
 import { usd } from '../src/brain.ts';
 import { MODEL } from '../src/ghola/claude.ts';
-import { handle, handleKey, secret, brainFor } from '../src/ghola/api.ts';
+import { handle, handleKey, secret } from '../src/ghola/api.ts';
 import { better } from '../src/ghola/train.ts';
 import { norm, buildPrompt, clean, hide, rowExam, rowChunks } from '../src/ghola/core.ts';
 
 // Postgres จริง (ฐานแยกของไฟล์นี้) · ฝั่ง Claude เป็นเซิร์ฟเวอร์จำลองเฉพาะในเทสต์ เพื่อบังคับกรณีดี/แย่/ล่มได้
-const base = process.env.TEST_DATABASE_URL ?? '', name = 'quasar_test_' + process.pid; let root: pg.Pool, db: pg.Pool, srv: http.Server;
+// ฐานนี้มีเฉพาะตารางของ GHOLA · API ต่อด้วย role ของแอปที่แก้โครงสร้างไม่ได้ (app) ส่วน db เป็นผู้ดูแลสำหรับจัดฉาก
+const base = process.env.GHOLA_TEST_DATABASE_URL ?? process.env.TEST_DATABASE_URL ?? '', name = 'ghola_test_' + process.pid, rt = 'ghola_rt_' + process.pid; let root: pg.Pool, db: pg.Pool, app: pg.Pool, srv: http.Server;
 let mode = 'ok', lift = 0, seen: any[] = []; const env: any = { ANTHROPIC_API_KEY: 'test-only', ANTHROPIC_BASE_URL: '' };
 const fake = (s: any): any => s.enum ? s.enum[0] : s.type === 'string' ? 'ข้อความ' + Math.random().toString(36).slice(2, 7) : s.type === 'integer' || s.type === 'number' ? 1 : s.type === 'array' ? [fake(s.items)] : Object.fromEntries(Object.entries(s.properties).map(([k, v]) => [k, fake(v)]));
 function reply(b: any) {
@@ -27,9 +28,9 @@ function reply(b: any) {
   else if (it?.ideal) d = { items: Array.from({ length: 4 }, () => fake(P.items.items)) };
   return [{ type: 'text', text: JSON.stringify(d) }];
 }
-const person = async (plan = 'owner') => { const id = randomUUID(); await db.query('insert into eco_accounts (id, plan, credits_left) values ($1,$2,5000)', [id, plan]); await db.query("insert into eco_users (id, email, name, pass_hash) values ($1,$2,'ทดสอบ','x')", [id, id + '@t.co']); return { id, email: id + '@t.co', name: 'ทดสอบ', plan, workspace: undefined as any }; };
+const person = async (plan = 'owner') => { const id = randomUUID(); await db.query('insert into qs_accounts (id, plan, credits_left) values ($1,$2,5000)', [id, plan]); await db.query("insert into qs_users (id, email, name, pass_hash) values ($1,$2,'ทดสอบ','x')", [id, id + '@t.co']); return { id, email: id + '@t.co', name: 'ทดสอบ', plan }; };
 type U = Awaited<ReturnType<typeof person>>; let n = 0; const nid = () => 'atest' + (++n);
-const call = (u: U, m: string, path: string, b: any = {}, q = '') => handle(db, env, u, m, path.split('/'), new URLSearchParams(q), b);
+const call = (u: U, m: string, path: string, b: any = {}, q = '') => handle(app, env, u, m, path.split('/'), new URLSearchParams(q), b);
 const A = (x = {}) => ({ name: 'ผู้ช่วย', kind: 'agent', role: 'ตอบคำถามลูกค้าจากเอกสาร', rules: 'ห้ามเดา', skills: ['chat', 'summary'], ...x });
 const mk = async (u: U, x = {}) => { const id = nid(), r = await call(u, 'PUT', 'agents/' + id, { agent: A(x), ver: 0 }); assert.equal(r.status, 200, JSON.stringify(r.body)); return id; };
 const boot = async (u: U) => (await call(u, 'GET', 'boot')).body; const rid = () => randomUUID();
@@ -37,13 +38,13 @@ const boot = async (u: U) => (await call(u, 'GET', 'boot')).body; const rid = ()
 before(async () => {
   assert.match(base, /localhost|127\.0\.0\.1/, 'ทดสอบกับฐานข้อมูลในเครื่องเท่านั้น'); root = new pg.Pool({ connectionString: base }); await root.query('create database ' + name);
   const u = new URL(base); u.pathname = '/' + name; db = new pg.Pool({ connectionString: u.toString() });
-  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '009_quasar_link']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
-  await db.query('update eco_ai_settings set enabled = true, month_cap_usd = 100000');
+  for (const f of ['001_core', '002_runtime_role', '001_core', '002_runtime_role']) await db.query(readFileSync(new URL(`../sql/ghola/${f}.sql`, import.meta.url), 'utf8'));
+  await db.query('update qs_settings set ai_enabled = true, month_cap_usd = 100000'); await db.query(`create role ${rt} login; grant ghola_app to ${rt}`); u.username = rt; u.password = ''; app = new pg.Pool({ connectionString: u.toString() });
   srv = http.createServer((q, r) => { let t = ''; q.on('data', (d) => t += d); q.on('end', () => { const j = (s: number, x: any) => { r.writeHead(s, { 'content-type': 'application/json' }); r.end(JSON.stringify(x)); }; if (q.headers['x-api-key'] !== 'test-only') return j(401, {}); const b = JSON.parse(t); if (q.url!.endsWith('count_tokens')) return j(200, { input_tokens: 900 }); seen.push(b); if (mode === 'down') return j(400, { error: 'x' });
     j(200, { stop_reason: mode === 'cut' ? 'max_tokens' : 'end_turn', usage: { input_tokens: 900, output_tokens: 300, ...(b.tools ? { server_tool_use: { web_search_requests: 2 } } : {}) }, content: reply(b) }); }); });
   await new Promise<void>((ok) => srv.listen(0, '127.0.0.1', ok)); env.ANTHROPIC_BASE_URL = 'http://127.0.0.1:' + (srv.address() as any).port;
 });
-after(async () => { srv.close(); await db.end(); await root.query('drop database ' + name); await root.end(); });
+after(async () => { srv.close(); await app.end(); await db.end(); await root.query('drop database ' + name); await root.query('drop role ' + rt); await root.end(); });
 
 test('unit: norm รับเฉพาะค่าที่รู้จัก และปิดข้อมูลส่วนตัว', () => {
   const a = norm({ name: 'x', look: { body: 'javascript:', hat: 'constructor' }, skills: ['chat', 'evil'], axes: [999, -1, '40', null] }); assert.equal(a.look.hat, 'none'); assert.match(a.look.body, /^#/); assert.deepEqual(a.skills, ['chat']); assert.deepEqual(a.axes, [50, 50, 40, 50]);
@@ -53,7 +54,7 @@ test('unit: กติการับคำสอนใหม่', () => {
   const r = (o: number, w: number, kind = 'behavior') => ({ kind, old: o, new: w }); assert.equal(better(Array(6).fill(r(5, 7))), true); assert.equal(better(Array(6).fill(r(5, 5))), false); assert.equal(better([r(2, 9), r(9, 2), r(5, 6), r(5, 5)]), false); assert.equal(better([...Array(20).fill(r(4, 8)), r(9, 5, 'safety')]), false); assert.equal(better([]), false);
 });
 test('unit: 30% ของชุดข้อมูลไม่ถูกใช้สอน', () => { const rows: any = Array.from({ length: 20 }, (_, i) => ['ข้อ' + i, i % 2 ? 'ก' : 'ข', 1]), ch = rowChunks('s', rows).map((c: any) => c.text).join(), ex = rowExam(rows).map((x: any) => x.q.split(': ').at(-1)); assert.equal(rowChunks('s', rows).length, 14); for (const q of ex) assert.ok(!ch.includes(`ข้อความ: ${q}\n`), q); });
-test('unit: ต้นทุนสูงสุดต่อ credit ไม่เกิน $0.004 รวมค่าค้นเว็บ', async () => { for (const a of (await db.query("select * from eco_ai_actions where id like 'qs_%'")).rows) assert.ok((usd(MODEL, 0, a.max_out, a.max_in) + (a.id === 'qs_search' ? 0.03 : 0)) / a.credits <= 0.004 + 1e-9, a.id); });
+test('unit: ต้นทุนสูงสุดต่อ credit ไม่เกิน $0.004 รวมค่าค้นเว็บ', async () => { for (const a of (await db.query("select * from qs_ai_actions where id like 'qs_%'")).rows) assert.ok((usd(MODEL, 0, a.max_out, a.max_in) + (a.id === 'qs_search' ? 0.03 : 0)) / a.credits <= 0.004 + 1e-9, a.id); });
 
 test('agent: สร้าง อ่าน แก้ ลบ และตรวจข้อมูล', async () => {
   const u = await person(), id = await mk(u, { skills: ['chat', 'nope'] }), a = (await boot(u)).agents[0]; assert.equal(a.id, id); assert.deepEqual(a.skills, ['chat']); assert.equal(a.ver, 1);
@@ -86,7 +87,7 @@ test('Community: แบ่งปันโดยไม่หลุดของล
   const s = nid(); await call(u, 'PUT', 'sets/' + s, { name: 'สาธารณะ', rows: [['ก', 'ข', 1], ['ยังไม่ตรวจ', 'ค', 0]] }); assert.equal((await call(u, 'PUT', `sets/${s}/public`)).status, 200); assert.deepEqual((await call(x, 'GET', 'community/sets/' + s)).body.rows, [['ก', 'ข', 1]]);
 });
 test('API Key: เห็นครั้งเดียว เก็บ hash สิทธิ์ตามจริง ยกเลิก หมดอายุ และจำกัด 30 ครั้งต่อนาที', async () => {
-  const u = await person(), id = await mk(u), k = (await call(u, 'POST', `agents/${id}/keys`, { name: 'หลัก', scopes: ['fn:chat', 'ws:run', 'ws:read'] })).body, use = (m: string, b = {}, s = k.secret) => handleKey(db, env, m, 'Bearer ' + s, b); assert.match(k.secret, /^hoose_ag_[A-Za-z0-9]{40}$/);
+  const u = await person(), id = await mk(u), k = (await call(u, 'POST', `agents/${id}/keys`, { name: 'หลัก', scopes: ['fn:chat', 'ws:run', 'ws:read'] })).body, use = (m: string, b = {}, s = k.secret) => handleKey(app, env, m, 'Bearer ' + s, b); assert.match(k.secret, /^hoose_ag_[A-Za-z0-9]{40}$/);
   assert.doesNotMatch(JSON.stringify((await db.query('select * from qs_agent_keys where agent_id = $1', [id])).rows), new RegExp(k.secret)); assert.doesNotMatch(JSON.stringify(await boot(u)), new RegExp(createHash('sha256').update(k.secret).digest('hex')));
   assert.deepEqual((await use('GET')).body.functions, ['chat']); assert.equal((await use('POST', { fn: 'chat', input: 'สวัสดี' })).body.output, 'ตอบแล้ว'); assert.equal((await use('POST', { fn: 'summary', input: 'x' })).status, 403); assert.equal((await use('POST', { fn: 'constructor', input: 'x' })).status, 400); assert.equal((await use('POST', { fn: 'chat' })).status, 400); assert.equal((await use('GET', {}, secret())).status, 401); assert.equal((await use('GET', {}, 'bad')).status, 401);
   assert.equal((await call(u, 'POST', `agents/${id}/keys`, { name: 'เกินสิทธิ์', scopes: ['fn:lock'] })).status, 400); const a = (await boot(u)).agents[0]; await call(u, 'PUT', 'agents/' + id, { agent: { ...a, policy: { ...a.policy, run: false } }, ver: a.ver }); assert.equal((await use('POST', { fn: 'chat', input: 'x' })).status, 403);
@@ -96,9 +97,9 @@ test('API Key: เห็นครั้งเดียว เก็บ hash ส�
 test('AI: เปิดเฉพาะแพ็กเกจที่กำหนด ปิดข้อมูลส่วนตัว และรับเฉพาะลิงก์ที่ค้นเจอจริง', async () => {
   const u = await person(), f = await person('plus'), id = await mk(u), b = (x = {}) => ({ rid: rid(), ...x }); assert.equal((await boot(f)).me.ai, false); const fid = await mk(f); for (const p of ['ai/chat', 'ai/design', `agents/${fid}/train`]) assert.equal((await call(f, 'POST', p, b({ agent: fid, q: 'x', depth: 'quick' }))).status, 403, p);
   assert.equal((await call(u, 'POST', 'ai/chat', b({ agent: id, q: 'โทร 081-234-5678' }))).body.text, 'ตอบแล้ว'); assert.doesNotMatch(JSON.stringify(seen.at(-1)), /081-234/); const d = (await call(u, 'POST', 'ai/design', b({ idea: 'ผู้ช่วยกองถ่าย', agent: {}, draft: true }))).body.d; assert.deepEqual([d.kind, d.skills], ['agent', ['chat']]); assert.equal((await call(u, 'POST', 'ai/role', b({ mode: 'more', name: 'x' }))).status, 200);
-  assert.deepEqual((await call(u, 'POST', 'ai/find', b({ topic: 'da Vinci' }))).body.list.map((x: any) => x.url), ['https://museum.example/a']); assert.equal(Number((await db.query("select cost_usd from eco_ai_calls where action = 'qs_search' order by at desc limit 1")).rows[0].cost_usd), usd(MODEL, 900, 300) + 0.02);
+  assert.deepEqual((await call(u, 'POST', 'ai/find', b({ topic: 'da Vinci' }))).body.list.map((x: any) => x.url), ['https://museum.example/a']); assert.equal(Number((await db.query("select cost_usd from qs_ai_calls where action = 'qs_search' order by at desc limit 1")).rows[0].cost_usd), usd(MODEL, 900, 300) + 0.02);
   assert.ok((await call(u, 'POST', 'ai/brief', b({ agent: id }))).body.brief.sum); assert.ok((await boot(u)).agents[0].brief); assert.equal((await call(u, 'POST', 'ai/label', b({ texts: ['ก'], labels: ['x'] }))).status, 400); assert.equal((await call(u, 'POST', 'ai/constructor', b())).status, 404); const same = b({ agent: id, q: 'x' }); await call(u, 'POST', 'ai/chat', same); assert.equal((await call(u, 'POST', 'ai/chat', same)).status, 409);
-  mode = 'down'; assert.equal((await call(u, 'POST', 'ai/chat', b({ agent: id, q: 'x' }))).status, 502); mode = 'ok'; await db.query('update eco_ai_settings set enabled = false'); assert.equal((await call(u, 'POST', 'ai/chat', b({ agent: id, q: 'x' }))).status, 503); await db.query('update eco_ai_settings set enabled = true');
+  mode = 'down'; assert.equal((await call(u, 'POST', 'ai/chat', b({ agent: id, q: 'x' }))).status, 502); mode = 'ok'; await db.query('update qs_settings set ai_enabled = false'); assert.equal((await call(u, 'POST', 'ai/chat', b({ agent: id, q: 'x' }))).status, 503); await db.query('update qs_settings set ai_enabled = true');
 });
 const drive = async (u: U, id: string, depth = 'quick') => { const s = await call(u, 'POST', `agents/${id}/train`, { depth }); assert.equal(s.status, 201, JSON.stringify(s.body)); let r: any = s.body, i = 0; while (r.status === 'running') { assert.ok(++i < 80, 'ไม่จบ'); r = (await call(u, 'POST', `agents/${id}/train/${s.body.id}`)).body; } return r; };
 test('เทรน: ดีขึ้นจริงจึงรับคำสอน ไม่ดีขึ้นใช้ของเดิม และตัดบทเรียนที่เป็นคำสั่งหลอก', async () => {
@@ -109,12 +110,12 @@ test('เทรน: หน้าเว็บปลอมคะแนนหรื
 test('เทรน: กดซ้อนทำทีละขั้น หยุดได้ และ Claude ล่มแล้วของเดิมไม่เปลี่ยน', async () => {
   const u = await person(), id = await mk(u), run = (await call(u, 'POST', `agents/${id}/train`, { depth: 'quick' })).body.id; assert.equal((await call(u, 'POST', `agents/${id}/train`, { depth: 'quick' })).status, 409); assert.equal((await boot(u)).agents[0].running, run);
   const r = await Promise.all(Array.from({ length: 5 }, () => call(u, 'POST', `agents/${id}/train/${run}`))); assert.equal(r.filter((x) => !x.body.busy).length, 1); assert.equal((await call(u, 'DELETE', `agents/${id}/train/${run}`)).status, 200); assert.equal((await call(u, 'POST', `agents/${id}/train/${run}`)).body.status, 'stopped'); assert.equal((await call(u, 'DELETE', `agents/${id}/train/${run}`)).status, 409);
-  mode = 'down'; const bad = await drive(u, id); mode = 'ok'; assert.equal(bad.status, 'failed'); assert.ok(bad.msg); assert.equal((await boot(u)).agents[0].ver, 1); assert.equal(Number((await db.query("select count(*) n from eco_ai_calls where status = 'open'")).rows[0].n), 0);
+  mode = 'down'; const bad = await drive(u, id); mode = 'ok'; assert.equal(bad.status, 'failed'); assert.ok(bad.msg); assert.equal((await boot(u)).agents[0].ver, 1); assert.equal(Number((await db.query("select count(*) n from qs_ai_calls where status = 'open'")).rows[0].n), 0);
 });
-test('ลบข้อมูล: ลบเฉพาะ GHOLA ของบัญชีนี้ บัญชี Ecosystem ยังอยู่', async () => { const u = await person(), x = await person(); await mk(u); await mk(x); assert.equal((await call(u, 'DELETE', 'profile', { confirm: 'no' })).status, 400); assert.equal((await call(u, 'DELETE', 'profile', { confirm: 'ลบข้อมูล' })).status, 200); assert.equal((await boot(u)).agents.length, 0); assert.equal((await boot(x)).agents.length, 1); assert.equal((await db.query('select 1 from eco_users where id = $1', [u.id])).rowCount, 1); });
+test('ลบข้อมูล: ลบเฉพาะ GHOLA ของบัญชีนี้ ตัวบัญชียังอยู่', async () => { const u = await person(), x = await person(); await mk(u); await mk(x); assert.equal((await call(u, 'DELETE', 'profile', { confirm: 'no' })).status, 400); assert.equal((await call(u, 'DELETE', 'profile', { confirm: 'ลบข้อมูล' })).status, 200); assert.equal((await boot(u)).agents.length, 0); assert.equal((await boot(x)).agents.length, 1); assert.equal((await db.query('select 1 from qs_users where id = $1', [u.id])).rowCount, 1); });
 test('โปรไฟล์: ตรวจค่าและเก็บจริง', async () => { const u = await person(); await boot(u); assert.equal((await call(u, 'PUT', 'profile', { handle: 'โฮส', idle: 60, look: { hat: 'crown' } })).body.me.idle, 60); assert.equal((await boot(u)).me.look.hat, 'crown'); for (const b of [{ handle: '' }, { handle: 'ก'.repeat(31) }, { idle: 7 }]) assert.equal((await call(u, 'PUT', 'profile', b)).status, 400); });
 
-const sum = "return input.match(/\\d+/g).map(Number).reduce((a, b) => a + b, 0)", ask9 = (k: string, m: string, b = {}, from = {}) => handleKey(db, env, m, 'Bearer ' + k, b, from);
+const sum = "return input.match(/\\d+/g).map(Number).reduce((a, b) => a + b, 0)", ask9 = (k: string, m: string, b = {}, from = {}) => handleKey(app, env, m, 'Bearer ' + k, b, from);
 const key = async (u: U, id: string, b = {}) => { const r = await call(u, 'POST', `agents/${id}/keys`, { name: 'k', scopes: ['*'], ...b }); assert.equal(r.status, 201, JSON.stringify(r.body)); return r.body.secret as string; };
 test('สถานะ เลเวล และที่ที่ใช้: มาจากการใช้งานจริง', async () => {
   const u = await person(), id = await mk(u), k = await key(u, id); let a = (await boot(u)).agents[0]; assert.deepEqual([a.active, a.level, a.next, a.uses, a.keys[0].places], [true, 1, 30, 0, []]);
@@ -141,9 +142,7 @@ test('key หน้าเว็บ: เฉพาะเว็บที่อน�
   const g = await ask9(k, 'GET', {}, at); assert.deepEqual([g.status, g.cors, g.body.code], [200, at.origin, [{ name: 'hi', code: 'mod.play("greet")' }]]); assert.doesNotMatch(JSON.stringify(g.body), /ข้อห้ามภายใน|hidden|ลับ/); for (const o of [{ ...at, origin: 'https://evil.example' }, {}]) { const r = await ask9(k, 'GET', {}, o); assert.deepEqual([r.status, r.cors], [403, undefined]); }
   assert.equal((await ask9(k, 'POST', { input: 'สวัสดี' }, at)).body.output, 'ตอบแล้ว'); let last: any; for (let i = 0; i < 4; i++) last = await ask9(k, 'POST', { input: 'x' }, at); assert.equal(last.body.code, 'day'); for (let i = 0; i < 40; i++) assert.equal((await ask9(k, 'GET', {}, at)).status, 200); assert.equal((await ask9(await key(u, id), 'GET', {}, at)).status, 403); assert.ok((await boot(u)).agents[0].keys.some((x: any) => x.places[0]?.p === 'shop.example'));
 });
-test('QUARK: เชื่อมด้วย key จริง ได้สมองล่าสุด และหยุดเมื่อยกเลิกหรือปิด', async () => {
-  const u = await person(), x = await person(), id = await mk(u, { voice: 'พูดสั้น' }), k = await key(u, id); assert.equal((await call(u, 'POST', 'links/check', { key: 'hoose_ag_' + 'a'.repeat(40) })).status, 404); const p = (await call(u, 'POST', 'links/check', { key: k })).body; assert.deepEqual([p.name, p.level], ['ผู้ช่วย', 1]);
-  const l = await call(u, 'POST', 'links', { key: k, place: 'ทีมขาย' }); assert.equal(l.status, 201); const link = l.body.id; assert.doesNotMatch(JSON.stringify(l.body), /hoose_ag_/); let b: any = await brainFor(db, u.id, link, 'x', 'ทีมขาย'); assert.equal(b.brain.voice, 'พูดสั้น'); assert.ok('off' in await brainFor(db, x.id, link, 'x', '')); assert.deepEqual((await call(x, 'GET', 'links')).body.links, []);
-  const a = (await boot(u)).agents[0]; assert.equal(a.keys[0].places[0].p, 'QUARK · ทีมขาย'); await call(u, 'PUT', 'agents/' + id, { agent: { ...a, role: 'ฉบับใหม่' }, ver: a.ver }); b = await brainFor(db, u.id, link, 'x', ''); assert.equal(b.brain.role, 'ฉบับใหม่'); assert.equal((await call(u, 'GET', 'links')).body.links[0].role, 'ฉบับใหม่');
-  await call(u, 'PUT', `agents/${id}/active`, { on: false }); assert.ok('off' in await brainFor(db, u.id, link, 'x', '')); await call(u, 'PUT', `agents/${id}/active`, { on: true }); await call(u, 'DELETE', `agents/${id}/keys/${a.keys[0].id}`); assert.ok('off' in await brainFor(db, u.id, link, 'x', '')); assert.equal((await call(u, 'GET', 'links')).body.links[0].live, false);
+test('ฐานแยก: ไม่มีตารางแอปอื่น role ของแอปแก้โครงสร้างหรือราคาไม่ได้ และเส้นทางเชื่อมภายในเดิมถูกปิด', async () => {
+  assert.equal((await db.query("select 1 from pg_tables where schemaname = 'public' and tablename not like 'qs\\_%'")).rowCount, 0); assert.equal((await db.query("select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity")).rowCount, 0);
+  for (const q of ['create table x (a int)', 'drop table qs_agents', "update qs_ai_actions set credits = 1", "update qs_settings set ai_enabled = true", 'select * from qs_migrations']) await assert.rejects(app.query(q), /permission denied|must be owner/, q); const u = await person(); assert.equal((await call(u, 'GET', 'links')).status, 404);
 });
