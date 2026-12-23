@@ -779,7 +779,7 @@ function zz(c, px, py, t) { c.font = F(700, 10); c.fillStyle = 'rgba(110,86,207,
 function mapMeet(r, reps) { const by = (n) => reps.find((x) => x.rname === n) ?? reps.find((x) => String(n).includes(x.rname)); return { turns: (r.turns ?? []).map((t) => { const p = by(t.room); return { room: p?.room ?? '', key: p?.key ?? '', name: p?.name ?? String(t.room), rname: p?.rname ?? '', kind: t.kind, text: t.text }; }), items: (r.items ?? []).map((it, i) => ({ id: 'it' + i, decision: '', title: it.title, from: by(it.from)?.rname ?? String(it.from), detail: it.detail, risk: it.risk ?? '' })) }; }
 // งานของห้องและแฟ้มเก็บแยกเป็นชิ้น (work, rfiles, backlog) เพื่อให้สองเครื่องหรือสองคนแก้คนละห้องแล้วรวมกันได้
 const OFFLINE = { ok: false, say: 'หน้านี้ยังไม่ได้เชื่อมกับระบบจริง' };
-const claude = () => window.__ecoOffice ?? { send() {}, take: () => OFFLINE, job: () => null, stopping: () => false, cancel: async () => OFFLINE.say };
+const claude = () => window.__ecoOffice ?? { send() {}, take: () => OFFLINE, settle() {}, job: () => null, stopping: () => false, cancel: async () => OFFLINE.say };
 const myId = () => { try { return localStorage.getItem('eco-owner') ?? ''; } catch { return ''; } };
 const BUSY = ['outline', 'run'], OPEN = ['outline', 'review', 'run', 'fail'];
 const took = (t) => { const s = Math.max(0, (Date.now() - (t ?? Date.now())) / 1000); return s < 3600 ? mmss(s) + ' นาที' : Math.floor(s / 3600) + ' ชม. ' + Math.floor(s % 3600 / 60) + ' นาที'; };
@@ -806,10 +806,12 @@ class Component extends DCLogic {
     addEventListener('blur', this.bl = () => this.keys.clear());
     let t0 = performance.now(); const loop = (t) => { let dt = Math.min(3, (t - t0) / 1000); t0 = t; try { /* เบราว์เซอร์หน่วงภาพได้ แต่เวลาจริงต้องเดินเท่าเดิม: แบ่งเป็นก้าวสั้น ๆ กันเดินทะลุผนัง */ do { this.step(Math.min(0.1, dt)); dt -= 0.1; } while (dt > 0); this.draw(); } catch (e) { console.error(e); } this.raf = requestAnimationFrame(loop); }; this.raf = requestAnimationFrame(loop);
     this.ui = setInterval(() => !document.hidden && this.setState({ tick: this.state.tick + 1 }), 500);
-    addEventListener('eco-office', this.got = () => this.settle()); setTimeout(() => this.settle(), 0);
+    addEventListener('eco-office', this.got = () => this.settle()); addEventListener('eco-room', this.told = (e) => this.say(e.detail.room, e.detail.text, { ok: '#18181B', wait: '#E8890C', bad: '#D93036' }[e.detail.tone])); this.arrive(); setTimeout(() => this.settle(), 0);
     this.pull(); this.pt = setInterval(() => { if (!document.hidden) this.pull(); }, 20000);
   }
-  componentWillUnmount() { cancelAnimationFrame(this.raf); clearInterval(this.ui); clearInterval(this.pt); this.unsub?.(); this.ro?.disconnect(); removeEventListener('pointerup', this.up); removeEventListener('pointercancel', this.pc); removeEventListener('keydown', this.kd); removeEventListener('keyup', this.ku); removeEventListener('blur', this.bl); removeEventListener('eco-office', this.got); }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); clearInterval(this.ui); clearInterval(this.pt); this.unsub?.(); this.ro?.disconnect(); removeEventListener('pointerup', this.up); removeEventListener('pointercancel', this.pc); removeEventListener('keydown', this.kd); removeEventListener('keyup', this.ku); removeEventListener('blur', this.bl); removeEventListener('eco-office', this.got); removeEventListener('eco-room', this.told); }
+  // มาจาก Overview: เปิดห้องที่กด แท็บประชุม หรือใส่ Objective ที่พิมพ์ไว้แล้ว
+  arrive() { const g = arrived(this, 'office'); if (!g) return; const [k, ...x] = String(g.id).split(':'), t = x.join(':'); if (k === 'room' && this.roomBy(t)) { const ph = this.phase(t); this.setState({ panel: true, sel: '', tab: 'room', selRoom: t, file: '', rtab: ph === 'done' ? 'files' : 'brief' }); } else if (k === 'meet') this.setState({ panel: true, tab: 'meet' }); else if (k === 'obj' && !this.obj()) this.setState({ panel: true, tab: 'home', objText: t }); leftPage('office'); }
   // โหลดไม่สำเร็จต้องไม่ดูเหมือน "ไม่มีปัญหา"
   async pull() { const ws = Store.cur(); let probs = null, probErr = ''; try { const r = await fetch('/api/problems?ws=' + encodeURIComponent(ws), { cache: 'no-store' }), b = await r.json(); if (r.ok && Array.isArray(b)) probs = b; else probErr = b?.say ?? 'โหลดปัญหาไม่สำเร็จ'; } catch { probErr = 'ต่ออินเทอร์เน็ตไม่ได้ จึงยังตรวจปัญหาไม่ได้'; } if (ws === Store.cur()) this.setState(probs ? { probs, probErr: '' } : { probErr }); }
   map() { const o = office(); return o.maps.find((m) => m.id === o.cur) ?? o.maps[0]; }
@@ -848,25 +850,13 @@ class Component extends DCLogic {
   // รับผลที่มาถึงแล้วไปใส่ในงานที่รออยู่ เฉพาะ Workspace ที่เปิดอยู่ · งานเป็นของ Workspace สมาชิกทุกคนรับผลได้แม้คนสั่งปิดเครื่อง
   // รหัส คนสั่ง และเวลาใช้ค่าจาก server ทุกเครื่องจึงได้ข้อมูลเหมือนกัน ไม่ชนกันตอนซิงก์
   real(x) { const j = claude().job(x.rq); return j && (j.id !== x.rq || j.by !== x.by || j.at !== x.at) ? { rq: j.id, by: j.by, at: j.at, n: Number(j.id.split('-').pop()) || x.n } : null; }
+  // ห้องและแฟ้มรับผลที่ app/x/settle.ts (ทำงานทุกหน้า) · ที่นี่รับเฉพาะประชุม เพราะต้องเล่นบนแผนที่
   settle() {
-    for (const [rid, st] of Object.entries(this.obj()?.rooms ?? {})) { const j = BUSY.includes(st.phase) && st.rq && this.real(st); if (j) this.setRoom(rid, () => j); }
-    const mj = office().meet; if (mj?.status === 'ask' && mj.rq) { const j = this.real(mj); if (j) this.setMeet(mj.id, j); }
-    const ob = this.obj(), yay = (t) => dispatchEvent(new CustomEvent('eco-yay', { detail: { t } }));
-    for (const [rid, st] of Object.entries(ob?.rooms ?? {})) {
-      if (!BUSY.includes(st.phase) || !st.rq) continue; const run = st.phase === 'run', r = claude().take(run ? 'run' : 'brief', st.rq), nm = this.roomBy(rid)?.name ?? 'ห้องที่ถูกลบ'; if (!r) continue;
-      if (!r.ok) { this.setRoom(rid, () => ({ phase: st.outline ? 'review' : 'fail', rq: '', err: r.say })); this.say(nm, (run ? 'รันงานไม่สำเร็จ: ' : 'วางโครงไม่สำเร็จ: ') + r.say, '#D93036'); }
-      else if (run) { const c = this.keep(rid, r.id ?? st.rq, ob, r.data, r.end); this.setRoom(rid, () => ({ phase: 'done', rq: '', doneAt: r.end ?? st.at })); this.say(nm, 'เสร็จแล้ว · เก็บ ' + c + ' ไฟล์ในแฟ้ม', '#18181B'); yay('ห้อง ' + nm + ' ทำเสร็จแล้ว'); }
-      else { this.setRoom(rid, () => ({ phase: 'review', rq: '', outline: r.data })); this.say(nm, 'วางโครงเสร็จ · รอคุณมาคุยและอนุมัติ', '#E8890C'); }
-    }
-    for (const x of Store.get().late ?? []) { const r = claude().take('run', x.id); if (!r) continue; const nm = this.roomBy(x.room)?.name ?? 'ห้องที่ถูกลบ'; if (r.ok) this.keep(x.room, x.id, x, r.data, r.end); Store.set((v) => ({ late: v.late.filter((y) => y.id !== x.id) })); this.say(nm, r.ok ? 'งานของ Objective ก่อนหน้าเสร็จแล้ว เก็บในแฟ้ม' : 'งานของ Objective ก่อนหน้าไม่สำเร็จ: ' + r.say, r.ok ? '#18181B' : '#D93036'); }
+    claude().settle(); const mj = office().meet; if (mj?.status === 'ask' && mj.rq) { const j = this.real(mj); if (j) this.setMeet(mj.id, j); }
     const mt = office().meet; if (mt?.status === 'ask' && mt.rq) {
       const r = claude().take('meet', mt.rq); if (r) { const m = r.ok ? mapMeet(r.data, mt.reps) : null, ok = !!m?.turns.length; this.setMeet(mt.id, ok ? { ...m, status: 'decide', rq: '' } : { status: 'fail', rq: '', err: r.ok ? 'ที่ประชุมไม่ได้ข้อเสนอ ลองบอกหัวข้อให้ละเอียดขึ้น' : r.say }); if (ok) { this.play = { id: mt.id, n: 0 }; this.turnAt = 0; } }
     }
   }
-  // ไฟล์มาจากคำตอบของ Claude เท่านั้น · รหัสไฟล์ผูกกับคำขอ รับผลซ้ำก็ไม่เกิดไฟล์ซ้ำ
-  keep(rid, rq, ob, d, end) { const folder = 'Objective ' + ob.date + ' · ' + cutTo(ob.text, 40), at = end ?? Date.now(), list = [...(d.files ?? []).map((f) => ({ name: f.name, by: f.by, body: String(f.text ?? '') })), ...(d.summary ? [{ name: 'สรุปของห้อง', by: 'ทีม', body: d.summary }] : [])]; this.addFiles(rid, list.map((f, i) => ({ id: rq + '-' + i, folder, at, ...f }))); this.shelve(rid, rq, ob, d, at); return list.length; }
-  // เข้า Library เป็นผลงานหนึ่งชิ้น เปิด แก้เป็นรอบต่อไป และดาวน์โหลดได้ · รหัสผูกกับคำขอ ไม่เกิดซ้ำ
-  shelve(rid, rq, ob, d, at) { const nm = this.roomBy(rid)?.name ?? 'ห้องที่ถูกลบ', id = 'of-' + rq, body = (d.files ?? []).map((f) => ({ t: String(f.name ?? ''), p: String(f.text ?? ''), who: String(f.by ?? ''), ref: '' })); if (!body.length) return; Store.set((v) => v.assets.some((a) => a.id === id) ? {} : { assets: [{ id, kind: 'template', name: cutTo(ob.text + ' · ' + nm, 60), prompt: ob.text, parts: [], refs: [], outline: [], body, vers: [{ body, extra: [], refs: [], why: 'รอบแรก' }], cur: 0, ver: 1, gen: 1, client: '', folder: null, from: 'ออฟฟิศ', office: rq, ai: 'done', at }, ...v.assets] }); }
   setMeet(id, x) { setOffice((o) => o.meet?.id === id ? { meet: { ...o.meet, ...x } } : {}); }
   // ---- ทุกเฟรม ----
   step(dt) {
