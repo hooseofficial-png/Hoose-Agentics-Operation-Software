@@ -4,7 +4,7 @@ import { AG } from '../../../public/ghola/engine.js';
 import { norm, chunk, rowChunks, meta, SCOPES, type Agent } from './core.ts';
 
 export class Err extends Error { status: number; code: string; constructor(status: number, code: string, say: string) { super(say); this.status = status; this.code = code; } }
-export type User = { id: string; email: string; name: string; plan: string; workspace?: string };
+export type User = { id: string; email: string; name: string; plan: string };
 export type Pool = pg.Pool;
 export type Row = [string, string, 0 | 1];
 

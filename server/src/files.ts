@@ -1,6 +1,6 @@
 // ไฟล์จริงของ Workspace: ตรวจชนิดจากเนื้อไฟล์ เข้ารหัสก่อนเก็บ และส่งให้ Claude อ่านได้เฉพาะคนใน Workspace นั้น
 import { sealBytes, openBytes } from '../../lib/seal.ts';
-import { Err, spaceOf, type Q } from './space.ts';
+import { Err, spaceOf, type Q, type Space } from './space.ts';
 import type { File as AiFile } from './brain.ts';
 export const MAX = 4 * 1024 * 1024, QUOTA = 100 * 1024 * 1024, COUNT = 300, AI_MAX = 12 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -35,17 +35,17 @@ export async function putFile(db: Q, me: string, ws: unknown, name: unknown, raw
 export async function listFiles(db: Q, me: string, ws: unknown) { const s = await spaceOf(db, me, ws); return (await db.query(`select ${COLS} from eco_files where account_id = $1 and space_id = $2 order by created_at desc`, [s.owner, s.space])).rows; }
 export async function getFile(db: Q, me: string, fid: unknown) {
   const r = (await db.query(`select f.* from eco_files f where f.id = $2 and ${CAN}`, [me, id(fid)])).rows[0]; if (!r) throw new Err(404, 'not_found', 'ไม่พบไฟล์นี้');
-  return { id: r.id, name: r.name, kind: r.kind as 'pdf' | 'text', size: r.size, body: openBytes(r.body, r.account_id) };
+  return { id: r.id, owner: r.account_id as string, space: r.space_id as string, name: r.name, kind: r.kind as 'pdf' | 'text', size: r.size, body: openBytes(r.body, r.account_id) };
 }
 export async function delFile(db: Q, me: string, fid: unknown) { const r = (await db.query(`delete from eco_files f where f.id = $2 and ${CAN} returning f.id`, [me, id(fid)])).rows[0]; if (!r) throw new Err(404, 'not_found', 'ไม่พบไฟล์นี้'); return { ok: true, id: r.id }; }
 
 // แหล่งอ้างอิงที่ส่งให้ Claude: { ref, id } = ไฟล์ที่เก็บไว้ · { ref, name, text } = โน้ตหรือข้อความในหน้าจอ
-export async function forAi(db: Q, me: string, list: unknown): Promise<AiFile[]> {
+export async function forAi(db: Q, me: string, list: unknown, at?: Space): Promise<AiFile[]> {
   if (list === undefined || list === null) return []; if (!Array.isArray(list)) throw new Err(400, 'files', 'รายการไฟล์ไม่ถูกต้อง'); if (list.length > 10) throw new Err(413, 'files', 'อ่านได้ครั้งละไม่เกิน 10 ไฟล์');
   let size = 0; const out: AiFile[] = [];
   for (const [i, x] of list.entries()) {
     const ref = Number.isInteger(x?.ref) && x.ref > 0 && x.ref < 100 ? x.ref : i + 1;
-    if (x?.id) { const f = await getFile(db, me, x.id); size += f.size; out.push(f.kind === 'pdf' ? { ref, name: f.name, pdf: f.body.toString('base64') } : { ref, name: f.name, text: f.body.toString('utf8') }); }
+    if (x?.id) { const f = await getFile(db, me, x.id); if (at && (f.owner !== at.owner || f.space !== at.space)) throw new Err(404, 'not_found', 'ไฟล์นี้ไม่ได้อยู่ใน Workspace ที่สั่งงาน'); size += f.size; out.push(f.kind === 'pdf' ? { ref, name: f.name, pdf: f.body.toString('base64') } : { ref, name: f.name, text: f.body.toString('utf8') }); }
     else { const text = typeof x?.text === 'string' ? x.text.trim() : ''; if (!text) throw new Err(400, 'files', 'มีแหล่งอ้างอิงที่ไม่มีเนื้อหา'); size += Buffer.byteLength(text); out.push({ ref, name: String(x.name ?? 'โน้ต').slice(0, 120), text }); }
     if (size > AI_MAX) throw new Err(413, 'files', 'ไฟล์รวมกันใหญ่เกินไป ลองเลือกน้อยลง');
   }

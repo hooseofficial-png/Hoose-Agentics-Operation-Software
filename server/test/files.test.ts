@@ -11,7 +11,7 @@ import { sid } from '../src/space.ts';
 // Postgres จริง (ฐานแยกของไฟล์นี้) · ไม่มีการเรียก Claude ในไฟล์นี้
 process.env.TOKEN_KEY = 'test-only-key-'.repeat(4);
 const base = process.env.TEST_DATABASE_URL ?? '', name = 'files_test_' + process.pid; let root: pg.Pool, db: pg.Pool;
-const person = async (plan = 'plus', credits = 1000) => { const id = randomUUID(); await db.query('insert into eco_accounts (id, plan, credits_left) values ($1,$2,$3)', [id, plan, credits]); await db.query("insert into eco_users (id, email, name, pass_hash) values ($1,$2,'ทดสอบ','x')", [id, id + '@t.co']); return id; };
+const person = async (plan = 'plus', credits = 1000) => { const id = randomUUID(); await db.query('insert into eco_accounts (id, plan, credits_left) values ($1,$2,$3)', [id, plan, credits]); await db.query("insert into eco_users (id, email, name, pass_hash) values ($1,$2,'ทดสอบ','x')", [id, id + '@t.co']); await db.query('insert into eco_app_state (account_id, data) values ($1,$2) on conflict do nothing', [id, JSON.stringify({ cur: 'w1', list: [{ id: 'w1', name: 'หนึ่ง' }, { id: 'w2', name: 'สอง' }], spaces: { w1: {}, w2: {} } })]); return id; };
 const join = async (owner: string, space: string, member: string) => { await db.query('insert into eco_party_members (owner_id, space_id, member_id) values ($1,$2,$3)', [owner, space, member]); return sid(owner, space); };
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n'), bad = (status: number, code?: string) => (e: any) => e.status === status && (!code || e.code === code);
 
@@ -19,7 +19,7 @@ before(async () => {
   assert.match(base, /localhost|127\.0\.0\.1/, 'ทดสอบกับฐานข้อมูลในเครื่องเท่านั้น'); root = new pg.Pool({ connectionString: base }); await root.query('create database ' + name);
   const u = new URL(base); u.pathname = '/' + name; db = new pg.Pool({ connectionString: u.toString() });
   // 010 รันสองครั้ง: ต้องรันซ้ำได้
-  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard', '010_files_guard', '011_auth']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
+  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard', '010_files_guard', '011_auth', '014_workspace_map']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
 });
 after(async () => { await db.end(); await root.query('drop database ' + name); await root.end(); });
 
@@ -74,7 +74,7 @@ test('Passcode: กดพร้อมกัน 40 ครั้ง เดาไ�
   await db.query("update eco_guard_pins set locked_until = now() - interval '1 second' where owner_id = $1", [u]); assert.equal((await go('0123')).ok, true); assert.equal((await db.query('select fails from eco_guard_pins where owner_id = $1', [u])).rows[0].fails, 0);
 });
 test('Passcode: รหัสเดิมจากเบราว์เซอร์ใช้ต่อได้ แล้วเปลี่ยนเป็น scrypt', async () => {
-  const u = await person(), hash = createHash('sha256').update('hoose:hoose:3570').digest('hex'); await db.query('insert into eco_app_state (account_id, data) values ($1, $2)', [u, JSON.stringify({ spaces: { hoose: { lock: { hash, entry: true, at: 1 } } } })]);
+  const u = await person(), hash = createHash('sha256').update('hoose:hoose:3570').digest('hex'); await db.query('update eco_app_state set data = $2 where account_id = $1', [u, JSON.stringify({ list: [{ id: 'hoose', name: 'x' }], spaces: { hoose: { lock: { hash, entry: true, at: 1 } } } })]);
   assert.deepEqual(await guardState(db, u, 'hoose'), { set: true, entry: true, wait: 0 }); await assert.rejects(guardDo(db, u, { ws: 'hoose', do: 'check', pin: '1234' }, false), bad(403)); assert.equal((await guardDo(db, u, { ws: 'hoose', do: 'check', pin: '3570' }, false)).ok, true);
   assert.match((await db.query('select hash from eco_guard_pins where owner_id = $1', [u])).rows[0].hash, /^scrypt\$/); assert.equal((await guardDo(db, u, { ws: 'hoose', do: 'check', pin: '3570' }, false)).ok, true);
   assert.equal((await db.query("select data->'spaces'->'hoose'->'lock' ? 'hash' as h from eco_app_state where account_id = $1", [u])).rows[0].h, false);
