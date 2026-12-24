@@ -59,6 +59,13 @@ test('Q-03: ค่า owner เก่าที่ค้างในฐานใ�
   const id = await mk(); await verified(db, id); await db.query("update eco_accounts set plan = 'owner' where id = $1", [id]);
   assert.equal(await planOf(db, id, OWNER), 'free'); assert.equal((await overview(db)).recent.find((u: any) => u.plan === 'owner'), undefined); assert.equal((await acct(id)).plan, 'owner');
 });
+test('Q-03: ถอยด้วยการล้างรายชื่อ ไม่มีใครได้สิทธิ์เพิ่ม และข้อมูลในฐานไม่เปลี่ยน', async () => {
+  const [old, next, member] = [await mk('was-owner@t.co'), await mk('new-owner@t.co'), await mk('member@t.co')];
+  for (const id of [old, next, member]) await verified(db, id);
+  await db.query("update eco_accounts set plan = 'owner' where id = $1", [old]);
+  const rows = async () => Promise.all([old, next, member].map(acct)), of = async (raw: string) => Promise.all([old, next, member].map((id) => planOf(db, id, raw))), was = await rows();
+  assert.deepEqual(await of('new-owner@t.co'), ['free', 'owner', 'free']); assert.deepEqual(await of(''), ['free', 'free', 'free']); assert.deepEqual(await rows(), was);
+});
 test('ปิดรับสมัคร โควตาต่อวัน และอีเมลซ้ำ', async () => {
   await saveSettings(db, { open: false }); await assert.rejects(mk(), err(403, 'closed')); await assert.rejects(googleUser(db, { email: 'new@g.co', name: 'n' }), err(403, 'closed')); await saveSettings(db, { open: true });
   const n = (await overview(db)).counts.today; await saveSettings(db, { cap: n + 2 }); const r = await Promise.allSettled(Array.from({ length: 6 }, () => mk())); assert.equal(r.filter((x) => x.status === 'fulfilled').length, 2); assert.ok(r.filter((x) => x.status === 'rejected').every((x: any) => x.reason.code === 'day_cap'));
