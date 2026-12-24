@@ -10,6 +10,7 @@ import { forAi } from '@/server/src/files';
 import { spaceOf, spaceOr, canEdit } from '@/server/src/space';
 import { assetOf, keep, recall, claim, unclaim, slotOf } from '@/server/src/outcomes';
 import { closeStale } from '@/server/src/batch';
+import { splitWork } from '@/server/src/split';
 import { SAY, sorry } from '@/lib/aierr';
 // งานที่หน้าแอปสั่งได้เพิ่มจากรายการคำสั่ง: แก้ผลงาน และงานที่อ่านไฟล์จริง
 const MORE = ['fix', 'refine', 'deliver_ref', 'train', 'client_sum'], READS = ['deliver_ref', 'train', 'client_sum'];
@@ -27,10 +28,10 @@ export const POST = (req: Request) => run(async () => {
   const keys: string[] = Array.isArray(b.pool) ? b.pool.filter((k: unknown) => typeof k === 'string').slice(0, 12) : [];
   const clientIds: string[] = Array.isArray(b.clients) ? b.clients.filter((k: unknown) => typeof k === 'string').slice(0, 5) : [];
   const clients = clientIds.length ? await all('select name from eco_clients where workspace_id = $1 and id = any($2::uuid[])', [at.id, clientIds]) : [];
-  const proto = b.proto && typeof b.proto === 'object' ? b.proto : null;
-  const context = proto ? { workspace: at.name, ...proto } : { workspace: at.name, agents: AGENTS.filter((a) => keys.includes(a.key)).map(({ key, name, role, duty }) => ({ key, name, role, duty })), clients: clients.map((c) => c.name) };
+  const proto = b.proto && typeof b.proto === 'object' ? b.proto : null, split = action === 'fix' ? splitWork(proto?.work) : null;
+  const context = proto ? { workspace: at.name, ...proto, ...(split ? { work: split.work } : {}) } : { workspace: at.name, agents: AGENTS.filter((a) => keys.includes(a.key)).map(({ key, name, role, duty }) => ({ key, name, role, duty })), clients: clients.map((c) => c.name) };
   await claim(db, at, u.id, slot, u.id + ':' + rid);
-  const r: any = await think(db, process.env as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: at.id, action: action as Exclude<Action, 'pilot'>, text, context, files });
+  const r: any = await think(db, process.env as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: at.id, action: action as Exclude<Action, 'pilot'>, text, context, files, after: split?.back });
   // ผลงานเก็บถาวรก่อนตอบ · เก็บไม่ได้ไม่ทำให้คนเสียผลงานที่จ่ายไปแล้ว (คำตอบยังอยู่ใน eco_ai_calls และหน้าจอ) จึงบอกกลับไปว่ายังไม่ได้เก็บ
   if (r.ok && asset) { const save = () => keep(db, { at, me: u.id, request: u.id + ':' + rid, action, asset, data: r.data, work: proto?.work }); r.kept = await save().catch(save).catch((e) => { console.error('[outcome]', e.message); return null; }) !== null; }
   if (!r.ok) await unclaim(db, u.id + ':' + rid);
