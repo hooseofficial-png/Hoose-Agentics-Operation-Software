@@ -114,6 +114,7 @@ test('A-02: เทรนและสรุปลูกค้าชิ้นเ�
 });
 test('A-02: ชื่อที่ใช้จองของแต่ละงาน และรหัสผิดรูปได้ 400', () => {
   assert.equal(slotOf('train', 'x1'), 'data:x1'); assert.equal(slotOf('client_sum', 'x1'), 'folder:x1'); assert.equal(slotOf('fix', 'x1'), 'x1'); assert.equal(slotOf('agent', 'x1'), 'x1'); assert.equal(slotOf('deliver', 'x1', asset('x1')), 'x1');
-  assert.equal(slotOf('ask', 'x1'), null); assert.equal(slotOf('deliver', 'x1'), null); assert.equal(slotOf('train', undefined), null, 'หน้าที่เปิดค้างจากรุ่นก่อนไม่ส่งรหัสมา');
+  assert.equal(slotOf('ask', 'x1'), null); assert.equal(slotOf('deliver', 'x1'), null); assert.equal(slotOf('fix', undefined), null);
+  for (const a of ['train', 'client_sum']) for (const x of [undefined, null]) assert.throws(() => slotOf(a, x), bad(400, 'reload'), 'หน้ารุ่นเก่าต้องโหลดใหม่ก่อน ไม่งั้นข้ามการจอง');
   for (const x of ['a b', '', 'x'.repeat(61), 5, {}]) assert.throws(() => slotOf('train', x), bad(400, 'item'));
 });

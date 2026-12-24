@@ -67,8 +67,9 @@ export async function recall(db: Q, request: string) {
 }
 // งานที่ผูกกับของชิ้นหนึ่ง → ชื่อที่ใช้จอง · ข้อมูลเทรนและโฟลเดอร์ลูกค้ามี : นำหน้า จึงไม่มีทางชนกับรหัสผลงาน · งานที่ไม่ต้องจองได้ null
 export function slotOf(action: string, item: unknown, asset: Asset | null = null): string | null {
-  if (item === undefined || item === null) return null;
   const kind = action === 'train' ? 'data:' : action === 'client_sum' ? 'folder:' : '';
+  // เทรนและสรุปต้องจองได้เสมอ · แท็บรุ่นเก่าไม่ส่งรหัสมา ปล่อยผ่านจะเสีย credits ซ้ำได้ จึงให้โหลดใหม่ก่อน
+  if (item === undefined || item === null) { if (kind) throw new Err(400, 'reload', 'หน้านี้เป็นรุ่นเก่า โหลดหน้าใหม่แล้วสั่งอีกครั้ง · ครั้งนี้ไม่หัก credits'); return null; }
   if (kind) { if (typeof item !== 'string' || !/^[\w-]{1,60}$/.test(item)) throw new Err(400, 'item', 'รหัสข้อมูลไม่ถูกต้อง'); return kind + item; }
   return asset || ['fix', 'refine', 'agent'].includes(action) ? aid(item) : null;
 }
