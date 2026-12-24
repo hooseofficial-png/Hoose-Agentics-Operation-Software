@@ -139,6 +139,7 @@ asset = { id, kind: deck|contract|scope|template|flow|agent, name, prompt, parts
 npm install
 npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
+TEST_DATABASE_URL=... npm run e2e   # หลัง build · ยิง API กับ server จริง (server/e2e) · ล้าง schema เช่นกัน
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
 migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` `012` (หลัง `007`) `014` `015` (หลัง `012` และ `014`) `016` (หลัง `015`) `017` (หลัง `016`) `018` (หลัง `017`) `019` (หลัง `001`) `020` (หลัง `005`) `021` (หลัง `006`) `022` `023` (หลัง `020`) `024` (หลัง `004` `005` `014`) และ `025` (หลัง `003`) · ต้องลงก่อน deploy โค้ด (013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
