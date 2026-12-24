@@ -1,45 +1,53 @@
 'use client';
 import '../globals.css';
 import { useEffect, useState } from 'react';
-import { AuthCard, post } from '../components/AuthCard';
+import { post } from '../components/AuthCard';
+import { Shell } from '../components/Quark';
+import { useSwap } from '../components/useSwap';
+
 type Mode = 'in' | 'up' | 'forgot';
-const ERR: Record<string, string> = { google_off: 'เข้าด้วย Google ยังไม่เปิดใช้', google_cancel: 'ยกเลิกการเข้าด้วย Google', google_email: 'บัญชี Google นี้ยังไม่ยืนยันอีเมล', google_state: 'คำขอหมดอายุ ลองกดใหม่อีกครั้ง', google_closed: 'ตอนนี้ปิดรับสมัครชั่วคราว', google_day_cap: 'วันนี้มีคนสมัครเต็มแล้ว ลองใหม่พรุ่งนี้' };
-const MSG: Record<string, string> = { guard: 'เข้าสู่ระบบอีกครั้งเพื่อยืนยันตัวตน แล้วระบบจะรีเซ็ต Passcode ยามให้', reset: 'ตั้งรหัสใหม่แล้ว · เข้าสู่ระบบด้วยรหัสใหม่ได้เลย' };
+const ERR: Record<string, string> = { google_off: 'ยังไม่เปิดเข้าสู่ระบบด้วย Google', google_cancel: 'ยกเลิกการเข้าสู่ระบบด้วย Google', google_state: 'หมดเวลา ลองกดปุ่ม Google อีกครั้ง', google_email: 'บัญชี Google นี้ยังไม่ยืนยันอีเมล', google_closed: 'ตอนนี้ปิดรับสมัครชั่วคราว', google_day_cap: 'วันนี้มีคนสมัครเต็มแล้ว ลองใหม่พรุ่งนี้' };
+const MSG: Record<string, string> = { guard: 'เข้าสู่ระบบอีกครั้งเพื่อรีเซ็ตรหัสยาม', reset: 'ตั้งรหัสผ่านใหม่แล้ว เข้าสู่ระบบด้วยรหัสใหม่' };
+const HEAD: Record<Mode, [string, string]> = { in: ['เข้าสู่ระบบ', 'กลับไปทำงานต่อกับทีม Agents ของคุณ'], up: ['สมัครใช้ Quark', 'ยืนยันอีเมลแล้วรับ 100 credits ฟรี'], forgot: ['ลืมรหัสผ่าน', 'ใส่อีเมลที่สมัครไว้ เราจะส่งลิงก์ตั้งรหัสใหม่ให้'] };
+
 export default function Login() {
-  const [mode, setMode] = useState<Mode>('in'), [email, setEmail] = useState(''), [name, setName] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState(''), [ok, setOk] = useState(''), [busy, setBusy] = useState(false);
-  const [can, setCan] = useState<{ signup: boolean; google: boolean; mail: boolean } | null>(null);
+  const swap = useSwap<Mode>('in'), mode = swap.at;
+  const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [show, setShow] = useState(false), [err, setErr] = useState(''), [sent, setSent] = useState(false), [busy, setBusy] = useState(false), [out, setOut] = useState(false);
+  const [opts, setOpts] = useState<{ signup: boolean; google: boolean; mail: boolean } | null>(null), [msg, setMsg] = useState('');
   useEffect(() => {
-    const q = new URLSearchParams(location.search), e = q.get('err'), m = q.get('msg'); if (e) setErr(ERR[e] ?? 'เข้าด้วย Google ไม่สำเร็จ ลองใหม่'); if (m && MSG[m]) setOk(MSG[m]);
-    fetch('/api/auth/options', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).then(setCan, () => {});
+    const q = new URLSearchParams(location.search), e = q.get('err');
+    fetch('/api/auth/options').then((r) => r.json()).then(setOpts, () => setOpts({ signup: true, google: false, mail: false }));
+    if (e) setErr(ERR[e] ?? 'เข้าสู่ระบบด้วย Google ไม่สำเร็จ ลองใหม่');
+    setMsg(MSG[q.get('msg') ?? ''] ?? '');
   }, []);
-  const go = (m: Mode) => { setMode(m); setErr(''); setOk(''); };
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr(''); setOk(''); setBusy(true);
-    const r = mode === 'forgot' ? await post('/api/auth/forgot', { email }) : mode === 'in' ? await post('/api/auth/login', { email, password: pw }) : await post('/api/auth/signup', { email, name, password: pw });
-    if (r.ok && mode !== 'forgot') { location.href = '/'; return; } setBusy(false); r.ok ? setOk(r.b.say) : setErr(r.b.say);
+  const to = (m: Mode, d: 'next' | 'back' = 'next') => { setErr(''); setMsg(''); setSent(false); setShow(false); swap.go(m, d); };
+  const enter = () => { setOut(true); setTimeout(() => { location.href = '/'; }, 220); };
+  const submit = async (ev: React.FormEvent) => {
+    ev.preventDefault(); setErr(''); setBusy(true);
+    const r = await post(mode === 'in' ? '/api/auth/login' : mode === 'up' ? '/api/auth/signup' : '/api/auth/forgot', mode === 'forgot' ? { email } : { email, password: pw });
+    if (r.ok && mode !== 'forgot') { enter(); return; }
+    setBusy(false); if (r.ok) setSent(true); else setErr(r.b.say);
   };
-  const closed = mode === 'up' && can?.signup === false, noMail = mode === 'forgot' && can?.mail === false;
-  const link: React.CSSProperties = { all: 'unset', cursor: 'pointer', color: '#6E56CF', fontSize: 13 };
-  // กดเพื่ออ่าน เปิดแท็บใหม่ ไม่แย่งความสนใจจากฟอร์ม
-  const quiet = { color: 'inherit', textDecoration: 'underline', textUnderlineOffset: 3 }, legal = <><a href="/terms" target="_blank" style={quiet}>Terms of Service</a> · <a href="/privacy" target="_blank" style={quiet}>นโยบายความเป็นส่วนตัว</a></>;
-  return (<AuthCard sub="Agentics ทำงานร่วมกัน คุณเป็นคนควบคุม">
-    {can?.google && mode !== 'forgot' && !closed && <>
-      <a href="/api/auth/google" style={{ minHeight: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, border: '1px solid #DADCE0', borderRadius: 999, background: '#fff', color: '#18181B', fontWeight: 500, textDecoration: 'none' }}><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>{mode === 'up' ? 'สมัครด้วย Google' : 'เข้าสู่ระบบด้วย Google'}</a>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#6F727A', fontSize: 12 }}><span style={{ flex: 1, height: 1, background: '#ECECF0' }} />หรือใช้อีเมล<span style={{ flex: 1, height: 1, background: '#ECECF0' }} /></div></>}
-    {mode === 'forgot' ? <h1 style={{ fontSize: 17, margin: 0 }}>ลืมรหัสผ่าน</h1>
-      : <nav className="tabs" aria-label="เข้าสู่ระบบหรือสมัคร">{([['in', 'เข้าสู่ระบบ'], ['up', 'สมัครใหม่']] as const).map(([m, t]) => <a key={m} href="#" aria-current={mode === m ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(m); }} style={{ flex: 1, textAlign: 'center' }}>{t}</a>)}</nav>}
-    {closed ? <p role="status" style={{ margin: '4px 0' }}>ตอนนี้ปิดรับสมัครชั่วคราว · ถ้ามีบัญชีแล้ว เข้าสู่ระบบได้ตามปกติ</p>
-      : noMail ? <p role="status" style={{ margin: '4px 0' }}>ระบบส่งอีเมลยังไม่เปิด จึงยังตั้งรหัสใหม่ไม่ได้{can?.google ? ' · ถ้าใช้ Gmail เข้าด้วย Google ได้เลย' : ''}</p>
-        : <form onSubmit={send} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {mode === 'forgot' && <p className="mut" style={{ margin: 0 }}>ใส่อีเมลที่สมัครไว้ เราจะส่งลิงก์ตั้งรหัสใหม่ให้</p>}
-          {mode === 'up' && <label>ชื่อที่ทีมเห็น<input className="inp" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" maxLength={60} /></label>}
-          <label>อีเมล<input className="inp" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></label>
-          {mode !== 'forgot' && <label>รหัสผ่าน<input className="inp" type="password" required minLength={8} maxLength={200} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} /></label>}
-          {err && <span role="alert" className="err">{err}</span>}{ok && <span role="status" className="okc">{ok}</span>}
-          <button className="btn" disabled={busy} style={{ minHeight: 46 }}>{busy ? 'กำลังส่ง…' : mode === 'in' ? 'เข้าสู่ระบบ' : mode === 'up' ? 'สมัคร' : 'ส่งลิงก์ให้ฉัน'}</button>
-          {mode === 'up' && <p className="mut" style={{ margin: 0, fontSize: 12 }}>ยืนยันอีเมลแล้วรับ 100 credits ฟรี · สมัครแล้วถือว่ายอมรับ {legal}</p>}
-        </form>}
-    {mode === 'in' && <button type="button" style={link} onClick={() => go('forgot')}>ลืมรหัสผ่าน</button>}{mode === 'forgot' && <button type="button" style={link} onClick={() => go('in')}>กลับไปเข้าสู่ระบบ</button>}
-    {mode !== 'up' && <p className="mut" style={{ margin: 0, fontSize: 12 }}>{legal}</p>}
-  </AuthCard>);
+  const closed = mode === 'up' && opts?.signup === false, noMail = mode === 'forgot' && opts?.mail === false;
+  return (<Shell out={out}>
+    <form {...swap.form} onSubmit={submit}>
+      <div><h1>{HEAD[mode][0]}</h1><p className="qk-sub">{HEAD[mode][1]}</p></div>
+      {msg && <p role="status" className="qk-note">{msg}</p>}
+      {closed ? <p role="status" className="qk-note">ตอนนี้ปิดรับสมัครชั่วคราว บัญชีที่มีอยู่ยังเข้าใช้ได้ตามปกติ</p>
+        : noMail ? <p role="status" className="qk-note">ระบบส่งอีเมลยังไม่เปิด{opts?.google ? ' เข้าด้วย Google ได้ถ้าใช้อีเมลเดียวกัน' : ''}</p> : <>
+          {mode !== 'forgot' && opts?.google && <><a className="qk-google" href="/api/auth/google"><svg width="17" height="17" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z" /><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z" /><path fill="#FBBC05" d="M10.5 28.6a14.5 14.5 0 0 1 0-9.2l-7.9-6.2a24 24 0 0 0 0 21.6l7.9-6.2z" /><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.5 42.6 14.6 48 24 48z" /></svg>{mode === 'up' ? 'สมัครด้วย Google' : 'เข้าสู่ระบบด้วย Google'}</a><div className="qk-or">หรือใช้อีเมล</div></>}
+          <label>อีเมล<input className="qk-i" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@company.com" autoFocus /></label>
+          {mode !== 'forgot' && <label>รหัสผ่าน<span className="qk-pw"><input className="qk-i" type={show ? 'text' : 'password'} required minLength={8} maxLength={200} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={mode === 'up' ? 'new-password' : 'current-password'} placeholder={mode === 'up' ? 'อย่างน้อย 8 ตัวอักษร' : ''} /><button type="button" onClick={() => setShow(!show)} aria-pressed={show}>{show ? 'ซ่อน' : 'แสดง'}</button></span></label>}
+        </>}
+      {mode === 'in' && <button type="button" className="qk-link" onClick={() => to('forgot')}>ลืมรหัสผ่าน</button>}
+      {err && <span role="alert" className="err">{err}</span>}
+      {sent && <p role="status" className="qk-note">ถ้าอีเมลนี้มีบัญชีอยู่ ลิงก์จะไปถึงในไม่กี่นาที ใช้ได้ 30 นาที</p>}
+      {!closed && !noMail && <button className="qk-main qk-wide" disabled={busy}>{busy ? 'กำลังทำ…' : mode === 'in' ? 'เข้าสู่ระบบ' : mode === 'up' ? 'สมัคร' : 'ส่งลิงก์ให้ฉัน'}</button>}
+      {mode === 'up' && !closed && <p className="qk-fine">สมัครแล้วถือว่ายอมรับ <a href="/terms" target="_blank">Terms of Service</a> และ <a href="/privacy" target="_blank">นโยบายความเป็นส่วนตัว</a></p>}
+      {mode === 'in' && <p className="qk-swap">ยังไม่มีบัญชี <button type="button" className="qk-link" onClick={() => to('up')}>สมัครใช้ Quark</button></p>}
+      {mode === 'up' && <p className="qk-swap">มีบัญชีแล้ว <button type="button" className="qk-link" onClick={() => to('in', 'back')}>เข้าสู่ระบบ</button></p>}
+      {mode === 'forgot' && <p className="qk-swap"><button type="button" className="qk-link" onClick={() => to('in', 'back')}>กลับไปเข้าสู่ระบบ</button></p>}
+      {mode === 'in' && <p className="qk-swap qk-fine"><a href="/terms" target="_blank">Terms of Service</a> · <a href="/privacy" target="_blank">ความเป็นส่วนตัว</a></p>}
+    </form>
+  </Shell>);
 }
