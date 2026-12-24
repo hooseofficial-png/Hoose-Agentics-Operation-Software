@@ -17,8 +17,6 @@ const hosted = async (db: Q, me: string, light = false) => (await db.query('sele
 const clean = (d: any) => ({ cur: d?.cur, list: Array.isArray(d?.list) ? d.list as Item[] : [], spaces: obj(d?.spaces) ? d.spaces as Obj : {} });
 
 // ทุกอย่างที่บัญชีนี้เห็น · Workspace ที่มีสมาชิกใช้ชุดกลางเสมอ
-// คำตอบที่มียอดส่วนตัวของคนถาม (priv) ไม่ลงชุดกลางที่สมาชิกอ่านได้
-const open = (d: any) => d?.chat?.msgs?.some?.((m: any) => m?.priv) ? { ...d, chat: { ...d.chat, msgs: d.chat.msgs.filter((m: any) => !m?.priv) } } : d;
 export async function loadState(db: Q, me: string) {
   const r = (await db.query('select data, vers from eco_app_state where account_id = $1', [me])).rows[0], host = await hosted(db, me), shared = (await joined(db, me)).filter((m) => m.data).map((m) => ({ id: sid(m.owner_id, m.space_id), name: m.name || 'Workspace ร่วม', owner: m.owner_name, data: m.data, ver: m.ver }));
   if (!r) return { data: null, vers: {} as Record<string, number>, shared };
@@ -75,7 +73,6 @@ export async function saveState(pool: Pool, me: string, b: Save) {
   // ชุดกลางของ Workspace ร่วม: เทียบรุ่นและเขียนในคำสั่งเดียว
   async function shared(c: PoolClient, owner: string, space: string, x: { base: number; data: any }, id: string, look = false) {
     const cur = (await c.query('select data, ver from eco_shared_space where owner_id = $1 and space_id = $2', [owner, space])).rows[0]; if (!cur) { conflicts.push({ id, ver: 0, gone: true }); return false; }
-    x = { ...x, data: open(x.data) };
     if (same(cur.data, x.data)) { vers[id] = cur.ver; return false; }
     // สิทธิ์ดูอย่างเดียว: ไม่เขียน ส่งของจริงกลับไปแทน
     if (look) { conflicts.push({ id, ver: cur.ver, data: cur.data, view: true }); return false; }
@@ -101,7 +98,7 @@ export async function joinSpace(pool: Pool, me: string, code: string) {
     const o = (await c.query("select data->'spaces'->$2 as d, coalesce((vers->>$2)::int, 1) as ver from eco_app_state where account_id = $1", [p.owner_id, p.space_id])).rows[0]; if (!o?.d) throw new Err(404, 'not_found', 'Workspace นี้ไม่มีแล้ว');
     const alone = !(await c.query('select 1 from eco_party_members where owner_id = $1 and space_id = $2', [p.owner_id, p.space_id])).rowCount;
     // ยังไม่มีสมาชิก: ชุดของเจ้าของคือของล่าสุด · มีสมาชิกแล้ว: ห้ามแตะชุดกลาง
-    if (alone) await c.query('insert into eco_shared_space (owner_id, space_id, data, ver, updated_by) values ($1,$2,$3,$4,$1) on conflict (owner_id, space_id) do update set data = excluded.data, ver = greatest(eco_shared_space.ver, excluded.ver) + 1, updated_at = now()', [p.owner_id, p.space_id, JSON.stringify(open(o.d)), o.ver]);
+    if (alone) await c.query('insert into eco_shared_space (owner_id, space_id, data, ver, updated_by) values ($1,$2,$3,$4,$1) on conflict (owner_id, space_id) do update set data = excluded.data, ver = greatest(eco_shared_space.ver, excluded.ver) + 1, updated_at = now()', [p.owner_id, p.space_id, JSON.stringify(o.d), o.ver]);
     await c.query('insert into eco_party_members (owner_id, space_id, member_id, role) values ($1,$2,$3,$4) on conflict do nothing', [p.owner_id, p.space_id, me, p.role]); const id = sid(p.owner_id, p.space_id);
     await c.query(`insert into eco_app_state (account_id, data) values ($1, jsonb_build_object('cur', $2::text, 'list', '[]'::jsonb, 'spaces', '{}'::jsonb)) on conflict (account_id) do update set data = jsonb_set(eco_app_state.data, '{cur}', to_jsonb($2::text))`, [me, id]);
     await c.query('commit'); return { id, name: p.name as string };

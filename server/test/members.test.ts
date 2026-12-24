@@ -53,14 +53,3 @@ test('ออฟฟิศ: Agent จาก GHOLA ตอบไม่ได้ = �
   const b = { ws: 'w1', requestId: 'room-zz-1', objective: 'ขายให้ได้ 10 เจ้า', room: { name: 'ขาย' }, agents: [{ key: 'a:1', name: 'นักวิเคราะห์', link: k.id }], outline: { steps: ['หาลูกค้า'], assign: [{ key: 'a:1', task: 'วิเคราะห์ตลาด' }] } };
   await assert.rejects(start(db as any, env, a, b), bad(502, 'agent')); assert.match(hits[0].body, /วิเคราะห์ตลาด/); assert.equal((await db.query("select 1 from eco_office_jobs where job_key = 'room-zz-1'")).rowCount, 0); assert.equal((await db.query('select credits_left from eco_accounts where id = $1', [a])).rows[0].credits_left, 1000);
 });
-
-test('คำตอบที่มียอดส่วนตัวไม่ตามไปถึงสมาชิก ทั้งของเดิมและที่มาถึงหลังเชิญ', async () => {
-  const a = await person('เจ้าของ'), b = await person('สมาชิก'); await newSpace(db, a, 'w1', 'ทีมเรา', 'ทีม');
-  const chat = (...t: string[]) => ({ chat: { open: true, msgs: t.map((x) => ({ me: false, text: x, ...(x.startsWith('ลับ') ? { priv: true } : {}) })) } });
-  const mine = (await loadState(db, a)).vers.w1; await saveState(db, a, { spaces: { w1: { base: mine, data: chat('สวัสดี', 'ลับ 1') } } });
-  const code = (await setLink(db, a, { ws: 'w1', role: 'edit' })).link!.code; await joinSpace(db, b, code);
-  const texts = async () => (await loadState(db, b)).shared[0].data.chat.msgs.map((m: any) => m.text);
-  assert.deepEqual(await texts(), ['สวัสดี']);
-  const v = (await loadState(db, a)).vers.w1; await saveState(db, a, { spaces: { w1: { base: v, data: chat('สวัสดี', 'ใหม่', 'ลับ 2') } } });
-  assert.deepEqual(await texts(), ['สวัสดี', 'ใหม่']);
-});

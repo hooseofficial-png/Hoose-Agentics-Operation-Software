@@ -8,15 +8,7 @@ for (const d of [OUT, PRIV]) { rmSync(d, { recursive: true, force: true }); mkdi
 const PAGES = ['Main', 'Sandbox', 'Structure', 'Data', 'Library', 'Office', 'Problems', 'Jobs', 'Account', 'Connect', 'Collection', 'ClaudeLink'];
 const names = [], defs = {}, seenHook = new Set();
 // จุดต่อ AI จริง: ต้นแบบสร้างร่างจากกฎทันที แล้วแอปจริงส่งให้ Claude เขียนทับ
-const HOOKS = {
-  Data: [
-    ["tag: off ? ('ปิดเมื่อ ' + ago(offs[x.key])).replace('เมื่อ เมื่อ', 'เมื่อ') + ' · ใช้ไป ' + mind(x.key).uses + ' ครั้ง'", "tag: off ? (offs[x.key] ? ('ปิดเมื่อ ' + ago(offs[x.key])).replace('เมื่อ เมื่อ', 'เมื่อ') + ' · ใช้ไป ' + mind(x.key).uses + ' ครั้ง' : 'ยังไม่ได้เพิ่มเข้า Workspace นี้ · เปิดเพื่อเพิ่ม')"],
-  ],
-  Copilot: [
-    ["if (!plan().make && !make) return { free: true, say: 'เรื่องนี้ต้องให้ Claude ช่วยคิด ต้นแบบนี้ยังตอบได้แค่เปิดหน้า ค้นหา และสั่งทีม' };", "if (!make) return window.__ecoReal ? { ai: true, free: true, say: 'กำลังถาม Claude…' } : { free: true, say: 'เรื่องนี้ต้องให้ Claude ช่วยคิด' };"],
-    ["this.push({ me: false, text: (safe.n ? 'ปิดบังข้อมูลลับให้ ' + safe.n + ' จุดแล้ว\\n' : '') + a.say, acts: a.acts }); this.setState({ busy: false });", "this.push({ me: false, text: (safe.n ? 'ปิดบังข้อมูลลับให้ ' + safe.n + ' จุดแล้ว\\n' : '') + a.say, acts: a.acts }); this.setState({ busy: !!a.ai }); if (a.ai) window.__ecoReal.ask(safe.out, this.page, (m) => { this.push(m); this.setState({ busy: false }); });"],
-  ],
-};
+const HOOKS = {};
 // โค้ดร่วมที่ซ้ำอยู่ในหลายหน้า: แก้ทุกหน้าที่มี และต้องเจออย่างน้อยหนึ่งหน้า
 const SHARED = [
   // ประชุมทีม: รอ Claude คิดจริง ไม่โชว์บทสนทนาที่สุ่มจากกฎ
@@ -26,8 +18,7 @@ const SHARED = [
 // จุดแก้แม่แบบสำหรับแอปจริง
 const SAVED = 'เก็บไว้ในบัญชีของคุณ';
 const TPL = {
-  Copilot: [['โหมดกฎ รอต่อ Claude', 'ถามแล้ว Claude ตอบ']],
-  Account: [['ต้นแบบ ยังไม่เก็บเงินจริง · จำนวน credits ต่อครั้งเป็นค่าที่เสนอ', 'ยังไม่เปิดรับชำระเงิน'], ['ต้นแบบนี้จำค่าไว้เท่านั้น', 'ตอนนี้จำค่าไว้เท่านั้น'], ['ต้นแบบ · จำไว้ในเบราว์เซอร์นี้', SAVED]],
+  Account: [['ต้นแบบ ยังไม่เก็บเงินจริง · จำนวน credits ต่อครั้งเป็นค่าที่เสนอ', 'ยังไม่เปิดรับชำระเงิน'], ['ต้นแบบ · จำไว้ในเบราว์เซอร์นี้', SAVED]],
   Collection: [['ต้นแบบ จำไว้ในเบราว์เซอร์นี้', 'จำไว้ในเบราว์เซอร์นี้']],
   Jobs: [['ต้นแบบ · คำถามชุดแรกเป็นตัวอย่าง · คำตอบจำไว้ในเบราว์เซอร์นี้', 'คำตอบ' + SAVED]],
   Library: [['ต้นแบบ · “ใช้จริง” แสดงใน Overview แต่ยังไม่สั่งงาน AI · จำไว้ในเบราว์เซอร์นี้', '“ใช้จริง” แสดงใน Overview แต่ยังไม่สั่งงาน AI · ' + SAVED]],
@@ -43,7 +34,6 @@ const FRESH = [
 ];
 const hook = (name, js) => { if (js.includes('const inside = (el, e)')) for (const [a, b] of FRESH) { if (!js.includes(a)) throw new Error('fresh hook not found in ' + name + ': ' + a.slice(0, 50)); js = js.split(a).join(b); } for (const [a, b] of HOOKS[name] ?? []) { const n = js.split(a).length - 1; if (n < 1) throw new Error('hook not found in ' + name + ': ' + a.slice(0, 60)); js = js.split(a).join(b); } for (const [a, b] of SHARED) if (js.includes(a)) { seenHook.add(a); js = js.split(a).join(b); } return js; };
 HOOKS.Top = [["wide: this.props.full", "av: window.__ecoMe ?? '', wide: this.props.full"], [' · อุปกรณ์อื่นเป็นตัวอย่างในต้นแบบ', '']];
-HOOKS.Copilot.push(['แต่ต้นแบบนี้ยังไม่ได้เชื่อมของจริง', 'แต่ยังไม่ได้เชื่อมแอปจริง']);
 HOOKS.Structure = [["(next ? ' กำลังประชุม'", "(next || m.wait ? ' กำลังประชุม'"]];
 for (const f of readdirSync(SRC).filter((f) => f.endsWith('.dc.html'))) {
   const s = readFileSync(`${SRC}/${f}`, 'utf8'), name = f.replace('.dc.html', '');
