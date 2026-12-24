@@ -10,6 +10,7 @@ import { problems } from '../src/problems.ts';
 
 // Postgres จริง (ฐานแยกของไฟล์นี้) · อีเมลส่งเข้า server จำลองในเครื่องเท่านั้น
 process.env.TOKEN_KEY = 'test-only-key-'.repeat(4);
+import { planOf } from '../src/owner.ts';
 const base = process.env.TEST_DATABASE_URL ?? '', name = 'account_test_' + process.pid, OWNER = 'boss@hoose.test'; let root: pg.Pool, db: pg.Pool, box: Server, got: any[] = [], reply = 200, env: any;
 const sql = (f: string) => db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
 const mk = (email = randomUUID() + '@t.co', x: any = {}) => createUser(db, { email, name: 'ทดสอบ', pw: 'password-1', owner: OWNER, ...x });
@@ -34,7 +35,7 @@ test('schema: RLS เปิดครบ และรันซ้ำได้', a
   const r = (await db.query("select relrowsecurity from pg_class where relname in ('eco_free_grants','eco_auth_tokens','eco_rate','eco_auth_settings')")).rows; assert.equal(r.length, 4); assert.ok(r.every((x) => x.relrowsecurity));
   assert.equal((await db.query('select count(*)::int n from eco_auth_settings')).rows[0].n, 1); await assert.rejects(db.query('insert into eco_auth_settings (one) values (false)'));
 });
-test('บัญชีเดิม: ไม่ได้ credits ซ้ำเมื่อยืนยันอีเมล', async () => { assert.equal((await verified(db, oldId, OWNER)).credits, 0); assert.equal((await acct(oldId)).credits_left, 40); });
+test('บัญชีเดิม: ไม่ได้ credits ซ้ำเมื่อยืนยันอีเมล', async () => { assert.equal((await verified(db, oldId)).credits, 0); assert.equal((await acct(oldId)).credits_left, 40); });
 test('สมัครใหม่: ยังไม่มี credits จนกว่าจะยืนยัน แล้วได้ 100 ครั้งเดียว', async () => {
   const id = await mk(undefined, { terms: TERMS }); assert.deepEqual(await acct(id), { plan: 'free', credits_left: 0 }); await db.query(`insert into eco_app_state (account_id, data) values ($1, '{"list":[{"id":"w1","name":"x"}],"spaces":{"w1":{}}}')`, [id]);
   assert.deepEqual((await problems(db, { id, plan: 'free' }, 'w1')).map((x) => x.id), ['verify']); const u = (await db.query('select terms_version, terms_at, verified_at from eco_users where id=$1', [id])).rows[0]; assert.equal(u.terms_version, TERMS); assert.ok(u.terms_at); assert.equal(u.verified_at, null);
@@ -45,7 +46,26 @@ test('คนเดิมใช้ +tag หรือจุดของ Gmail ไ�
   assert.deepEqual([(await verified(db, a)).credits, (await verified(db, b)).credits, (await verified(db, c)).credits, (await verified(db, d)).credits, (await verified(db, e)).credits], [100, 0, 0, 100, 100]);
 });
 test('ลบบัญชีแล้วสมัครใหม่ ไม่ได้ credits ซ้ำ', async () => { const e = 'again@t.co', a = await mk(e); await verified(db, a); await db.query('delete from eco_accounts where id=$1', [a]); const b = await mk(e); assert.equal((await verified(db, b)).credits, 0); });
-test('อีเมลเจ้าของ: ได้ Unlock Premium หลังยืนยันเท่านั้น', async () => { const id = await mk(OWNER.toUpperCase()); assert.equal((await acct(id)).plan, 'free'); await verified(db, id, OWNER); assert.equal((await acct(id)).plan, 'owner'); });
+test('Q-03: สิทธิ์เจ้าของมาจากรายชื่อ + อีเมลยืนยันแล้ว ไม่เขียนลงฐาน', async () => {
+  const id = await mk(OWNER.toUpperCase()), of = async (raw?: string) => planOf(db, id, raw);
+  assert.equal(await of(OWNER), 'free', 'ยังไม่ยืนยัน');
+  assert.equal((await verified(db, id)).credits, FREE); assert.deepEqual(await acct(id), { plan: 'free', credits_left: FREE });
+  assert.equal(await of(OWNER), 'owner'); assert.equal(await of(' a@t.co , ' + OWNER.toUpperCase() + ' '), 'owner');
+  for (const raw of ['', ' , ', 'other@t.co', OWNER.slice(1), 'x' + OWNER]) assert.equal(await of(raw), 'free', JSON.stringify(raw));
+  await db.query("update eco_users set verified_at = null where id = $1", [id]); assert.equal(await of(OWNER), 'free', 'หมดสถานะยืนยัน');
+  assert.deepEqual(await acct(id), { plan: 'free', credits_left: FREE }, 'สลับสิทธิ์ไม่แตะแพ็กเกจหรือ credits');
+});
+test('Q-03: ค่า owner เก่าที่ค้างในฐานใช้ไม่ได้เมื่อไม่อยู่ในรายชื่อ และไม่ถูกเขียนทับ', async () => {
+  const id = await mk(); await verified(db, id); await db.query("update eco_accounts set plan = 'owner' where id = $1", [id]);
+  assert.equal(await planOf(db, id, OWNER), 'free'); assert.equal((await overview(db)).recent.find((u: any) => u.plan === 'owner'), undefined); assert.equal((await acct(id)).plan, 'owner');
+});
+test('Q-03: ถอยด้วยการล้างรายชื่อ ไม่มีใครได้สิทธิ์เพิ่ม และข้อมูลในฐานไม่เปลี่ยน', async () => {
+  const [old, next, member] = [await mk('was-owner@t.co'), await mk('new-owner@t.co'), await mk('member@t.co')];
+  for (const id of [old, next, member]) await verified(db, id);
+  await db.query("update eco_accounts set plan = 'owner' where id = $1", [old]);
+  const rows = async () => Promise.all([old, next, member].map(acct)), of = async (raw: string) => Promise.all([old, next, member].map((id) => planOf(db, id, raw))), was = await rows();
+  assert.deepEqual(await of('new-owner@t.co'), ['free', 'owner', 'free']); assert.deepEqual(await of(''), ['free', 'free', 'free']); assert.deepEqual(await rows(), was);
+});
 test('ปิดรับสมัคร โควตาต่อวัน และอีเมลซ้ำ', async () => {
   await saveSettings(db, { open: false }); await assert.rejects(mk(), err(403, 'closed')); await assert.rejects(googleUser(db, { email: 'new@g.co', name: 'n' }), err(403, 'closed')); await saveSettings(db, { open: true });
   const n = (await overview(db)).counts.today; await saveSettings(db, { cap: n + 2 }); const r = await Promise.allSettled(Array.from({ length: 6 }, () => mk())); assert.equal(r.filter((x) => x.status === 'fulfilled').length, 2); assert.ok(r.filter((x) => x.status === 'rejected').every((x: any) => x.reason.code === 'day_cap'));

@@ -13,5 +13,6 @@
 - [x] วัดคุณภาพการแก้บน Haiku และเทียบสองระดับบน Preview
 - [x] ลองกดจากหน้าจอบน Preview: Chief 6 ตัว → Objective → สลับระดับ → อนุมัติ → ผลเข้า Library
 - [ ] ตรวจบน Production หลังล็อกอิน (ส่วนก่อนล็อกอินและ runtime errors ตรวจแล้ว · มีงาน Office จริงสำเร็จหลัง deploy)
-- [x] ลง migration `027` `028` `029` `030` บน staging และ production ก่อน deploy (`026` อยู่ใน PR #37)
-- [ ] ลง migration `031` บน production ก่อน deploy รอบต่อ
+- [x] ลง migration `027` `028` `029` `030` บน staging และ production ก่อน deploy
+- [ ] ลง migration `026` บน production ก่อน deploy PR #37
+- [x] ลง migration `031` บน production ก่อน deploy PR #43

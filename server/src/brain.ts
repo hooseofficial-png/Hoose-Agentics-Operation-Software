@@ -1,10 +1,11 @@
 // สมองของ QUARK: ทุกความคิดของผู้ช่วยกลาง Chief และ Agents ผ่านไฟล์นี้ไฟล์เดียว
 // AI "เสนอ" เท่านั้น แอปต้องตรวจสิทธิ์และขออนุมัติจากคนก่อนลงมือจริง
+import { planOf } from './owner.ts';
 export type Action = 'ask' | 'think' | 'create' | 'refine' | 'team' | 'deliver' | 'deliver_ref' | 'fix' | 'agent' | 'train' | 'client_sum' | 'pool' | 'act' | 'brief' | 'run' | 'meet' | 'pilot';
 // ไฟล์อ้างอิง: PDF ส่งทั้งไฟล์ ปิดบังเลขข้างในไม่ได้ แอปต้องบอกผู้ใช้ก่อนส่ง · ข้อความปิดบังให้เอง
 export type File = { ref: number; name: string; pdf?: string; text?: string };
 export type Db = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> };
-export type Env = { ANTHROPIC_API_KEY?: string; ANTHROPIC_BASE_URL?: string; AI_BUDGET_MS?: string };
+export type Env = { OWNER_EMAIL?: string; ANTHROPIC_API_KEY?: string; ANTHROPIC_BASE_URL?: string; AI_BUDGET_MS?: string };
 export type Ask = { requestId: string; accountId: string; workspaceId?: string; action: Action; text: string; context?: unknown; files?: File[]; after?: (data: any) => any };   // after: แปลงคำตอบก่อนเก็บ · โยน error = ใช้ไม่ได้ คืน credits
 export type Reason = 'off' | 'plan' | 'credits' | 'budget' | 'duplicate' | 'no_account' | 'unknown_action' | 'empty' | 'too_long' | 'refused' | 'cut' | 'claude' | 'timeout' | 'bad_answer' | 'bad_file';
 export type Answer = { ok: true; data: any; creditsLeft: number | null } | { ok: false; reason: Reason; status?: number };
@@ -83,9 +84,9 @@ export async function think(db: Db, env: Env, q: Ask & { action: Exclude<Action,
   const docs = files.flatMap((f): any[] => { const head = 'REF ' + f.ref + ': ' + mask(f.name); return f.pdf ? [{ type: 'text', text: head }, { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.pdf } }] : [{ type: 'text', text: head + '\n<ref>' + mask(f.text!).replace(/</g, '‹') + '</ref>' }]; });
   const act = (await db.query('select * from eco_ai_actions where id = $1', [q.action])).rows[0]; if (!act) return { ok: false, reason: 'unknown_action' };
   if (text.length + context.length > act.max_in * 5) return { ok: false, reason: 'too_long' };
-  const plan = (await db.query('select plan from eco_accounts where id = $1', [q.accountId])).rows[0]?.plan; if (!plan) return { ok: false, reason: 'no_account' };
+  const plan = await planOf(db, q.accountId, env.OWNER_EMAIL); if (!plan) return { ok: false, reason: 'no_account' };
   const model = pickModel(q.action, plan);
-  const state = (await db.query('select eco_ai_begin($1,$2,$3,$4,$5,$6) as s', [q.requestId, q.accountId, q.workspaceId ?? null, q.action, model, usd(model, 0, act.max_out, act.max_in, 0)])).rows[0].s as string;
+  const state = (await db.query('select eco_ai_begin_quark($1,$2,$3,$4,$5,$6,$7) as s', [q.requestId, q.accountId, q.workspaceId ?? null, q.action, model, usd(model, 0, act.max_out, act.max_in, 0), plan === 'owner'])).rows[0].s as string;
   if (state !== 'ok') return { ok: false, reason: state as Reason };
 
   const end = (ok: boolean, cost: number | null, i = 0, o = 0, why: string | null = null) => db.query('select eco_ai_end($1,$2,$3,$4,$5,$6)', [q.requestId, ok, cost, i, o, why]);
@@ -113,8 +114,8 @@ export async function think(db: Db, env: Env, q: Ask & { action: Exclude<Action,
     // เก็บคำตอบไว้ 7 วัน ให้หน้าเว็บมารับต่อได้ถ้าเปลี่ยนหน้าหรือเน็ตหลุดระหว่างรอ
     await db.query('update eco_ai_calls set result = $2 where id = $1', [q.requestId, JSON.stringify(data)]).catch((e) => console.error('[ai] เก็บคำตอบไม่ได้', e.message));
     await db.query("update eco_ai_calls set result = null where account_id = $1 and result is not null and at < now() - interval '7 days'", [q.accountId]).catch(() => {});
-    const acc = (await db.query('select plan, credits_left from eco_accounts where id = $1', [q.accountId])).rows[0];
-    return { ok: true, data, creditsLeft: acc.plan === 'owner' ? null : acc.credits_left };
+    const acc = (await db.query('select credits_left from eco_accounts where id = $1', [q.accountId])).rows[0];
+    return { ok: true, data, creditsLeft: plan === 'owner' ? null : acc.credits_left };
   } catch (e) {
     // ส่งไปแล้วแต่ไม่รู้ผล: คืน credits ให้ผู้ใช้ แต่คงงบที่จองไว้ เพราะ Claude อาจคิดเงินแล้ว
     return fail('timeout', sent ? null : 0);

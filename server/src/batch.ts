@@ -1,6 +1,7 @@
 // งานใหญ่ของออฟฟิศ (รันทั้งห้อง) ส่งผ่าน Message Batches API: ช้ากว่า (ส่วนใหญ่ไม่กี่นาที ช้าสุด 24 ชม.) แต่ราคาลด 50%
 // จอง credits ตอนส่ง · คิดเงินจริงตอนรับผล · ล้มเหลว หมดอายุ หรือยกเลิก คืน credits ทั้งหมด
 // กติกา: ห้ามปิดงานหรือคืน credits โดยเดา ถ้าไม่รู้ว่าคำขอไปถึงไหม ต้องถาม Claude ก่อน
+import { planOf } from './owner.ts';
 import { createHash } from 'node:crypto';
 import { api, mask, pickModel, effortOf, usd, RULES, JOB, SHAPE, type Db, type Env, type Reason } from './brain.ts';
 const HALF = 0.5, MIN = 60_000;
@@ -15,9 +16,9 @@ export async function submitRun(db: Db, env: Env, q: Run): Promise<{ ok: true } 
   const files = (q.files ?? []).map((f, i) => ({ type: 'text', text: 'REF ' + (i + 1) + ': ' + mask(f.name) + '\n<ref>' + mask(f.text).replace(/</g, '‹') + '</ref>' }));
   const row = q.deep ? 'run_pro' : 'run', act = (await db.query('select * from eco_ai_actions where id = $1', [row])).rows[0]; if (!act) return { ok: false, reason: 'unknown_action' };
   if (text.length + context.length + files.reduce((n, f) => n + f.text.length, 0) > act.max_in * 5) return { ok: false, reason: 'too_long' };
-  const plan = (await db.query('select plan from eco_accounts where id = $1', [q.accountId])).rows[0]?.plan; if (!plan) return { ok: false, reason: 'no_account' };
+  const plan = await planOf(db, q.accountId, env.OWNER_EMAIL); if (!plan) return { ok: false, reason: 'no_account' };
   const model = pickModel(row, plan);
-  const state = (await db.query('select eco_ai_begin($1,$2,$3,$4,$5,$6) as s', [q.requestId, q.accountId, q.workspaceId ?? null, row, model, usd(model, 0, act.max_out, act.max_in, 0) * HALF])).rows[0].s as Reason | 'ok';
+  const state = (await db.query('select eco_ai_begin_quark($1,$2,$3,$4,$5,$6,$7) as s', [q.requestId, q.accountId, q.workspaceId ?? null, row, model, usd(model, 0, act.max_out, act.max_in, 0) * HALF, plan === 'owner'])).rows[0].s as Reason | 'ok';
   if (state !== 'ok') return { ok: false, reason: state };
   const end = async (reason: Reason) => { await shut(db, q.requestId, 'failed', 0, 0, 0, reason); return { ok: false as const, reason }; };
   // กฎและงานอยู่หน้าสุดติด cache ร่วมกันทุกห้องที่ส่งพร้อมกัน
