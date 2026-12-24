@@ -48,11 +48,19 @@ const DETAIL: Record<string, string> = { purpose: 'จุดประสงค�
 const goalOf = (g: unknown) => obj(g) && str(g.main, 300).trim() ? { main: str(g.main, 300), ...(str(g.sub, 200).trim() ? { department: str(g.sub, 200) } : {}) } : undefined;
 function wordsOf(t: Obj): { title: string; text: string } {
   const title = need(t.text, 2000, 'พิมพ์คำสั่งงานก่อน'), more = obj(t.adv) ? Object.entries(DETAIL).flatMap(([k, n]) => { const x = str((t.adv as Obj)[k], 600).trim(); return x ? ['\n' + n + ': ' + x] : []; }) : [];
-  const qa = list(t.qa, 9).filter(obj).flatMap((x) => { const a = str(x.a, 600).trim(); return a ? ['\nถามแล้ว: ' + str(x.q, 300) + '\nคนตอบ: ' + a] : []; });
+  const qa = list(t.qa, 9).filter(obj).filter((x) => str(x.q, 300).trim()).map((x) => '\nถามแล้ว: ' + str(x.q, 300) + '\nคนตอบ: ' + (str(x.a, 600).trim() || '(ไม่ได้ตอบ)'));
   return { title, text: 'คำสั่งงาน: ' + title + more.join('') + qa.join('') };
 }
+// คนตอบหรือข้ามคำถามไปแล้ว: เรื่องที่เลือกแทนได้ต้องเลือกเอง ไม่ถามวน · ข้อเท็จจริงยังห้ามแต่ง
+const PICK = 'เรื่องที่เลือกแทนได้ (เช่น ขนาด แนว สี โทน ความยาว รูปแบบไฟล์) ให้เลือกค่าที่เหมาะกับงาน', FACT = 'ข้อเท็จจริงที่มีแต่คนรู้ (เช่น ตัวเลข ราคา วันที่ ชื่อ) ห้ามแต่ง';
+const ASKED = '\nคนตอบคำถามไปแล้วหนึ่งรอบ ให้ ctas ว่าง เว้นแต่ขาดข้อมูลที่ทำให้ทำงานไม่ได้เลย · ' + PICK + ' แล้วเขียนใน steps ว่าเลือกอะไร · ' + FACT;
+const FORCED = '\nคนอ่านคำถามแล้วและเลือกให้เริ่มเลยด้วยข้อมูลที่มี · ต้องส่งผลงานที่ใช้ได้จริงตามคำสั่ง ห้ามส่งรายการคำถาม แบบฟอร์มเปล่า หรือโครงเปล่าแทนผลงาน และข้ามขั้นตอนใน outline ที่รอคำตอบ · ' + PICK + ' แล้วทำต่อให้จบ · ' + FACT + ' ให้เว้นช่อง [ใส่...] ไว้เฉพาะจุดนั้น · ปิดท้ายไฟล์ด้วยหัวข้อ "สมมติฐานที่ใช้" บอกทุกอย่างที่เลือกแทนคน';
 // solo = สั่งรายตัว ส่งผลตรงถึงผู้ใช้ · ไม่ใช่ = Chief ของห้องแบ่งงานและรวมผล
-const castOf = (t: Obj, room: string, agents: { key: string; name: string }[]) => { if (t.solo === true && agents.length !== 1) throw bad('สั่งรายตัวต้องมี Agent ตัวเดียว'); const solo = t.solo === true; return { ask: solo ? 'งานนี้สั่งตรงถึง ' + agents[0].name + ' ทำคนเดียวและส่งผลถึงผู้สั่ง\n' : 'งานนี้สั่งทั้งห้อง ' + room + ' ให้ ' + (agents.find((a) => a.key === t.lead)?.name ?? agents[0].name) + ' เป็นหัวหน้าแบ่งงานและรวมผล\n', about: solo ? agents[0].name : room }; };
+const castOf = (t: Obj, room: string, agents: { key: string; name: string }[]) => { if (t.solo === true && agents.length !== 1) throw bad('สั่งรายตัวต้องมี Agent ตัวเดียว'); const solo = t.solo === true;
+  // หลายแผนกได้คำสั่งเดียวกัน: แต่ละแผนกต้องรู้ว่าแผนกอื่นทำส่วนของตัวเองอยู่
+  const mates = solo ? [] : [...new Set(list(t.mates, 12).map((x) => str(x, 60).trim()).filter((x) => x && x !== room))];
+  const split = mates.length ? 'คำสั่งนี้ส่งให้แผนก ' + mates.join(', ') + ' แล้วด้วย แต่ละแผนกวางแผน ถาม และส่งผลของตัวเอง · ห้อง ' + room + ' วางแผน ถาม และส่งเฉพาะส่วนของตัวเอง ห้ามทำส่วนของแผนกอื่น ห้ามถามข้อมูลที่ใช้เฉพาะส่วนของเขา และไม่ต้องรายงานเรื่องของเขา · ถ้าคำสั่งไม่ได้แบ่งส่วนไว้ ให้ทำเฉพาะด้านที่ห้องนี้เชี่ยวชาญ\n' : '';
+  return { split, ask: split + (solo ? 'งานนี้สั่งตรงถึง ' + agents[0].name + ' ทำคนเดียวและส่งผลถึงผู้สั่ง\n' : 'งานนี้สั่งทั้งห้อง ' + room + ' ให้ ' + (agents.find((a) => a.key === t.lead)?.name ?? agents[0].name) + ' เป็นหัวหน้าแบ่งงานและรวมผล\n'), about: solo ? agents[0].name : room }; };
 const costOf = async (db: Db, ids: string[]) => { const r = (await db.query('select id, credits from eco_ai_actions where id = any($1)', [ids])).rows; return ids.reduce((n, i) => n + (r.find((x) => x.id === i)?.credits ?? 0), 0); };
 // credits ที่งานนี้ใช้ไปแล้วทุกครั้งที่ถามและทำ ไม่นับที่คืนแล้ว และไม่นับคำขอเดียวกันที่อีกเครื่องเพิ่งส่ง
 const spentOn = async (db: Db, at: Space, key: string) => (await db.query("select coalesce(sum(c.credits), 0)::int as n from eco_office_jobs j join eco_ai_calls c on c.id = j.request_id where j.workspace_id = $1 and j.slot = any($2) and j.job_key <> $3 and c.status in ('open', 'done')", [at.id, ['b', 'r'].map((k) => k + key.slice(1).replace(/-\d+$/, '')), key])).rows[0].n as number;
@@ -74,7 +82,7 @@ export async function task(db: Db, env: Env, me: string, b: Obj, who: { plan: st
   const got = await once(db, at, 'brief', id, me, async (requestId) => {
     // เก็บคำสั่งชุดเดียวกับที่ใช้วางแผน: เปลี่ยน Objective หรือปิดเครื่องระหว่างนี้ งานยังทำตามคำสั่งเดิม
     await db.query('update eco_office_jobs set about = $2 where request_id = $1', [requestId, JSON.stringify({ order: { ws: b.ws, task: t, room: { name: room }, agents: list(b.agents, 20), rules: b.rules, goal: b.goal, files: docs, deep: b.deep === true, budget: b.budget } })]);
-    return think(db, env, { requestId, accountId: me, workspaceId: at.id, action: 'brief', text: cast.ask + w.text, context: { workspace: at.name, room, objective: goal, rules: rules(b.rules), agents, files: docs.map((f) => { const n = Math.floor(2500 / docs.length); return { name: f.name, text: f.text.slice(0, n), ...(f.text.length > n ? { note: 'ตอนต้นของไฟล์เท่านั้น ตอนลงมือทำจะได้อ่านทั้งไฟล์' } : {}) }; }) },
+    return think(db, env, { requestId, accountId: me, workspaceId: at.id, action: 'brief', text: cast.ask + w.text + (list(t.qa, 1).length ? ASKED : ''), context: { workspace: at.name, room, objective: goal, rules: rules(b.rules), agents, files: docs.map((f) => { const n = Math.floor(2500 / docs.length); return { name: f.name, text: f.text.slice(0, n), ...(f.text.length > n ? { note: 'ตอนต้นของไฟล์เท่านั้น ตอนลงมือทำจะได้อ่านทั้งไฟล์' } : {}) }; }) },
       after: (d) => ({ ...d, ctas: list(d.ctas, 3).map((x) => str(x, 300).trim()).filter(Boolean), steps: list(d.steps, 10).length ? d.steps : [w.title.slice(0, 300)], assign: list(d.assign, 20).filter((x) => agents.some((a) => a.key === x?.key)) }) });
   });
   // ยังไม่เริ่ม (ต้องถามคน หรือวางแผนไม่สำเร็จ): ไม่เก็บคำสั่งและไฟล์ไว้ที่ server
@@ -101,7 +109,9 @@ export async function start(db: Db, env: Env, me: string, b: Obj): Promise<{ ok:
   const w = own ? wordsOf(own) : (() => { const t = need(b.objective, 300, 'พิมพ์ Objective ก่อน'); return { title: t, text: 'Objective: ' + t + want(b) }; })();
   if (!obj(o) || !list(o.steps, 1).length) throw bad(own ? 'งานนี้ยังไม่มีแผน ส่งคำสั่งใหม่อีกครั้ง' : 'ต้องมี Outline ที่อนุมัติแล้วก่อนรัน');
   const at = await editOf(db, me, b.ws), agents = crew(b.agents, 1200); if (!agents.length) throw new Err(400, 'no_agents', 'ห้องนี้ยังไม่มี Agent ย้าย Agent เข้าห้องก่อน');
-  const cast = own ? castOf(own, room, agents) : { ask: 'ทำงานของห้อง ' + room + ' ให้ Objective นี้สำเร็จ\n', about: room };
+  const cast = own ? castOf(own, room, agents) : { split: '', ask: 'ทำงานของห้อง ' + room + ' ให้ Objective นี้สำเร็จ\n', about: room };
+  // ข้ามคำถาม: บอก Claude ว่าคนเลือกให้เริ่มเลย และยังมีเรื่องไหนที่ไม่มีคำตอบ
+  const forced = own?.force === true ? FORCED : '';
   const outline = { summary: str(o.summary, 800), steps: list(o.steps, 10).map((x) => str(x, 300)), assign: list(o.assign, 20).filter(obj).map((x) => ({ key: str(x.key, 60), task: str(x.task, 400) })) };
   if (own && !(await db.query('select 1 from eco_office_jobs where workspace_id = $1 and job_key = $2', [at.id, id])).rows.length) await within(db, at, id, b.budget, await costOf(db, [b.deep === true ? 'run_pro' : 'run']));
   const { request, ...job } = await take(db, at, 'run', id, me); if (job.joined) return { ok: true, job };
@@ -109,10 +119,10 @@ export async function start(db: Db, env: Env, me: string, b: Obj): Promise<{ ok:
   // Agent จาก GHOLA ทำส่วนของตัวเองก่อนผ่าน API ของเขา แล้วผลจริงถูกส่งให้ห้องรวมงาน · ตอบไม่ได้ = ไม่เริ่มงาน ไม่หัก credits
   const linked = list(b.agents, 20).filter((a) => obj(a) && a.link && agents.some((x) => x.key === a.key)); if (linked.length > 5) { await free(db, { request }); throw bad('หนึ่งห้องใช้ Agent จาก GHOLA ได้ไม่เกิน 5 ตัว'); }
   if (linked.length) try {
-    const said = await Promise.all(linked.map((a) => askAgent(db, env as any, at, a.link, w.text + '\nห้อง: ' + room + '\nงานส่วนของคุณ: ' + (outline.assign.find((x) => x.key === a.key)?.task || outline.steps.join('\n')))));
+    const said = await Promise.all(linked.map((a) => askAgent(db, env as any, at, a.link, cast.split + w.text + forced + '\nห้อง: ' + room + '\nงานส่วนของคุณ: ' + (outline.assign.find((x) => x.key === a.key)?.task || outline.steps.join('\n')))));
     linked.forEach((a, i) => { const x: Obj = agents.find((y) => y.key === a.key)!; x.result = said[i]; });
   } catch (e) { await free(db, { request }); throw e; }
-  const r = await submitRun(db, env, { deep: b.deep === true, requestId: request, accountId: me, workspaceId: at.id, text: cast.ask + w.text, context: { workspace: at.name, room, ...(own ? { objective: goalOf(b.goal) } : {}), rules: rules(b.rules), agents, outline }, files: files(b.files, 20000) });
+  const r = await submitRun(db, env, { deep: b.deep === true, requestId: request, accountId: me, workspaceId: at.id, text: cast.ask + w.text + forced, context: { workspace: at.name, room, ...(own ? { objective: goalOf(b.goal) } : {}), rules: rules(b.rules), agents, outline }, files: files(b.files, 20000) });
   if ('reason' in r) { await free(db, { request }); return r; } return { ok: true, job };
 }
 // หางานจาก Workspace: สมาชิกทุกคนถามผลได้ แม้คนสั่งปิดเครื่องไปแล้ว · ไม่ใช่สมาชิกได้ 404 จาก spaceOf

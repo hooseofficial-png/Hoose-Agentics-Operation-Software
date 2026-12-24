@@ -130,6 +130,12 @@ test('O-02.1: ข้อมูลไม่พอ ถามก่อน ไม่�
   q.data = OK; await send(me, ord(id, 2, { task: { qa: [{ q: 'ส่งเป็นรูปแบบไหน', a: 'ตารางสามคอลัมน์' }] } })); assert.match(JSON.stringify(q.sent.at(-1)), /ตารางสามคอลัมน์/); assert.equal(q.batches.length, 1); assert.equal(await left(me), 83);
   const other = await person(), k = tid(); q.data = { ...OK, ctas: ['x'] }; await send(other, ord(k)); assert.equal((await start(db, env, other, { ...ord(k, 2), requestId: 'r' + k + '-2', outline: OK }) as any).ok, true); assert.equal(await left(other), 84);
 });
+test('O-02.1: เริ่มเลย · ตอบแล้ว · หลายแผนก: Claude ได้รู้สิ่งที่คนเลือก และคำสั่งปกติไม่มีข้อความเหล่านี้', async () => {
+  const me = await person('plus', 300), id = tid(), said = () => JSON.stringify(q.sent.at(-1)); q.data = OK; await send(me, ord(id)); for (const m of q.sent) assert.doesNotMatch(JSON.stringify(m), /เลือกให้เริ่มเลย|คนตอบคำถามไปแล้ว|ส่งให้แผนก/);
+  const k = tid(), qa = [{ q: 'ขนาดเท่าไร', a: '' }, { q: 'โปรอะไร', a: 'ลด 20%' }]; await start(db, env, me, { ...ord(k, 2, { task: { qa, force: true } }), requestId: 'r' + k + '-2', outline: OK }); for (const x of [/เลือกให้เริ่มเลย/, /สมมติฐานที่ใช้/, /ห้ามแต่ง/, /ขนาดเท่าไร.*ไม่ได้ตอบ/, /ลด 20%/]) assert.match(said(), x);
+  q.data = { ...OK, ctas: ['x'] }; await send(me, ord(tid(), 2, { task: { qa } })); assert.match(said(), /คนตอบคำถามไปแล้ว/); assert.match(said(), /ไม่ได้ตอบ/); assert.doesNotMatch(said(), /เลือกให้เริ่มเลย/);
+  q.data = OK; const n = q.sent.length; await send(me, ord(tid(), 1, { task: { mates: ['Finance', 'Marketing', 5, ''] } })); assert.equal(q.sent.length, n + 2, 'แผนและงาน'); for (const m of q.sent.slice(n)) assert.match(JSON.stringify(m), /ส่งให้แผนก Finance แล้วด้วย/);
+});
 test('O-02.1: เกินเพดานที่ยอมรับไม่เริ่มและไม่หัก · ไม่ส่งเพดานถูกปฏิเสธ · credits ไม่พอทั้งงานบอกก่อนเริ่ม', async () => {
   const me = await person(), id = tid(); q.data = OK; await assert.rejects(send(me, ord(id, 1, { budget: 15 })), (e: any) => e.code === 'cap' && e.extra.need === 16); await assert.rejects(send(me, ord(id, 1, { budget: undefined })), bad(400)); await assert.rejects(send(me, ord(id, 1, { deep: true })), bad(409, 'cap')); assert.equal(await left(me), 100); assert.equal(q.sent.length, 0);
   const poor = await person('plus', 15); assert.equal(((await send(poor, ord(tid()))).r as any).reason, 'credits'); assert.equal(await left(poor), 15); assert.equal(q.sent.length, 0);
