@@ -8,7 +8,7 @@ import { link } from '@/lib/connect';
 import { AGENTS, ACTIONS } from '@/lib/agents';
 import { forAi } from '@/server/src/files';
 import { spaceOf, spaceOr, canEdit } from '@/server/src/space';
-import { assetOf, keep, recall, claim, unclaim } from '@/server/src/outcomes';
+import { assetOf, keep, recall, claim, unclaim, slotOf } from '@/server/src/outcomes';
 import { closeStale } from '@/server/src/batch';
 import { SAY, sorry } from '@/lib/aierr';
 // งานที่หน้าแอปสั่งได้เพิ่มจากรายการคำสั่ง: แก้ผลงาน และงานที่อ่านไฟล์จริง
@@ -21,7 +21,7 @@ export const POST = (req: Request) => run(async () => {
   // เจ้าชมพู: อ่าน Workspace และแอปที่เชื่อมตามสิทธิ์ แล้วเสนอการแก้ให้คนอนุมัติ (server/src/pilot.ts)
   if (action === 'pilot') { if (!/^[\w-]{8,64}$/.test(rid)) return json({ error: 'bad_request' }, 400); const ws = String(b.ws ?? ''), at = await spaceOf(db, u.id, ws), r: any = await pilot(db, process.env as any, link, { requestId: u.id + ':' + rid, accountId: u.id, ws, at, text, page: String(b.page ?? ''), history: b.history, crew: b.crew }); if (!r.ok) return sorry(r.reason, u.trusted); return json(r); }
   if (!(ACTIONS.some((a) => a.id === action) || MORE.includes(action)) || !/^[\w-]{8,64}$/.test(rid)) return json({ error: 'bad_request' }, 400);
-  const asset = assetOf(action, b.asset), at = await spaceOr(db, u.id, b.ws); if (action !== 'ask') canEdit(at);
+  const asset = assetOf(action, b.asset), slot = slotOf(action, b.item, asset), at = await spaceOr(db, u.id, b.ws); if (action !== 'ask') canEdit(at);
   const files = READS.includes(action) ? await forAi(db, u.id, b.files, at) : [];
   if (READS.includes(action) && !files.length) return json({ error: 'files', say: 'ยังไม่มีข้อมูลให้ Claude อ่าน' }, 400);
   const keys: string[] = Array.isArray(b.pool) ? b.pool.filter((k: unknown) => typeof k === 'string').slice(0, 12) : [];
@@ -29,7 +29,7 @@ export const POST = (req: Request) => run(async () => {
   const clients = clientIds.length ? await all('select name from eco_clients where workspace_id = $1 and id = any($2::uuid[])', [at.id, clientIds]) : [];
   const proto = b.proto && typeof b.proto === 'object' ? b.proto : null;
   const context = proto ? { workspace: at.name, ...proto } : { workspace: at.name, agents: AGENTS.filter((a) => keys.includes(a.key)).map(({ key, name, role, duty }) => ({ key, name, role, duty })), clients: clients.map((c) => c.name) };
-  if (['fix', 'refine'].includes(action) || asset || action === 'agent') await claim(db, at, u.id, b.item, u.id + ':' + rid);
+  await claim(db, at, u.id, slot, u.id + ':' + rid);
   const r: any = await think(db, process.env as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: at.id, action: action as Exclude<Action, 'pilot'>, text, context, files });
   // ผลงานเก็บถาวรก่อนตอบ · เก็บไม่ได้ไม่ทำให้คนเสียผลงานที่จ่ายไปแล้ว (คำตอบยังอยู่ใน eco_ai_calls และหน้าจอ) จึงบอกกลับไปว่ายังไม่ได้เก็บ
   if (r.ok && asset) { const save = () => keep(db, { at, me: u.id, request: u.id + ':' + rid, action, asset, data: r.data, work: proto?.work }); r.kept = await save().catch(save).catch((e) => { console.error('[outcome]', e.message); return null; }) !== null; }

@@ -31,7 +31,7 @@ async function refresh() {
 
 /* ---------- คำขอ Claude ที่รับคำตอบต่อได้ ---------- */
 const going = new Set<string>(), got = new Map<string, Res>();
-const was = new Map<string, any>();   // ค่าก่อนสั่งแก้ ใช้ถอยกลับเมื่อมีคนอื่นสั่งชิ้นเดียวกันอยู่
+const was = new Map<string, any>();   // ค่าก่อนสั่งแก้ เทรน หรือสรุป ใช้ถอยกลับเมื่อมีคนอื่นสั่งชิ้นเดียวกันอยู่
 // ถามผลของคำขอเดิม: ยังทำอยู่ก็รอ · ไม่พบคำขอ = ส่งไปไม่ถึง
 async function follow(id: string, until: number, lost = 0): Promise<Res> {
   while (Date.now() < until) {
@@ -172,12 +172,14 @@ export function installReal() {
     // เทรน: Claude อ่านข้อมูลหนึ่งชิ้น แล้วเก็บเฉพาะสิ่งที่ Agent ตัวนี้ควรจำ
     train(id: string, key: string) {
       const v = store().get(), f = v.data.find((x: any) => x.id === id); if (!f) return; const own = v.assets.find((a: any) => 'a:' + a.id === key), rq = rid(); going.add(rq);
-      patchIn('data', id, (x) => ({ ...x, ai: 'run', err: '', rq, rqBy: me() })); run(rq, { action: 'train', text: 'อ่าน REF 1 แล้วสกัดสิ่งที่ Agent ตัวนี้ควรจำ', proto: { agent: { name: own?.name ?? key, duty: own?.duty, prompt: clip(own?.prompt ?? v.mem?.[key]?.text, 1500) }, topic: f.topic }, files: [f.file ? { ref: 1, id: f.file } : { ref: 1, name: f.name, text: f.text }] });
+      was.set(rq, { ai: f.ai, err: f.err, rq: f.rq, rqBy: f.rqBy });
+      patchIn('data', id, (x) => ({ ...x, ai: 'run', err: '', rq, rqBy: me() })); run(rq, { action: 'train', item: id, text: 'อ่าน REF 1 แล้วสกัดสิ่งที่ Agent ตัวนี้ควรจำ', proto: { agent: { name: own?.name ?? key, duty: own?.duty, prompt: clip(own?.prompt ?? v.mem?.[key]?.text, 1500) }, topic: f.topic }, files: [f.file ? { ref: 1, id: f.file } : { ref: 1, name: f.name, text: f.text }] });
     },
     // สรุปลูกค้า: อ่านทุกไฟล์และข้อความในโฟลเดอร์ครั้งเดียว
     sum(id: string) {
       const v = store().get(), f = v.folders.find((x: any) => x.id === id), own = (v.sources ?? []).filter((x: any) => x.client === id && (x.file || x.text?.trim())); if (!f || !own.length) return; const rq = rid(); going.add(rq); if (own.length > 10) toast('อ่านได้ครั้งละ 10 รายการ จึงใช้ 10 รายการล่าสุด', 'bad');
-      patchIn('folders', id, (x) => ({ ...x, ai: 'run', err: '', rq, rqBy: me(), at: Date.now() })); run(rq, { action: 'client_sum', text: 'สรุปลูกค้า ' + f.name, proto: { client: f.name, parts: own.map((x: any) => (x.part ?? 'อื่น ๆ') + ': ' + x.name) }, files: own.slice(0, 10).map((x: any, i: number) => x.file ? { ref: i + 1, id: x.file } : { ref: i + 1, name: x.name, text: x.text }) });
+      was.set(rq, { ai: f.ai, err: f.err, rq: f.rq, rqBy: f.rqBy, at: f.at });
+      patchIn('folders', id, (x) => ({ ...x, ai: 'run', err: '', rq, rqBy: me(), at: Date.now() })); run(rq, { action: 'client_sum', item: id, text: 'สรุปลูกค้า ' + f.name, proto: { client: f.name, parts: own.map((x: any) => (x.part ?? 'อื่น ๆ') + ': ' + x.name) }, files: own.slice(0, 10).map((x: any, i: number) => x.file ? { ref: i + 1, id: x.file } : { ref: i + 1, name: x.name, text: x.text }) });
     },
     async upload(f: File): Promise<any> {
       if (f.size > 4 * 1024 * 1024) return { ok: false, say: 'ใหญ่เกิน 4 MB' }; if (!f.size) return { ok: false, say: 'ไฟล์ว่าง' };

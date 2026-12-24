@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
-import { assetOf, keep, rounds, round, drop, recall, claim, unclaim, type Asset } from '../src/outcomes.ts';
+import { assetOf, keep, rounds, round, drop, recall, claim, unclaim, slotOf, type Asset } from '../src/outcomes.ts';
 import { spaceOf } from '../src/space.ts';
 import { newSpace, joinSpace, saveState } from '../src/state.ts';
 import { patch, whoIs } from '../../lib/outcome.ts';
@@ -94,4 +94,27 @@ test('018: ชิ้นเดียวกันมีงานเปิดได
   await assert.rejects(claim(db, A, a, 'x1', a + ':next-0001'), bad(409, 'busy')); await unclaim(db, lose); await assert.rejects(claim(db, A, a, 'x1', a + ':next-0001'), bad(409), 'เริ่มแล้วคืนไม่ได้');
   await db.query("update eco_ai_calls set at = now() - interval '4 minutes' where id = $1", [lose]); await claim(db, A, a, 'x1', a + ':next-0001');   // ค้าง
   await db.query("insert into eco_ai_calls (id, account_id, action, model, status, credits, held_usd) values ($1,$2,'fix','m','done',0,0)", [a + ':next-0001', a]); await claim(db, B, b, 'x1', b + ':next-0002');   // จบแล้ว
+});
+
+test('A-02: เทรนและสรุปลูกค้าชิ้นเดียวกันพร้อมกันสองคน ได้ทำคนเดียว คนที่สองไม่ถูกหัก credits', async () => {
+  const a = await person('mine8'), b = await person(); await db.query("insert into eco_party (code, owner_id, space_id, name) values ('JOB002',$1,'mine8','ร่วม')", [a]); const { id: p } = await joinSpace(db, b, 'JOB002'), A = await spaceOf(db, a, 'mine8'), B = await spaceOf(db, b, p);
+  await db.query('update eco_ai_settings set enabled = true');
+  const left = async (id: string) => (await one('select credits_left c from eco_accounts where id = $1', [id])).c;
+  // ลำดับเดียวกับ /api/ai: จองก่อน แล้วจึงให้ eco_ai_begin หัก credits
+  const order = async (at: typeof A, me: string, action: string, item: string) => { const rq = me + ':' + randomUUID(); await claim(db, at, me, slotOf(action, item), rq); assert.equal((await one("select eco_ai_begin($1,$2,$3,$4,'m',0.001) s", [rq, me, at.id, action])).s, 'ok'); return rq; };
+  for (const action of ['train', 'client_sum']) {
+    const had = [await left(a), await left(b)], got = await Promise.allSettled([order(A, a, action, 'x1'), order(B, b, action, 'x1')]), lost = got.find((g) => g.status === 'rejected') as PromiseRejectedResult;
+    assert.deepEqual(got.map((g) => g.status).sort(), ['fulfilled', 'rejected']); assert.ok(bad(409, 'busy')(lost.reason));
+    const paid = [had[0] - await left(a), had[1] - await left(b)], cost = (await one('select credits c from eco_ai_actions where id = $1', [action])).c;
+    assert.ok(cost > 0); assert.equal(paid[got[0].status === 'fulfilled' ? 0 : 1], cost); assert.equal(paid[got[0].status === 'fulfilled' ? 1 : 0], 0);
+    // งานแรกจบแล้ว คนที่สองสั่งต่อได้
+    const [won, next, at] = got[0].status === 'fulfilled' ? [got[0].value, b, B] : [(got[1] as PromiseFulfilledResult<string>).value, a, A]; await db.query('select eco_ai_end($1,true,0.001,1,1,null)', [won]); await order(at, next, action, 'x1');
+  }
+  assert.equal((await one("select count(*)::int n from eco_asset_jobs where workspace_id = $1", [A.id])).n, 2, 'ข้อมูลกับโฟลเดอร์ที่รหัสตรงกันจองแยกกัน');
+});
+test('A-02: ชื่อที่ใช้จองของแต่ละงาน และรหัสผิดรูปได้ 400', () => {
+  assert.equal(slotOf('train', 'x1'), 'data:x1'); assert.equal(slotOf('client_sum', 'x1'), 'folder:x1'); assert.equal(slotOf('fix', 'x1'), 'x1'); assert.equal(slotOf('agent', 'x1'), 'x1'); assert.equal(slotOf('deliver', 'x1', asset('x1')), 'x1');
+  assert.equal(slotOf('ask', 'x1'), null); assert.equal(slotOf('deliver', 'x1'), null); assert.equal(slotOf('fix', undefined), null);
+  for (const a of ['train', 'client_sum']) for (const x of [undefined, null]) assert.throws(() => slotOf(a, x), bad(400, 'reload'), 'หน้ารุ่นเก่าต้องโหลดใหม่ก่อน ไม่งั้นข้ามการจอง');
+  for (const x of ['a b', '', 'x'.repeat(61), 5, {}]) assert.throws(() => slotOf('train', x), bad(400, 'item'));
 });
