@@ -3,7 +3,7 @@ import { db, one } from './db';
 import { seal, open } from './seal';
 import { PROV, tokenCall, revoke } from './oauth';
 import { scan } from '@/server/src/receipts';
-import { refresh, tools, revoke as revokeMcp, type Client, type Tokens } from './mcp';
+import { refresh, session, tools, revoke as revokeMcp, type Client, type Link, type Tokens } from './mcp';
 export async function saveTokens(sourceId: string, j: any) {
   const exp = j.expires_in ? new Date(Date.now() + (Number(j.expires_in) - 60) * 1000) : null, extra: Record<string, any> = {};
   for (const k of ['team_id', 'workspace_name', 'workspace_id', 'user_id', 'bot_id']) if (j[k]) extra[k] = String(j[k]).slice(0, 120);
@@ -25,13 +25,21 @@ export async function saveMcp(sourceId: string, client: Client, j: Tokens) {
   await saveTokens(sourceId, j);
   await db.query('update eco_oauth_tokens set extra = extra || $2 where source_id = $1', [sourceId, { mcp: seal(JSON.stringify(client)) }]);
 }
-async function checkMcp(s: { id: string }, t: any) {
+async function mcpAccess(s: { id: string }, t: any) {
   const c: Client = JSON.parse(open(t.extra.mcp)); let access = open(t.access_enc);
   if (t.expires_at && new Date(t.expires_at) < new Date()) {
     if (!t.refresh_enc) throw new Error('การอนุญาตหมดอายุ กดเชื่อมใหม่');
     const j = await refresh(c, open(t.refresh_enc)); await saveTokens(s.id, j); access = j.access_token;
   }
-  const list = await tools(c.url, access);
+  return { url: c.url, access };
+}
+// เจ้าชมพูเรียกเครื่องมือของแอปที่เชื่อมไว้ · ผู้เรียกต้องตรวจแล้วว่าการเชื่อมนี้เป็นของบัญชีนั้น
+export async function link(sourceId: string): Promise<Link> {
+  const t = await one('select * from eco_oauth_tokens where source_id = $1', [sourceId]); if (!t?.extra?.mcp) throw new Error('แอปนี้ยังเชื่อมไม่เสร็จ กดเชื่อมใหม่');
+  const m = await mcpAccess({ id: sourceId }, t); return session(m.url, m.access);
+}
+async function checkMcp(s: { id: string }, t: any) {
+  const { url, access } = await mcpAccess(s, t), list = await tools(url, access);
   await db.query('update eco_oauth_tokens set extra = extra || $2::jsonb where source_id = $1', [s.id, JSON.stringify({ tools: list })]);
   await db.query("update eco_sources set status = 'ok', last_at = now(), last_error = null where id = $1", [s.id]);
   return { chars: 0, tools: list.length, t: { access, extra: {} as Record<string, any> } };

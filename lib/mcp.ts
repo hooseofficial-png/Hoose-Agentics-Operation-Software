@@ -14,12 +14,15 @@ export const MCP: Record<string, { name: string; url: string }> = {
 // ข้อมูลที่ต้องจำไว้ต่อหนึ่งการเชื่อม · เก็บแบบเข้ารหัสเสมอ
 export type Client = { url: string; token: string; resource: string; client_id: string; client_secret?: string; basic?: boolean; redirect: string };
 export type Tokens = { access_token: string; refresh_token?: string; expires_in?: number };
-export type Tool = { name: string; note: string };
+// ro = ผู้ให้บริการบอกว่าอ่านอย่างเดียว (true) หรือเขียนได้ (false) · ไม่บอกก็ไม่มีช่องนี้
+export type Tool = { name: string; note: string; ro?: boolean };
+export type Full = Tool & { schema: unknown; danger?: boolean };
+export type Link = { list: () => Promise<Full[]>; call: (name: string, args: Record<string, unknown>, ms?: number) => Promise<{ ok: boolean; text: string }> };
 const safe = (u: string) => { const x = new URL(u); if (x.protocol !== 'https:' && x.hostname !== '127.0.0.1') throw new Error('ผู้ให้บริการส่งที่อยู่ที่ไม่ใช่ https'); return x.toString(); };
 const call = async (u: string, init: RequestInit = {}) => fetch(safe(u), { redirect: 'error', signal: AbortSignal.timeout(12_000), ...init });
 const json = async (u: string) => { try { const r = await call(u, { headers: { accept: 'application/json' } }); return r.ok ? await r.json() : null; } catch { return null; } };
 const HELLO = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'QUARK', version: '1' } } };
-const post = (url: string, msg: unknown, h: Record<string, string> = {}) => call(url, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...h }, body: JSON.stringify(msg) });
+const post = (url: string, msg: unknown, h: Record<string, string> = {}, ms = 12_000) => call(url, { signal: AbortSignal.timeout(ms), method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...h }, body: JSON.stringify(msg) });
 
 // หา endpoint ของการอนุญาตจากตัว server เอง (RFC 9728 → RFC 8414)
 export async function discover(url: string) {
@@ -78,13 +81,26 @@ async function reply(r: Response, id: number): Promise<any> {
     if (done || size > 2_000_000) throw new Error('ผู้ให้บริการตอบไม่ครบ');
   }
 }
-// ยืนยันว่าเชื่อมได้จริง: เปิด session แล้วถามว่าทำอะไรได้บ้าง
-export async function tools(url: string, access: string): Promise<Tool[]> {
-  const h: Record<string, string> = { authorization: 'Bearer ' + access };
-  const ask = async (msg: { id: number; method: string; params?: unknown }) => { const r = await post(url, { jsonrpc: '2.0', ...msg }, h); if (!r.ok) throw new Error(r.status === 401 ? 'การอนุญาตหมดอายุ กดเชื่อมใหม่' : 'ผู้ให้บริการตอบ ' + r.status); const sid = r.headers.get('mcp-session-id'); if (sid) h['mcp-session-id'] = sid; const m = await reply(r, msg.id); if (m.error) throw new Error(String(m.error.message ?? 'ผู้ให้บริการปฏิเสธคำขอ').slice(0, 120)); return m.result; };
+// เปิด session หนึ่งครั้งแล้วถามรายการเครื่องมือหรือเรียกใช้ได้หลายครั้ง
+export async function session(url: string, access: string): Promise<Link> {
+  const h: Record<string, string> = { authorization: 'Bearer ' + access }; let id = 1;
+  const ask = async (msg: { id: number; method: string; params?: unknown }, ms?: number) => { const r = await post(url, { jsonrpc: '2.0', ...msg }, h, ms); if (!r.ok) throw new Error(r.status === 401 ? 'การอนุญาตหมดอายุ กดเชื่อมใหม่' : 'ผู้ให้บริการตอบ ' + r.status); const sid = r.headers.get('mcp-session-id'); if (sid) h['mcp-session-id'] = sid; const m = await reply(r, msg.id); if (m.error) throw new Error(String(m.error.message ?? 'ผู้ให้บริการปฏิเสธคำขอ').slice(0, 300)); return m.result; };
   const hi = await ask(HELLO); h['mcp-protocol-version'] = String(hi?.protocolVersion ?? HELLO.params.protocolVersion);
   await post(url, { jsonrpc: '2.0', method: 'notifications/initialized' }, h).then((r) => r.body?.cancel());
-  const out: Tool[] = []; let cursor: string | undefined;
-  for (let page = 0, id = 2; page < 5; page++, id++) { const res = await ask({ id, method: 'tools/list', params: cursor ? { cursor } : {} }); for (const t of res?.tools ?? []) out.push({ name: String(t.name).slice(0, 80), note: String(t.description ?? '').slice(0, 160) }); cursor = res?.nextCursor; if (!cursor) break; }
-  return out.slice(0, 200);
+  return {
+    async list() {
+      const out: Full[] = []; let cursor: string | undefined;
+      for (let page = 0; page < 5; page++) { const res = await ask({ id: ++id, method: 'tools/list', params: cursor ? { cursor } : {} }); for (const t of res?.tools ?? []) { const a = t.annotations ?? {}; out.push({ name: String(t.name).slice(0, 120), note: String(t.description ?? ''), schema: t.inputSchema ?? { type: 'object' }, ...(typeof a.readOnlyHint === 'boolean' ? { ro: a.readOnlyHint } : {}), ...(a.destructiveHint === true ? { danger: true } : {}) }); } cursor = res?.nextCursor; if (!cursor) break; }
+      return out.slice(0, 200);
+    },
+    async call(name, args, ms = 20_000) {
+      const res = await ask({ id: ++id, method: 'tools/call', params: { name, arguments: args } }, ms);
+      const text = (res?.content ?? []).map((c: any) => c.type === 'text' ? String(c.text ?? '') : c.type === 'resource' ? String(c.resource?.text ?? c.resource?.uri ?? '') : c.type === 'resource_link' ? String(c.uri ?? '') : '').filter(Boolean).join('\n');
+      return { ok: res?.isError !== true, text: text || (res?.structuredContent ? JSON.stringify(res.structuredContent) : '') };
+    },
+  };
+}
+// ยืนยันว่าเชื่อมได้จริง: เปิด session แล้วถามว่าทำอะไรได้บ้าง
+export async function tools(url: string, access: string): Promise<Tool[]> {
+  return (await (await session(url, access)).list()).map((t) => ({ name: t.name, note: t.note.slice(0, 160), ...(t.ro === undefined ? {} : { ro: t.ro }) }));
 }

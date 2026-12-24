@@ -51,6 +51,7 @@ export function Connect() {
   const connect = (id: string) => { setBusy(id); location.href = '/api/connectors/' + id + '?ws=' + encodeURIComponent(ws); };
   const hook = async (a: App) => { setBusy(a.id); const { ok, b } = await post('/api/sources', { ws, kind: 'webhook', app: a.id, name: a.name }); setBusy(''); if (!ok) return toast(b.say ?? b.error ?? 'เชื่อมไม่สำเร็จ', 'bad'); setOpen(b.id); await load(ws); toast('สร้างปลายทาง ' + a.name + ' แล้ว · คัดลอก URL ไปวางในระบบนั้น'); };
   const again = async (s: any) => { setBusy(s.id); const { ok, b } = await post('/api/sources/' + s.id); setBusy(''); if (!ok) return toast(b.say ?? b.error ?? 'อ่านไม่ได้', 'bad'); await load(ws); toast('อัปเดต ' + s.name + ' แล้ว'); };
+  const access = async (s: any, v: string) => { setBusy(s.id); const { ok, b } = await post('/api/sources/' + s.id, { access: v }, 'PATCH'); setBusy(''); if (!ok) return toast(b.say ?? 'เปลี่ยนสิทธิ์ไม่สำเร็จ', 'bad'); setList((l) => l && l.map((x) => x.id === s.id ? { ...x, access: v } : x)); };
   const drop = async (s: any) => { if (!confirm('ยกเลิกการเชื่อม ' + s.name + '? ข้อมูลที่รับมาจะหายด้วย')) return; const { ok, b } = await post('/api/sources/' + s.id, undefined, 'DELETE'); await load(ws); if (!ok) return toast(b.say ?? 'ยกเลิกการเชื่อมไม่สำเร็จ ลองใหม่อีกครั้ง', 'bad'); if (b.revoked === false) toast('ลบแล้ว แต่ถอนสิทธิ์ที่ ' + s.name + ' ให้ไม่ได้ · เข้าไปถอนในหน้าตั้งค่าบัญชีของแอปนั้น', 'bad'); };
   const aiToggle = async (on: boolean) => { await post('/api/admin/ai', { enabled: on }); const r = await fetch('/api/admin/ai', { cache: 'no-store' }); setAi(await r.json()); if (on) { celebrate(); toast('เปิด AI แล้ว Agents ใช้ Claude จริง'); } };
   const of = (id: string) => (list ?? []).filter((s) => s.app === id);
@@ -71,7 +72,7 @@ export function Connect() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>{a.logo ? <img src={B(a.logo)} alt="" width={32} height={32} style={{ objectFit: 'contain', borderRadius: 8 }} /> : <span style={{ width: 32, height: 32, borderRadius: 8, background: '#18181B', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600 }}>{a.name[0]}</span>}
               <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: 'block', fontWeight: 600 }}>{a.name}</span><span style={{ fontSize: 12, color: '#6F727A' }}>{a.sub}</span></span>
               {add ? <button aria-label={'เชื่อม ' + a.name} title={'เชื่อม ' + a.name} onClick={() => connect(a.id)} disabled={!ws || busy === a.id} style={{ ...btn, width: 44, minHeight: 44, padding: 0, fontSize: 22, lineHeight: 1, flex: 'none' }}>{busy === a.id ? '…' : '+'}</button> : <span style={{ fontSize: 11, padding: '3px 8px', borderRadius: 999, background: on ? '#E9F7F0' : '#F4F4F6', color: on ? '#1B7F51' : '#5E6068', fontWeight: 500, whiteSpace: 'nowrap' }}>{on ? 'เชื่อมแล้ว' : a.how === 'mcp' ? 'ต้องเชื่อมใหม่' : a.how === 'webhook' ? 'Webhook' : a.how === 'claude' ? 'API key' : oa?.apps?.[a.id]?.ready ? 'กดเชื่อมได้' : 'เร็วๆ นี้'}</span>}</div>
-            {a.how === 'mcp' && <Plugged a={a} mine={mine.filter((s) => s.kind === 'oauth')} busy={busy} onAgain={again} onDrop={drop} onAdd={() => connect(a.id)} />}
+            {a.how === 'mcp' && <Plugged a={a} mine={mine.filter((s) => s.kind === 'oauth')} busy={busy} onAgain={again} onDrop={drop} onAdd={() => connect(a.id)} onAccess={access} />}
             {a.how === 'claude' && (ai?.notOwner ? <span style={{ fontSize: 12, color: '#6F727A' }}>ใช้ Claude ผ่านระบบของ QUARK · หัก credits ตามงาน</span> : ai ? <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <span style={{ fontSize: 12, color: ai.health?.key ? '#1B7F51' : '#D93036' }}>{ai.health?.key ? 'API key ใช้ได้ · ใช้ไปเดือนนี้ $' + Number(ai.spentUsd).toFixed(3) + ' จากเพดาน $' + ai.settings?.month_cap_usd : 'ยังไม่พบ API key ที่ใช้ได้ · ใส่ ANTHROPIC_API_KEY ใน Vercel'}</span>
               <div style={{ display: 'flex', gap: 8 }}>{ai.settings?.enabled ? <button style={btn2} onClick={() => aiToggle(false)}>ปิด AI</button> : <button style={btn} disabled={!ai.health?.key} onClick={() => aiToggle(true)}>เปิด AI</button>}</div></div> : <span style={{ fontSize: 12, color: '#6F727A' }}>กำลังตรวจ…</span>)}
@@ -107,9 +108,20 @@ function Auth({ a, cfg, mine, ws, busy, onAgain, onDrop }: { a: App; cfg: any; m
   </>;
 }
 // Connector ที่เชื่อมแล้ว: สถานะจริงจากการคุยกับผู้ให้บริการครั้งล่าสุด
-function Plugged({ a, mine, busy, onAgain, onDrop, onAdd }: { a: App; mine: any[]; busy: string; onAgain: (s: any) => void; onDrop: (s: any) => void; onAdd: () => void }) {
+// สิทธิ์ของผู้ช่วยกลางในแอปนี้ · Edit ยังต้องกดอนุมัติทีละเรื่อง · แอปเรื่องเงินอ่านได้อย่างเดียว
+function Access({ s, name, busy, onPick }: { s: any; name: string; busy: boolean; onPick: (v: string) => void }) {
+  const now = s.access ?? 'view';
+  return <span style={{ flexBasis: '100%', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', fontSize: 12, color: '#5E6068' }}>
+    <span style={{ flex: '1 1 110px' }}>สิทธิ์ของผู้ช่วยกลาง</span>
+    {s.app === 'stripe' ? <span>View เท่านั้น</span> : <span role="group" aria-label={'สิทธิ์ของผู้ช่วยกลางใน ' + name} style={{ display: 'flex', gap: 2, padding: 3, borderRadius: 12, background: '#F0F0F3' }}>
+      {[['view', 'View'], ['edit', 'Edit']].map(([k, t]) => <button key={k} aria-pressed={now === k} disabled={busy} onClick={() => now !== k && onPick(k)} style={{ minHeight: 34, padding: '0 14px', border: 0, borderRadius: 9, background: now === k ? '#fff' : 'transparent', color: '#18181B', font: 'inherit', fontWeight: 500, cursor: 'pointer' }}>{t}</button>)}
+    </span>}
+  </span>;
+}
+
+function Plugged({ a, mine, busy, onAgain, onDrop, onAdd, onAccess }: { a: App; mine: any[]; busy: string; onAgain: (s: any) => void; onDrop: (s: any) => void; onAdd: () => void; onAccess: (s: any, v: string) => void }) {
   return <>
-    {mine.map((s) => <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: 10, borderRadius: 12, background: '#FAFAFB' }}><span style={{ width: 8, height: 8, borderRadius: 4, background: s.status === 'error' ? '#D93036' : '#1F9D63', flex: 'none' }} /><span style={{ flex: '1 1 140px', minWidth: 0 }}><span style={{ display: 'block', fontWeight: 500 }}>{s.status === 'error' ? 'เชื่อมไม่ได้' : (s.tools ?? 0) + ' เครื่องมือพร้อมใช้'}</span><span style={{ fontSize: 12, color: s.status === 'error' ? '#D93036' : '#6F727A', overflowWrap: 'anywhere' }}>{s.status === 'error' ? s.last_error : 'ตรวจ ' + ago(s.last_at)}</span></span><button style={btn2} disabled={busy === s.id} onClick={() => onAgain(s)}>{busy === s.id ? 'กำลังตรวจ…' : 'ตรวจ'}</button><button style={{ ...btn2, color: '#D93036' }} onClick={() => onDrop(s)}>ยกเลิก</button></div>)}
+    {mine.map((s) => <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: 10, borderRadius: 12, background: '#FAFAFB' }}><span style={{ width: 8, height: 8, borderRadius: 4, background: s.status === 'error' ? '#D93036' : '#1F9D63', flex: 'none' }} /><span style={{ flex: '1 1 140px', minWidth: 0 }}><span style={{ display: 'block', fontWeight: 500 }}>{s.status === 'error' ? 'เชื่อมไม่ได้' : (s.tools ?? 0) + ' เครื่องมือพร้อมใช้'}</span><span style={{ fontSize: 12, color: s.status === 'error' ? '#D93036' : '#6F727A', overflowWrap: 'anywhere' }}>{s.status === 'error' ? s.last_error : 'ตรวจ ' + ago(s.last_at)}</span></span><button style={btn2} disabled={busy === s.id} onClick={() => onAgain(s)}>{busy === s.id ? 'กำลังตรวจ…' : 'ตรวจ'}</button><button style={{ ...btn2, color: '#D93036' }} onClick={() => onDrop(s)}>ยกเลิก</button><Access s={s} name={a.name} busy={busy === s.id} onPick={(v) => onAccess(s, v)} /></div>)}
     {mine.some((s) => s.status === 'error') && <button style={btn} onClick={onAdd}>เชื่อม {a.name} ใหม่</button>}
   </>;
 }
