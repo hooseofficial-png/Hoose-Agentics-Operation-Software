@@ -2,6 +2,7 @@ export const maxDuration = 60;
 export const dynamic = 'force-dynamic';
 // สตรีมสด (Server-Sent Events) ของหน้าภาพรวม: แหล่งข้อมูลที่เชื่อม งาน AI และ credits · ส่งทุก 3 วินาทีเมื่อมีอะไรเปลี่ยน
 // แอปที่ Authorize ไว้ ระบบดึงข้อมูลใหม่ให้เองทุก 2 นาทีระหว่างที่มีคนเปิดหน้านี้ · Webhook เข้ามาเห็นภายใน 3 วินาที
+import { planOf } from '@/server/src/owner';
 import { guard } from '@/lib/http';
 import { all, one, db } from '@/lib/db';
 import { pull } from '@/lib/connect';
@@ -16,9 +17,9 @@ async function snap(uid: string, w: string, id: string) {
     count(*) filter (where status = 'open')::int as running,
     (select json_agg(x) from (select action, status, at from eco_ai_calls where account_id = $1 and workspace_id = $2 order by at desc limit 5) x) as recent
     from eco_ai_calls where account_id = $1 and workspace_id = $2`, [uid, id]);
-  const acct = await one('select plan, credits_left from eco_accounts where id = $1', [uid]);
-  const bad = await problems(db, { id: uid, plan: acct?.plan ?? 'free' }, w).catch(() => []);
-  return { sources, ai, credits: acct?.credits_left ?? 0, plan: acct?.plan ?? 'free', bad: bad.length, top: bad.slice(0, 3) };
+  const acct = await one('select credits_left from eco_accounts where id = $1', [uid]), plan = (await planOf(db, uid)) ?? 'free';
+  const bad = await problems(db, { id: uid, plan }, w).catch(() => []);
+  return { sources, ai, credits: acct?.credits_left ?? 0, plan, bad: bad.length, top: bad.slice(0, 3) };
 }
 export async function GET(req: Request) {
   const g = await guard(req); if (g.res) return g.res; const w = String(new URL(req.url).searchParams.get('ws') ?? ''); const at = await spaceOf(db, g.user.id, w).catch((e: any) => { if (e.status) return null; throw e; }); if (!at) return new Response('ws', { status: 404 });
