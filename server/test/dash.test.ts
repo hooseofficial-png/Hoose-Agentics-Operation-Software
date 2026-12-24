@@ -9,7 +9,7 @@ type T = { id: string; src: string; vis: string; x: number; y: number; w: number
 const good = (l: T[]) => { for (const a of l) { assert.ok(a.x >= 0 && a.x + a.w <= 12 && a.y >= 0 && a.w >= 2 && a.h >= 4, JSON.stringify(a)); for (const b of l) if (a !== b) assert.ok(!(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h), a.id + ' ทับ ' + b.id); } };
 const get = (l: T[], id: string) => l.find((t) => t.id === id)!;
 test('ค่าเริ่มต้น: สถานะระบบมาก่อน แล้ว Subscription · ทุกข้อมูลมีรูปแบบที่วาดได้', () => {
-  const l: T[] = HOME(); good(l); assert.deepEqual([...l].sort((a, b) => a.y - b.y || a.x - b.x).slice(0, 2).map((t) => t.src), ['apps', 'subs']);
+  const l: T[] = HOME(); good(l); assert.deepEqual([...l].sort((a, b) => a.y - b.y || a.x - b.x).slice(0, 3).map((t) => t.src), ['subs', 'chiefs', 'outs']);
   for (const [k, s] of Object.entries<any>(SRCS)) { assert.ok(s.vis.length && s.vis.every((v: string) => VIS[v]), k); for (const v of s.vis) { const kind = s.own ? k : v === 'card' ? k : v; assert.ok(html.includes('{{w.is.' + kind + '}}'), k + ' ไม่มีหน้าตา ' + kind); } } assert.ok(AUTO.has('dash'));
 });
 test('ลากและปรับขนาดแบบสุ่ม 3,000 ครั้ง กล่องไม่ทับกัน ไม่หาย ไม่หลุดขอบ', () => {
@@ -26,7 +26,7 @@ test('กล่องสูงตามเนื้อหา โตได้ ห
 });
 test('เปลี่ยน Layout: กล่องเดิมอยู่ครบตามลำดับ ช่องที่เหลือว่างให้เลือก', () => {
   const l: T[] = HOME(); for (const k of Object.keys(LAYS)) { const p: T[] = pour(l, k); good(p); assert.deepEqual(p.filter((t) => t.src).map((t) => t.src).sort(), l.map((t) => t.src).sort(), k); assert.equal(settle(p).length, p.length); }
-  const few: T[] = pour(l.slice(0, 2), 'three'); assert.equal(few.length, 6); assert.equal(few.filter((t) => !t.src).length, 4); assert.equal(few[0].src, 'apps');
+  const few: T[] = pour(l.slice(0, 2), 'three'); assert.equal(few.length, 6); assert.equal(few.filter((t) => !t.src).length, 4); assert.equal(few[0].src, 'subs');
 });
 test('ข้อมูลที่เก็บไว้ผิดรูปหรือมาจากรุ่นอื่น: ใช้ส่วนที่ดี ไม่ล้ม', () => {
   for (const x of [undefined, null, 5, {}, { tiles: 'x' }]) assert.equal(readDash(x).length, 13); assert.deepEqual(readDash({ tiles: [] }), []);
