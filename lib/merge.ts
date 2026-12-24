@@ -1,6 +1,6 @@
 // รวม Workspace ที่ถูกแก้จากสองที่: เทียบกับรุ่นที่ทั้งสองฝั่งเคยเห็นตรงกัน (base)
 // แก้คนละชิ้นรวมให้เอง · แก้ชิ้นเดียวกันไม่ตรงกัน = clash ให้คนตัดสิน · ไม่มีการทิ้งงานเงียบ ๆ
-export type Sum = { k: string; m?: Record<string, string> };   // k = ลายนิ้วมือทั้งก้อน · m = ลายนิ้วมือรายชิ้น
+export type Sum = { k: string; m?: Record<string, string>; d?: Record<string, Record<string, string>> };   // k = ลายนิ้วมือทั้งก้อน · m = รายชิ้น · d = รายชิ้นที่ซ้อนอีกชั้น (กล่องและเส้นของโครงสร้าง)
 export type Sums = Record<string, Sum>;
 export type Clash = { key: string; id?: string; name: string };
 type Obj = Record<string, any>;
@@ -15,11 +15,27 @@ const items = (x: any): [string, any][] | null => {
   return isObj(x) ? Object.entries(x).filter(([, v]) => v !== undefined) : null;
 };
 const sum = (x: any): Sum => { const l = items(x); return { k: hash(canon(x)), ...(l ? { m: Object.fromEntries(l.map(([i, v]) => [i, hash(canon(v))])) } : {}) }; };
-export const sums = (s: Obj): Sums => Object.fromEntries(Object.entries(s ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => [k, sum(v)]));
+// ผังโครงสร้างเป็นก้อนเดียวที่มีกล่องและเส้นอยู่ข้างใน ต้องจำทีละกล่อง ไม่งั้นเพิ่มคนละกล่องก็นับว่าชน
+const NEST = new Set(['org']), marks = (x: any) => Object.fromEntries((items(x) ?? []).map(([i, v]) => [i, hash(canon(v))]));
+const deep = (x: any): Pick<Sum, 'd'> => isObj(x) ? { d: Object.fromEntries(Object.entries(x).filter(([, v]) => Array.isArray(v) && items(v)).map(([f, v]) => [f, marks(v)])) } : {};
+export const sums = (s: Obj): Sums => Object.fromEntries(Object.entries(s ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => [k, { ...sum(v), ...(NEST.has(k) ? deep(v) : {}) }]));
 const empty = (x: any) => x == null || x === '' || x === 0 || x === false || (typeof x === 'object' && !Object.keys(x).length);
 // ค่าที่ระบบจดเอง ไม่ใช่งานของคน: ชนกันแล้วใช้ของเครื่องนี้ ไม่ต้องถาม
 export const AUTO = new Set(['notes', 'members', 'jan', 'mind', 'rank', 'care', 'swept', 'desk', 'sfold', 'go', 'real', 'fresh', 'sessions', 'joined', 'office.cur', 'office.known', 'dash']);
 export const dirty = (local: Obj, base?: Sums) => { if (!base) return true; const now = sums(local); return Object.keys({ ...now, ...base }).some((k) => now[k]?.k !== base[k]?.k && !(base[k] === undefined && empty(local[k]))); };
+
+// รวมทีละชิ้น: ฝั่งเดียวที่ต่างจากรุ่นเดิมชนะ · ต่างทั้งคู่ให้ both ตัดสิน
+function blend(li: [string, any][], si: [string, any][], B: Record<string, string>, both: (id: string, l: any, s: any) => any, list: boolean): any {
+  const lm = new Map(li), sm = new Map(si), L = new Map(li.map(([i, v]) => [i, hash(canon(v))])), S = new Map(si.map(([i, v]) => [i, hash(canon(v))])), out = new Map<string, any>();
+  for (const id of new Set([...lm.keys(), ...sm.keys()])) {
+    const lh = L.get(id), sh = S.get(id), bh = B[id], v = lh === sh || lh === bh ? sm.get(id) : sh === bh ? lm.get(id) : both(id, lm.get(id), sm.get(id));
+    if (v !== undefined) out.set(id, v);
+  }
+  if (!list) return Object.fromEntries(out);
+  // ลำดับตามเครื่องนี้ · ของใหม่จากอีกฝั่งอยู่หัวหรือท้ายเหมือนที่ฝั่งนั้นวาง
+  const known = new Set(lm.keys()), at = si.findIndex(([id]) => known.has(id)), head = si.filter(([id], i) => !known.has(id) && at >= 0 && i < at), tail = si.filter(([id], i) => !known.has(id) && !(at >= 0 && i < at));
+  return [...head, ...li, ...tail].filter(([id]) => out.has(id)).map(([id]) => out.get(id));
+}
 
 export function merge(local: Obj, server: Obj, base: Sums = {}, prefer?: 'mine' | 'theirs'): { data: Obj; clash: Clash[] } {
   const data: Obj = {}, clash: Clash[] = [], L = sums(local), S = sums(server);
@@ -36,16 +52,14 @@ export function merge(local: Obj, server: Obj, base: Sums = {}, prefer?: 'mine' 
     if (S[key]?.k === b?.k || (!b && empty(s))) { put(l); continue; }
     const li = items(l), si = items(s);
     if (!li || !si || Array.isArray(l) !== Array.isArray(s) || (b && !b.m)) { put(pick(key, l, s)); continue; }
-    const lm = new Map(li), sm = new Map(si), B = b?.m ?? {}, out = new Map<string, any>();
-    for (const id of new Set([...lm.keys(), ...sm.keys()])) {
-      const lh = L[key].m![id], sh = S[key].m![id], bh = B[id]; let v: any;
-      if (lh === sh || lh === bh) v = sm.get(id); else if (sh === bh) v = lm.get(id); else v = pick(key, lm.get(id), sm.get(id), id);
-      if (v !== undefined) out.set(id, v);
-    }
-    if (!Array.isArray(l)) { data[key] = Object.fromEntries(out); continue; }
-    // ลำดับตามเครื่องนี้ · ของใหม่จากอีกฝั่งอยู่หัวหรือท้ายเหมือนที่ฝั่งนั้นวาง
-    const known = new Set(lm.keys()), at = si.findIndex(([id]) => known.has(id)), head = si.filter(([id], i) => !known.has(id) && at >= 0 && i < at), tail = si.filter(([id], i) => !known.has(id) && !(at >= 0 && i < at));
-    data[key] = [...head, ...li, ...tail].filter(([id]) => out.has(id)).map(([id]) => out.get(id));
+    data[key] = blend(li, si, b?.m ?? {}, (id, lv, sv) => {
+      const lf = items(lv), sf = items(sv), at = b?.d?.[id];
+      // b ไม่มี d = รุ่นที่จดไว้ก่อนแยกรายกล่อง: บอกไม่ได้ว่ากล่องที่หายถูกลบหรือเพิ่งเพิ่ม จึงถามคนเหมือนเดิม
+      if (NEST.has(key) && Array.isArray(lv) && Array.isArray(sv) && lf && sf && (at || !b)) return blend(lf, sf, at ?? {}, (n, x, y) => pick(key, x, y, n), true);
+      return pick(key, lv, sv, id);
+    }, Array.isArray(l));
+    // กล่องที่อีกฝั่งลบไปแล้ว: เส้นที่ชี้ไปหาไม่มีปลายทาง
+    if (key === 'org' && Array.isArray(data.org?.nodes) && Array.isArray(data.org.links)) { const ids = new Set(data.org.nodes.map((n: any) => n?.id)); data.org.links = data.org.links.filter((x: any) => !x?.a || !x?.b || (ids.has(x.a) && ids.has(x.b))); }
   }
   return { data, clash };
 }

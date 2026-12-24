@@ -28,7 +28,7 @@ button,label,select{-webkit-tap-highlight-color:transparent}
 .dt-pan{display:grid;grid-template-rows:0fr;transition:grid-template-rows .32s cubic-bezier(.2,.8,.3,1)}.dt-pan.on{grid-template-rows:1fr}.dt-pan>div{overflow:hidden;min-height:0}
 .dt-card{transition:border-color .15s,transform .15s}.dt-card:hover{border-color:#18181B;transform:translateY(-2px)}
 @media (prefers-reduced-motion:reduce){.dt-in,.dt-up{animation:none}.dt-pan,.dt-card{transition:none}}
-main{animation:pg-fade .36s cubic-bezier(.22,1,.36,1) both}main>*{animation:pg-rise .48s cubic-bezier(.22,1,.36,1) both}main>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3){animation-delay:.08s}main>*:nth-child(4){animation-delay:.12s}main>*:nth-child(n+5){animation-delay:.16s}@keyframes pg-fade{from{opacity:0}}@keyframes pg-rise{from{opacity:0;transform:translateY(8px)}}@media (prefers-reduced-motion:reduce){main,main>*{animation:none!important}}
+main{animation:pg-fade .36s cubic-bezier(.22,1,.36,1) both}main>*{animation:pg-rise .48s cubic-bezier(.22,1,.36,1) backwards}main>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3){animation-delay:.08s}main>*:nth-child(4){animation-delay:.12s}main>*:nth-child(n+5){animation-delay:.16s}@keyframes pg-fade{from{opacity:0}}@keyframes pg-rise{from{opacity:0;transform:translateY(8px)}}@media (prefers-reduced-motion:reduce){main,main>*{animation:none!important}}
 </style>
 </helmet>
 <div style="min-height:100%;background:#F6F6F8;color:#18181B;font:13px/1.45 Inter,'Noto Sans Thai',system-ui,sans-serif">

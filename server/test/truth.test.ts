@@ -47,3 +47,7 @@ test('BUG-009: หน้า Connect ไม่เรียก /api/admin/ai เ�
   const s = readFileSync(new URL('../../app/x/Connect.tsx', import.meta.url), 'utf8');
   assert.ok(s.includes("if (o && !o.owner) return setAi({ notOwner: true })")); assert.equal(s.split("fetch('/api/admin/ai', { cache: 'no-store' }).then").length, 2);
 });
+test('BUG-018: animation ของหน้าไม่ทิ้ง transform ไว้ที่กล่องแม่ ซึ่งทำให้เมนู position:fixed หลุดจากจุดที่กด', () => {
+  const dir = new URL('../../design/prototype/', import.meta.url), bad = readdirSync(dir).filter((f) => f.endsWith('.dc.html')).filter((f) => /animation:pg-rise [^;}]*\bboth\b/.test(page(f.replace('.dc.html', ''))));
+  assert.deepEqual(bad, []);
+});
