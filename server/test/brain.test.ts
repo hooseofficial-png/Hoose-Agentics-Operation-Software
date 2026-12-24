@@ -16,7 +16,7 @@ const call = (accountId: string, action: any, x = {}) => think(db, env, { reques
 
 before(async () => {
   assert.match(process.env.TEST_DATABASE_URL ?? '', /localhost|127\.0\.0\.1/, 'ทดสอบกับฐานข้อมูลในเครื่องเท่านั้น');
-  await db.query('drop schema public cascade; create schema public'); for (const f of ['001_ai_credits', '007_ai_result', '003_app', '012_office', '027_brief_cap']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
+  await db.query('drop schema public cascade; create schema public'); for (const f of ['001_ai_credits', '007_ai_result', '003_app', '012_office', '027_brief_cap', '028_fix_cap']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
   server = http.createServer((q, r) => { let b = ''; q.on('data', (d) => b += d); q.on('end', () => {
     const json = (s: number, x: any) => { r.writeHead(s, { 'content-type': 'application/json' }); r.end(JSON.stringify(x)); };
     if (q.headers['x-api-key'] !== 'test-only') return json(401, {}); if (q.url!.startsWith('/v1/models/')) return json(200, {});
@@ -44,6 +44,10 @@ test('งบรวมทั้งเดือนไม่ทะลุ', async ()
 test('ต้นทุนสูงสุดต่อ credit ไม่เกิน 0.004 USD แม้ต้องเขียน cache', async () => { for (const a of (await db.query('select * from eco_ai_actions')).rows) assert.ok(usd(pickModel(a.id, 'plus'), 0, a.max_out, a.max_in, 0) * (a.id === 'run' ? 0.5 : 1) / a.credits <= 0.004 + 1e-9, a.id); assert.ok(Object.keys(PRICE).length === 3); });
 // ค่าที่ใช้จริงสูงสุดจากการวัดกับ Claude จริง 24 ธ.ค. 2026: เพดานต้องเหลือเผื่ออย่างน้อยเท่าตัว
 test('BUG-012: โครงงานของห้องไม่ถูกตัดกลางคำตอบ', async () => { const id = await person('plus', 5); assert.equal((await call(id, 'brief')).ok, true); assert.ok(seen.at(-1).body.max_tokens >= 1078 * 2, String(seen.at(-1).body.max_tokens)); });
+test('BUG-013: แก้ผลงานจาก Office ที่ยาวได้ ไม่ติดเพดานทั้งขาเข้าและขาออก', async () => {
+  const id = await person('plus', 5), had = tokens; tokens = 5013; const r = await call(id, 'fix', { context: { work: { sections: [{ at: 1, title: 'แผน.md', points: ['ก'.repeat(20_000)] }] } } }); tokens = had;
+  assert.equal(r.ok, true, JSON.stringify(r)); assert.ok(seen.at(-1).body.max_tokens >= 3627 * 2); assert.equal(seen.at(-1).body.model, 'claude-haiku-5-5'); assert.equal(await left(id), 0); assert.equal(pickModel('fix', 'owner'), 'claude-opus-5-5');
+});
 test('อ่าน cache คิดเงินถูกกว่าขาเข้าปกติ 20 เท่าบน Sonnet', () => { assert.equal(usd('claude-sonnet-5-5', 0, 0, 0, 1e6), 0.1); assert.equal(usd('claude-sonnet-5-5', 1e6, 0), 2); assert.equal(pickModel('client_sum', 'plus'), 'claude-haiku-5-5'); assert.equal(pickModel('deliver', 'plus'), 'claude-sonnet-5-5'); });
 test('ไฟล์อ้างอิง: ส่ง PDF ได้ ปิดบังข้อความ และรับเฉพาะงานที่กำหนด', async () => {
   const id = await person('plus', 100), pdf = Buffer.from('%PDF-1.4').toString('base64'), files = [{ ref: 1, name: 'REF.pdf', pdf }, { ref: 2, name: 'note.txt', text: 'โทร 081-234-5678' }];
