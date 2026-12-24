@@ -538,8 +538,10 @@ class Component extends DCLogic {
   // Boxes the guard can stand on or lock: white cards with round corners, like the Janitor's ground.
   boxes(all) { return [...document.querySelectorAll('main section, main aside, main article, main div, main a, main button, main li')].filter((el) => { if (el.closest('[data-gd],[data-janitor]')) return false; const r = el.getBoundingClientRect(); if (r.width < 150 || r.height < 52 || (!all && (r.top < 96 || r.top > innerHeight - 70))) return false; const c = getComputedStyle(el); return c.backgroundColor === 'rgb(255, 255, 255)' && parseFloat(c.borderTopLeftRadius) >= 12; }); }
   boxAt(x, y) { return this.boxes(true).filter((el) => { const r = el.getBoundingClientRect(); return x > r.left && x < r.right && y > r.top && y < r.bottom; }).sort((a, b) => { const p = a.getBoundingClientRect(), q = b.getBoundingClientRect(); return p.width * p.height - q.width * q.height; })[0] ?? null; }
-  boxPath(el) { const p = []; while (el && el !== document.body && el.parentElement) { p.unshift([...el.parentElement.children].indexOf(el)); el = el.parentElement; } return p.join('.'); }
-  boxOf(path) { let el = document.body; for (const i of path.split('.')) { el = el?.children[+i]; if (!el) return null; } return el; }
+  // On Overview the boxes can be moved, so a lock there follows the box's own id, not its position on the page.
+  boxPath(el) { const own = el.closest('[data-box]'), top = own ?? document.body, p = []; while (el && el !== top && el.parentElement) { p.unshift([...el.parentElement.children].indexOf(el)); el = el.parentElement; } return (own ? '@' + own.dataset.box + '.' : '') + p.join('.'); }
+  // An older lock on Overview, made by position, covers the whole dashboard until it is unlocked. Showing the wrong box would be worse.
+  boxOf(path) { const own = path[0] === '@', at = path.split('.'), grid = document.querySelector('[data-grid]'); if (!own && grid && (this.props.page ?? 'Main') === 'Main') return grid; let el = own ? document.querySelector('[data-box="' + CSS.escape(at.shift().slice(1)) + '"]') : document.body; for (const i of at.filter(Boolean)) { el = el?.children[+i]; if (!el) return null; } return el; }
   boxName(el) { return (el.getAttribute('aria-label') || el.querySelector('h1,h2,h3,h4')?.textContent || el.innerText || 'กล่อง').trim().split('\n')[0].slice(0, 40); }
   // Right click on a box: the guard comes, locks it with his key, and the box stays shut until the passcode is right.
   callLock(el, mins, all) {

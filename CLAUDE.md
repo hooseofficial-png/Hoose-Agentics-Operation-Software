@@ -141,7 +141,7 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` `012` (หลัง `007`) `014` `015` (หลัง `012` และ `014`) `016` (หลัง `015`) `017` (หลัง `016`) `018` (หลัง `017`) `019` (หลัง `001`) `020` (หลัง `005`) `021` (หลัง `006`) `022` `023` (หลัง `020`) และ `024` (หลัง `004` `005` `014`) · ต้องลงก่อน deploy โค้ด (013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` `012` (หลัง `007`) `014` `015` (หลัง `012` และ `014`) `016` (หลัง `015`) `017` (หลัง `016`) `018` (หลัง `017`) `019` (หลัง `001`) `020` (หลัง `005`) `021` (หลัง `006`) `022` `023` (หลัง `020`) `024` (หลัง `004` `005` `014`) และ `025` (หลัง `003`) · ต้องลงก่อน deploy โค้ด (013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 **ตัวรัน migration** (`server/scripts/migrate.ts`, จดใน `eco_migrations`): `npm run migrate -- --check` ดูที่เหลือ · `npm run migrate` ลงไฟล์ที่เหลือตามเลข (ข้าม `002`) · ฐานที่ลงด้วยมือมาก่อน เช่น production ต้องใช้ `-- --baseline=<เลขล่าสุดที่ลงแล้ว>` ครั้งแรกครั้งเดียว · ใช้ host ที่ไม่มี `-pooler` · Preview ลงฐาน staging เองตอน build (`vercel-build`) production ไม่ลงเอง · ไฟล์ที่ลงแล้วห้ามแก้ ให้เพิ่มเลขถัดไป · ถ้าลงผ่าน Neon MCP ต้องเพิ่มแถวใน `eco_migrations` ด้วย
 
@@ -239,8 +239,15 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - **สมาชิก** (021, `server/src/members.ts`, `app/x/members.ts`): คนในทีมต้องมีบัญชีและเข้าร่วมผ่าน `/join/<รหัส>` เท่านั้น · สิทธิ์มีสองแบบ `edit` / `view` ตั้งที่ลิงก์เชิญ · **เส้นทางที่เขียนข้อมูล Workspace ต้องใช้ `editOf()` หรือ `canEdit()`** ไม่ใช่แค่ `spaceOf()` · รหัสเชิญสร้างที่ server ไม่รับจากข้อมูลหน้าจอ · ออนไลน์ = เห็นใน 45 วินาที · ห้ามส่ง id บัญชีหรืออีเมลของสมาชิกออกหน้าจอ (`face()`)
 - **Import Agent** (`server/src/agentkeys.ts`): รับเฉพาะ key `hoose_ag_…` เรียก GHOLA ผ่าน API ที่เผยแพร่เท่านั้น · หน้าจอเก็บแค่รหัสลิงก์ `mod.link`
 - **Subscription** (เดิมชื่อ ค่าระบบ · 023): นับเฉพาะที่ตัดซ้ำรายเดือนหรือมีข้อความเตือน/ตัดไม่สำเร็จ · คนเอาออกหรือนับเพิ่มได้ · ไม่มีการจดเอง ห้ามเพิ่มกลับ · ห้ามเปิดลิงก์หรือโหลดรูปจากอีเมล และห้ามล็อกอินเข้าเว็บผู้ขาย
+- ยอดรวม Subscription แสดงเป็นบาทสกุลเดียว: เรทจริงจาก Frankfurter (`server/src/fx.ts`, ส่งมากับ `GET /api/subs` เป็น `fx`) · ดึงไม่ได้แสดงแยกสกุล ห้ามใส่เรทตายตัว · รายการย่อยคงสกุลที่ตัดจริง
 - Webhook บิล (`/api/hook/<token>` ของแหล่ง `billing`) เก็บเฉพาะชื่อ ยอด วันที่ สถานะ ลง `eco_receipts` · ผู้ช่วย Mouse เห็นยอดเมื่อมีแถวใน `eco_mouse_access` และ Workspace ไม่มีสมาชิกอื่น
 - **Staging:** Preview ใช้ Neon project `hoose-ecosystem-staging` (`empty-mouse-07168095`) แยกจาก production · migration ใหม่ต้องลงที่นี่ก่อน production
+
+## Round 24 Dec 2026 (Overview จัดเองได้)
+- หน้าตาและตัวจัดกล่องอยู่ใน `design/prototype/Main.dc.html` (`SRCS` = ข้อมูล, `VIS` = รูปแบบ, `LAYS` = Layout, `HOME` = ค่าเริ่มต้น: เรื่องสั้นและสำคัญอยู่แถวบน กล่องใหญ่อยู่กลางถึงล่าง · Subscription เป็นป้ายในแถวหัวข้อ (`SubsBoard vis="chip"`) เพิ่มเป็นกล่องได้จาก Edit dashboard) · เพิ่มข้อมูลใหม่ = เพิ่มใน `SRCS` และ `INFO` · เทสต์ `server/test/dash.test.ts`
+- เก็บใน Space `dash{v,tiles[{id,src,vis,x,y,w,h,auto,name?}]}` ใช้ร่วมกันทั้ง Workspace · อ่านผ่าน `readDash()` เสมอ · สิทธิ์ดูอย่างเดียวไม่มีปุ่มแก้
+- กล่อง React ที่ใช้ข้อมูลสด (`AppsBoard`, `SubsBoard`, `LiveBoard`) ลงทะเบียนด้วย `provide()` แล้วแม่แบบเรียกด้วย `<dc-import>` · กล่องใช้ `/api/live` สตรีมเดียวกัน
+- ยามล็อกกล่องบน Overview ด้วยรหัสกล่อง (`@id`) ไม่ใช่ตำแหน่ง · ล็อกเก่าแบบตำแหน่งจะบังทั้งแดชบอร์ดจนกว่าจะปลด
 
 ## Round 24 Dec 2026 (ตัวชมพูอ่านและแก้ตามสิทธิ์)
 - **ตัวชมพู** (024, `server/src/pilot.ts`, `app/x/pilot.ts`, งาน AI `pilot` 4 credits): Claude อ่าน Workspace และแอปที่เชื่อมผ่าน MCP ได้เอง · การแก้ทุกอย่างเป็นการ์ดใน `eco_pilot_actions` ที่คนกดอนุมัติก่อนเสมอ ใช้ได้ครั้งเดียว · ห้ามเพิ่มทางให้แก้โดยไม่ผ่านการ์ด
@@ -250,3 +257,7 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - **คำตอบที่มาจากแอป** ห้ามเก็บข้อความลงแชตของ Workspace (สมาชิกเห็นแชตเดียวกัน) เก็บแค่ `rq` + `by` แล้วเจ้าของคำถามดึงจาก `GET /api/ai?id=` (อยู่ 7 วัน) · ยอด Subscription ใช้กฎเดียวกัน อ่านผ่าน `mouseSubs()` ตาม `eco_mouse_access`
 - **หน้า Agents** แสดงตัวที่นำเข้าจาก API และตัวที่เปิดอยู่เท่านั้น ไม่มีแท็บ Inactive · ไม่ได้ลบข้อมูลในฐาน · Janitor และยามเปิดปิดที่หน้าตั้งค่าบัญชี
 - **โครงสร้าง** ลากได้ 3 แบบ: กล่องเปล่า ทีมเปล่า ข้อความ (`node.memo`, ไม่มีลูกศรและไม่นับเป็นกล่อง) · **Office** พื้นแบบเดียวทุกห้อง ไม่มีปุ่มซูม (ใช้ล้อเมาส์หรือนิ้ว)
+
+## Round 24 Dec 2026 (เข้าสู่ระบบและเริ่มใช้งาน ธีมดำ)
+- `/login` `/start` `/reset` `/verify` `/join` ใช้ `app/components/Quark.tsx` + `app/auth.css` (ทุกกฎอยู่ใต้ `.qk` ไม่กระทบหน้าในแอป) · ไม่ได้มาจาก `design/prototype`
+- `/start`: โปรไฟล์ → ด้านงาน → บริษัท → เชื่อมแอป → Party Code · `GET|PATCH /api/onboarding` (`server/src/profile.ts`, ตาราง `eco_profiles`, 025) · กดเชื่อมส่ง `?from=start` ให้ `/api/connectors/*` พากลับมาที่เดิม · ตัวเลือกด้านงานและขนาดอยู่ที่ `lib/onboarding.ts`
