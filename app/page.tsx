@@ -1,2 +1,3 @@
 import { redirect } from 'next/navigation';
-export default function Home() { redirect('/Main.dc.html'); }
+import { HOME } from '@/lib/pages';
+export default function Home() { redirect(HOME); }

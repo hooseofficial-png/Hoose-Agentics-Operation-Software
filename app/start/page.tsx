@@ -41,7 +41,7 @@ export default function Start() {
     setLoadErr(''); const q = new URLSearchParams(location.search), step = q.get('step') as Step | null, m = await load();
     if (!m) { setLoadErr('เปิดข้อมูลของคุณไม่ได้'); return; }
     if (m.invite) { location.replace('/join/' + m.invite); return; }
-    if (m.space && step !== 'connect' && step !== 'invite') { location.replace('/Main.dc.html'); return; }
+    if (m.space && step !== 'connect' && step !== 'invite') { location.replace('/overview'); return; }
     setName(m.name); setTitle(m.title); setPhoto(m.avatar ?? ''); setJobs(m.jobs); setOther(m.jobOther); setSize(m.size ?? '');
     if (m.space && step) swap.set(step);
     if (q.get('err')) setErr(q.get('err')!.slice(0, 200));
@@ -79,9 +79,9 @@ export default function Start() {
       if (!r.ok) { setBusy(false); setErr(r.b.say); return; }
       freshStore(); history.replaceState(history.state, '', '/start?step=connect');
       const m = await load(); setBusy(false);
-      if (!m?.space) { location.href = '/Main.dc.html'; return; }
+      if (!m?.space) { location.href = '/overview'; return; }
       swap.go(m.space.role === 'view' ? 'done' : 'connect');
-    } else if (at === 'done') { setOut(true); freshStore(); setTimeout(() => { location.href = '/Main.dc.html'; }, 240); }
+    } else if (at === 'done') { setOut(true); freshStore(); setTimeout(() => { location.href = '/overview'; }, 240); }
     else { if (at === 'invite' || !flow.includes('invite')) celebrate(); next(); }
   };
 

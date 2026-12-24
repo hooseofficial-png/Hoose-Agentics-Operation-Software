@@ -179,3 +179,4 @@ Codex ที่ `354ebdb`/`afc5799`: การ์ดผูกกับ Workspace
 ผลและหลักฐาน: [bug register](docs/bug-register.md) · [audit](docs/stabilization-audit.md) · [e2e](docs/e2e-report.md) · [performance](docs/performance-report.md) · [release checklist](docs/release-checklist.md)
 เปิดอยู่: BUG-014 (P2), BUG-006, 008, 009, 010, 011 (P3)
 
+**UI-15 ลิงก์สั้น (เจ้าของสั่ง 24 ธ.ค.):** `/Main.dc.html` → `/overview` และทุกหน้าในแอป · ลิงก์เดิมพาไปลิงก์ใหม่พร้อม query · ทดสอบในเครื่องแล้ว · ยังไม่ merge และยังไม่ตรวจบน production

@@ -15,7 +15,7 @@ export default function Join({ params }: { params: Promise<{ code: string }> }) 
     setErr(''); if (nameless && !name.trim()) { setErr('ใส่ชื่อของคุณก่อน'); return; } setBusy(true);
     if (nameless) { const n = await fetch('/api/onboarding', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) }).catch(() => null); if (!n?.ok) { setErr((await n?.json().catch(() => null))?.say ?? 'บันทึกชื่อไม่สำเร็จ ลองใหม่'); setBusy(false); return; } }
     const r = await fetch('/api/party/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) }).catch(() => null), j = await r?.json().catch(() => ({}));
-    if (!r?.ok) { setErr(j?.say ?? 'เข้าร่วมไม่สำเร็จ ลองใหม่'); setBusy(false); return; } sessionStorage.setItem('eco-open', j.id); location.href = '/Main.dc.html';
+    if (!r?.ok) { setErr(j?.say ?? 'เข้าร่วมไม่สำเร็จ ลองใหม่'); setBusy(false); return; } sessionStorage.setItem('eco-open', j.id); location.href = '/overview';
   };
   const btn = { minHeight: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' };
   return (<AuthCard sub="คำเชิญเข้า Workspace">
