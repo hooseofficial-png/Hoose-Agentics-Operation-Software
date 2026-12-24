@@ -1,10 +1,14 @@
 // ปลายทาง Webhook สาธารณะ: LINE OA, n8n หรือระบบอื่นส่งข้อมูลเข้ามาที่นี่ · token ใน URL คือกุญแจ
 import { json } from '@/lib/http';
 import { db, one } from '@/lib/db';
+import { takeBill } from '@/server/src/billhook';
+import { limit } from '@/server/src/account';
 type P = { params: Promise<{ token: string }> };
 export async function POST(req: Request, { params }: P) {
   const { token } = await params; if (!/^[\w-]{20,64}$/.test(token)) return json({ error: 'not_found' }, 404);
-  const s = await one('select id from eco_sources where token = $1 and kind = $2', [token, 'webhook']); if (!s) return json({ error: 'not_found' }, 404);
+  const s = await one('select id, account_id, app from eco_sources where token = $1 and kind = $2', [token, 'webhook']); if (!s) return json({ error: 'not_found' }, 404);
+  // Webhook บิลเก็บเฉพาะยอด ไม่เก็บ payload
+  if (s.app === 'billing') { try { await limit(db, 'bill', s.id, 60, 60, 'ส่งถี่เกินไป'); await takeBill(db, s, (await req.text()).slice(0, 20_000)); } catch (e: any) { if (!e.status) console.error('[bill]', e.message); return json({ error: e.code ?? 'server', say: e.status ? e.message : 'บันทึกไม่สำเร็จ' }, e.status ?? 500); } return json({ ok: true }); }
   const recent = await one("select count(*)::int n from eco_source_items where source_id = $1 and at > now() - interval '1 minute'", [s.id]); if (recent.n >= 60) return json({ error: 'slow_down' }, 429);
   const text = (await req.text()).slice(0, 50_000); if (!text.trim()) return json({ error: 'empty' }, 400);
   let title = 'ข้อมูลเข้า', body = text; try { const j = JSON.parse(text); title = String(j.title ?? j.events?.[0]?.message?.text ?? j.text ?? j.event ?? j.type ?? j.events?.[0]?.type ?? title).slice(0, 120); body = flat(j).join('\n'); } catch {}

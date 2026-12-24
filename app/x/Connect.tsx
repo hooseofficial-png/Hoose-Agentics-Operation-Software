@@ -15,7 +15,7 @@ const GROUPS: [string, App[]][] = [
     { id: 'neon', name: 'Neon', sub: 'Postgres', how: 'mcp' },
     { id: 'sentry', name: 'Sentry', sub: 'Error ของแอป', how: 'mcp' },
     { id: 'stripe', name: 'Stripe', sub: 'การชำระเงิน', how: 'mcp' },
-    { id: 'gmail', name: 'Gmail', sub: 'ใบเสร็จค่าระบบ · หลายบัญชีได้', how: 'oauth' }]],
+    { id: 'gmail', name: 'Gmail', sub: 'Subscription จากอีเมล · หลายบัญชีได้', how: 'oauth' }]],
   ['เร็วๆ นี้', [
     { id: 'github', name: 'GitHub', sub: 'Repo · PR', how: 'oauth', hook: true, logo: '89c211fcaa5fe257b45b32e684ffab92' },
     { id: 'vercel', name: 'Vercel', sub: 'Deploy · เครดิต AI', how: 'oauth', logo: '44c46d91f0a597841f86a9814f916d68' },

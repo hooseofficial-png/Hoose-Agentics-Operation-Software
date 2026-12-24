@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { pilot, decide, kindOf, forbidden, vault, opOf, look, appsOf, accessOf, setAccess, setAppAccess } from '../src/pilot.ts';
+import { setMouse } from '../src/mouse.ts';
 import { spaceOf, sid } from '../src/space.ts';
 import { newSpace } from '../src/state.ts';
 import { session } from '../../lib/mcp.ts';
@@ -26,6 +27,7 @@ before(async () => {
   // แอปที่เชื่อมไว้ก่อน 024 ต้องเริ่มที่ View
   const early = randomUUID(); await db.query("insert into eco_accounts (id, plan) values ($1,'plus')", [early]); await db.query("insert into eco_sources (account_id, workspace_id, kind, app, name) values ($1,'w1','oauth','clickup','เก่า')", [early]);
   await db.query(sql('024_pilot')); await db.query(sql('024_pilot')); assert.equal((await one('select access from eco_sources')).access, 'view'); await db.query('delete from eco_accounts where id = $1', [early]);
+  for (const f of ['019_subscriptions', '020_receipts', '023_receipt_signals']) await db.query(sql(f));
   await db.query('update eco_ai_settings set enabled = true, month_cap_usd = 1000');
   const read = (r: any, f: (b: any) => void) => { let t = ''; r.on('data', (d: any) => t += d); r.on('end', () => f(t ? JSON.parse(t) : null)); }, json = (w: any, s: number, x: any) => { w.writeHead(s, { 'content-type': 'application/json' }); w.end(JSON.stringify(x)); };
   ai = http.createServer((r, w) => read(r, (b) => { if (r.url!.endsWith('count_tokens')) return json(w, 200, { input_tokens: typeof q.tokens === 'function' ? q.tokens(b) : 900 }); q.sent.push(b); if (q.status) return json(w, q.status, {}); json(w, 200, { usage, ...(b.tool_choice.type === 'none' ? end('พอแล้ว') : q.say.shift() ?? end('จบ')) }); })).listen(0);
@@ -112,4 +114,8 @@ test('ช่องข้อมูลที่ลบได้ถูกห้า�
   assert.deepEqual(await make({ archived: true }), []); let id = (await make({ name: 'x' }))[0].id; await db.query(`update eco_pilot_actions set args = '{"in_trash":true}' where id = $1`, [id]); await assert.rejects(okay(me, id), bad(502, 'app')); assert.deepEqual(q.calls, []);
   id = (await make({ name: 'x' }))[0].id; await db.query("update eco_pilot_actions set status = 'running', done_at = now() where id = $1", [id]); await assert.rejects(okay(me, id), bad(409, 'busy'));
   await db.query("update eco_pilot_actions set done_at = now() - interval '3 minutes' where id = $1", [id]); await assert.rejects(okay(me, id), (e: any) => /ไม่รู้ผล/.test(e.message)); assert.deepEqual(q.calls, []);
+});
+test('ยอด Subscription: อ่านได้เมื่อเจ้าของเปิดให้เท่านั้น และคำตอบเป็นส่วนตัว', async () => {
+  const me = await person(), go = async () => { q.sent = []; q.say = [use(['workspace_read', { section: 'subscriptions' }]), end('ตอบ')]; return (await say(me, 'Subscription เดือนนี้เท่าไร')).r.data; };
+  assert.deepEqual((await go()).apps, []); assert.equal(results(1)[0].is_error, true); await setMouse(db, me, true); assert.deepEqual((await go()).apps, ['Subscription']); assert.ok(!results(1)[0].is_error); assert.match(results(1)[0].content, /"month"/);
 });

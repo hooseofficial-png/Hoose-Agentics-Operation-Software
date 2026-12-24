@@ -1,7 +1,9 @@
 // เจ้าชมพู (ผู้ช่วยกลาง): อ่าน Workspace และแอปที่เชื่อมไว้ แล้วเสนอการแก้ · ทุกการเขียนต้องให้คนกดอนุมัติ
 // สิทธิ์: View = อ่านอย่างเดียว · Edit = เสนอการแก้ได้ · ลบถาวร จ่ายเงิน และขอรหัสลับ ทำไม่ได้ทุกกรณี
-import { api, usd, pickModel, type Answer, type Db, type Env, type Reason } from './brain.ts';
+import { api, usd, pickModel, type Answer, type Env, type Reason } from './brain.ts';
 import { Err, canEdit, type Space } from './space.ts';
+import { mouseSubs } from './mouse.ts';
+import type { Db } from './receipts.ts';
 import type { Full, Link, Tool } from '../../lib/mcp.ts';
 export type Access = 'view' | 'edit';
 export type App = { id: string; app: string; name: string; access: Access; locked: boolean; status: string; tools: Tool[] };
@@ -167,7 +169,7 @@ export async function pilot(db: Db, env: Env, reach: Reach, q: PilotAsk): Promis
   const usable = (a: App) => a.tools.filter((t) => { const k = kindOf(a.app, t); return k === 'read' || (k === 'write' && write(a)); });
   const appList = apps.length ? apps.map((a) => `${key(a)} = ${clip(safe.hide(a.name), 60)} · สิทธิ์ ${write(a) ? 'Edit' : 'View'}${a.status === 'error' ? ' · การเชื่อมมีปัญหา' : ''}\nเครื่องมือ: ${usable(a).slice(0, 150).map((t) => t.name + (kindOf(a.app, t) === 'write' ? '*' : '')).join(', ') || 'ยังไม่มีรายการ'}`).join('\n') : 'ยังไม่ได้เชื่อมแอป ถ้าผู้ใช้ถามถึงแอป ให้เปิดหน้า Connect';
   const tools = [
-    T('workspace_read', 'อ่านข้อมูลใน Workspace นี้ ใส่ id เพื่ออ่านรายละเอียดของชิ้นนั้น', { section: { type: 'string', enum: [...SECTIONS] }, id: S('id จากการอ่านครั้งก่อน ไม่มีให้เว้น') }, ['section']),
+    T('workspace_read', 'อ่านข้อมูลใน Workspace นี้ (subscriptions = ยอดค่าบริการรายเดือนของผู้ใช้) ใส่ id เพื่ออ่านรายละเอียดของชิ้นนั้น', { section: { type: 'string', enum: [...SECTIONS, 'subscriptions'] }, id: S('id จากการอ่านครั้งก่อน ไม่มีให้เว้น') }, ['section']),
     T('open_page', 'พาผู้ใช้ไปหน้าที่เกี่ยวข้อง ใช้เมื่อผู้ใช้ขอหรือจำเป็นต้องไปทำต่อที่นั่น', { page: { type: 'string', enum: Object.keys(PAGES) } }, ['page']),
     ...(canWrite ? [T('workspace_propose', 'เสนอการแก้ใน Workspace หนึ่งอย่าง ผู้ใช้จะเห็นการ์ดให้กดอนุมัติ · add_box(name,text) add_text(text) add_team(name) edit_box(id,name,text) link(id,to) edit_agent(id,name,text=prompt) rename_item(id,name) fix_item(id,text=ให้แก้อะไร) client_note(id ลูกค้า,text)', { op: { type: 'string', enum: OPS }, id: S('id ของสิ่งที่แก้'), to: S('id ปลายทาง ใช้กับ link'), name: S('ชื่อ'), text: S('ข้อความ') }, ['op'])] : []),
     ...(apps.length ? [
@@ -178,6 +180,10 @@ export async function pilot(db: Db, env: Env, reach: Reach, q: PilotAsk): Promis
   ];
   const runTool = async (name: string, x: Obj): Promise<string> => {
     const no = (t: string) => { throw new Error(t); };
+    if (name === 'workspace_read' && x.section === 'subscriptions') {
+      const subs = await mouseSubs(db, q.accountId, q.at); if (!subs) return no('ผู้ใช้ยังไม่ให้ดูยอด Subscription หรือ Workspace นี้มีสมาชิกคนอื่น · เปิดได้ที่การ์ด Subscription ในหน้า Overview ช่อง "ให้ Mouse เห็น"');
+      used.add('Subscription'); return JSON.stringify(subs); // ถือเป็นข้อมูลจากแอป: ไม่เก็บคำตอบลงแชตที่สมาชิกอาจเห็น
+    }
     if (name === 'workspace_read') return JSON.stringify(look(data, String(x.section ?? ''), typeof x.id === 'string' ? x.id : '', crew));
     if (name === 'open_page') { if (!Object.hasOwn(PAGES, String(x.page))) return no('ไม่มีหน้านี้'); go = x.page; return 'จะเปิดหน้า ' + PAGES[x.page] + ' ให้หลังตอบ'; }
     if (name === 'workspace_propose' && canWrite) {
