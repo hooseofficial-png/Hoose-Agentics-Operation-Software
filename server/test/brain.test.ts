@@ -18,7 +18,7 @@ const call = (accountId: string, action: any, x = {}) => think(db, env, { reques
 
 before(async () => {
   assert.match(process.env.TEST_DATABASE_URL ?? '', /localhost|127\.0\.0\.1/, 'ทดสอบกับฐานข้อมูลในเครื่องเท่านั้น');
-  await db.query('drop schema public cascade; create schema public'); for (const f of ['001_ai_credits', '007_ai_result', '003_app', '012_office', '011_auth', '025_quark_owner', '025_quark_owner']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
+  await db.query('drop schema public cascade; create schema public'); for (const f of ['001_ai_credits', '007_ai_result', '003_app', '012_office', '011_auth', '026_quark_owner', '026_quark_owner']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
   server = http.createServer((q, r) => { let b = ''; q.on('data', (d) => b += d); q.on('end', () => {
     const json = (s: number, x: any) => { r.writeHead(s, { 'content-type': 'application/json' }); r.end(JSON.stringify(x)); };
     if (q.headers['x-api-key'] !== 'test-only') return json(401, {}); if (q.url!.startsWith('/v1/models/')) return json(200, {});

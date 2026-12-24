@@ -23,7 +23,7 @@ const say = async (me: string, text: string, x: any = {}, ws = 'w1') => { const 
 const okay = (me: string, id: string, act: any = 'ok', at = 'w1') => decide(db, reach, me, id, act, at, (ws) => spaceOf(db, me, ws)), sent = () => JSON.stringify(q.sent), results = (i: number) => q.sent[i].messages.at(-1).content;
 before(async () => {
   assert.match(base, /localhost|127\.0\.0\.1/, 'ฐานในเครื่องเท่านั้น'); root = new pg.Pool({ connectionString: base }); await root.query('create database ' + name); const u = new URL(base); u.pathname = '/' + name; db = new pg.Pool({ connectionString: u.toString(), max: 12 });
-  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '011_auth', '014_workspace_map', '021_members', '025_quark_owner']) { if (f === '014_workspace_map') await db.query(sql('012_office')); await db.query(sql(f)); }
+  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '011_auth', '014_workspace_map', '021_members', '026_quark_owner']) { if (f === '014_workspace_map') await db.query(sql('012_office')); await db.query(sql(f)); }
   // แอปที่เชื่อมไว้ก่อน 024 ต้องเริ่มที่ View
   const early = randomUUID(); await db.query("insert into eco_accounts (id, plan) values ($1,'plus')", [early]); await db.query("insert into eco_sources (account_id, workspace_id, kind, app, name) values ($1,'w1','oauth','clickup','เก่า')", [early]);
   await db.query(sql('024_pilot')); await db.query(sql('024_pilot')); assert.equal((await one('select access from eco_sources')).access, 'view'); await db.query('delete from eco_accounts where id = $1', [early]);
