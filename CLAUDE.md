@@ -26,17 +26,23 @@
 - Definition of Done: เทสต์ผ่านกับ Postgres จริง + `npm run build` ผ่าน + migration ลง production + ตรวจบนเว็บจริง + รายงานครบ 6 หัวข้อ
 
 ## GHOLA (`/ghola`) · สร้าง สอน และแบ่งปัน agent
+
+**กติกาเจ้าของ 23 ธ.ค. 2569 สำหรับ Claude และ Codex** — QUARK และ GHOLA ต้องอยู่คนละฐานข้อมูล ห้ามใช้บัญชี session เครดิต หรือตารางร่วมกัน เชื่อมกันได้เฉพาะผ่าน API สำเร็จรูปที่ GHOLA เผยแพร่จาก Agent เท่านั้น ดู [ขอบเขตและเกณฑ์ตรวจรับ](docs/ghola/architecture.md) กติกานี้แทนคำแนะนำเดิมที่ขัดกันทุกข้อ
+
+ก่อนเริ่มงานแยกฐานหรือย้ายข้อมูล ให้อ่าน [คู่มือย้าย GHOLA และเกณฑ์ทดสอบ](docs/ghola/migration.md) และตรวจสภาพต้นทางกับปลายทางใหม่ทุกครั้ง
+
+รายการด้านล่างอธิบายโค้ดปัจจุบัน ส่วนที่ยังใช้ข้อมูลร่วมกันเป็นงานที่ต้องแยก ห้ามเพิ่มการพึ่งพาข้ามแอป
 - **GHOLA = Agentic Training Labs ไม่ใช่ Workspace** (เจ้าของย้ำ 22 ธ.ค. 2026) · QUARK = Workspace · งานที่สั่งใน GHOLA แก้ในโฟลเดอร์ `ghola` เท่านั้น ห้ามแตะ `design/prototype` และ `app/x` ถ้าไม่ได้สั่ง · ห้ามใช้คำว่า Workspace ในหน้า GHOLA
 - **ไม่มีหน้าเข้าสู่ระบบคั่น:** เปิด `/ghola` ได้เลย ถามเข้าสู่ระบบเมื่อต้องบันทึก ดูข้อมูลของตัวเอง หรือใช้ AI · session ของตัวเอง (cookie `ghola_s`, `lib/ghola.ts`) แยกจาก QUARK (`eco_s`) · บัญชีชุดเดียวกัน · ถ้าล็อกอิน QUARK อยู่จะเข้าได้เองเว้นแต่เพิ่งกดออก
-- จุดเดียวที่สองแอปคุยกัน: `/api/ghola-link` (ใช้ session ของ QUARK) และ `brainFor` · ชื่อเดิม Quasar เหลือแค่ตาราง `qs_*`, ไฟล์ SQL และลิงก์เก่าที่ redirect ใน `next.config.mjs`
-- บัญชี ฐานข้อมูล และ credits ชุดเดียวกับ Ecosystem · หน้า `app/ghola/route.ts` → `public/ghola/` (engine.js วาดตัวละคร + ตัวค้น · data.js กติกาและ Prompt ที่ server ใช้ร่วม · app.js หน้าจอ)
+- เส้นทางเดิมที่ต้องเปลี่ยนเป็นการเรียก Agent API เท่านั้น ได้แก่ `/api/ghola-link` (ใช้ session ของ QUARK) และ `brainFor` · ชื่อเดิม Quasar เหลือแค่ตาราง `qs_*`, ไฟล์ SQL และลิงก์เก่าที่ redirect ใน `next.config.mjs`
+- งานค้างในการแยกระบบ — ปัจจุบันบัญชี ฐานข้อมูล และ credits ยังใช้ร่วมกับ Ecosystem · หน้า `app/ghola/route.ts` → `public/ghola/` (engine.js วาดตัวละคร + ตัวค้น · data.js กติกาและ Prompt ที่ server ใช้ร่วม · app.js หน้าจอ)
 - Server: `server/src/ghola/` api.ts (เส้นทาง + validation) · store.ts (SQL) · sandbox.ts + net.ts (โค้ดของเจ้าของ) · train.ts (เทรนทีละขั้น) · claude.ts (เรียก Claude ผ่าน `eco_ai_begin/end`) · SQL `008_quasar.sql` `009_quasar_link.sql`
 - เทรน: `POST agents/:id/train` แล้วเรียก `POST agents/:id/train/:run` ซ้ำจนจบ · ข้อสอบและคะแนนทำที่ server เท่านั้น · lease 75 วิ กันทำซ้อน · ปิดหน้าแล้วทำต่อได้
 - API ภายนอก: `GET|POST /api/ghola/v1/agent` ด้วย `Bearer hoose_ag_…` · สิทธิ์จริง = ของ key ∩ ของ agent · 30 ครั้ง/นาที
 - ใครใช้ AI ได้: `qs_settings.ai_plans` (ตอนนี้ `{owner}`) · เปิดเพิ่ม: `update qs_settings set ai_plans = '{owner,plus,ent}'` · ราคาใน `eco_ai_actions` แถว `qs_*`
 - **Lab = สมอง** (`009_quasar_link.sql`): แก้ใน Lab แล้วทุกที่ที่เชื่อมด้วย key ใช้ของใหม่ทันที · key scope `*` = ความสามารถทั้งหมดของ agent ตอนนั้น · key ที่เลือกสิทธิ์เองจะคงที่
 - เลเวล: ใช้งาน 1 งาน = 10 XP, เทรนที่ดีขึ้น = 30 XP, Lv = ⌊√(XP/30)⌋+1 · "ใช้อยู่ที่" มาจาก `qs_key_places` (การเรียกจริง) · Inactive = ทุกที่เรียกไม่ได้ (403 `inactive`)
-- เข้า QUARK: Agents › Import › API key วาง `hoose_ag_…` → `/api/ghola-link` เก็บแค่รหัสลิงก์ใน `asset.qs` ไม่เก็บ key · `/api/ai` ดึงสมองล่าสุดผ่าน `brainFor`
+- การเชื่อมเดิมที่ต้องเปลี่ยนใน QUARK ผ่าน Agents › Import › API key วาง `hoose_ag_…` → `/api/ghola-link` เก็บแค่รหัสลิงก์ใน `asset.qs` ไม่เก็บ key · `/api/ai` ดึงสมองล่าสุดผ่าน `brainFor`
 - หน้าเว็บอื่น: key `hoose_pk_…` ผูก origin + เพดานต่อวัน · ฝังด้วย `public/ghola/embed.js` · server อื่นส่ง header `x-hoose-app` บอกชื่อแอป
 - โค้ดของเจ้าของ (`qs_codes`, เฉพาะ `ai_plans`): `server` รันใน QuickJS (`sandbox.ts` 16 MB, ไม่เห็น env/ไฟล์/DB, fetch ผ่าน `net.ts` กัน SSRF) agent เรียกเองได้ ≤2 ครั้งต่องาน · `page` รันในเว็บที่ฝัง Mod · ไม่ออก Community
 - โมเดล Sonnet 5.5 ทุกแพ็กเกจ · ตัวตั้งต้น 6 ตัวอยู่ในตาราง `qs_public_agents` ไม่ได้ฝังในโค้ด
