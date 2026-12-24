@@ -67,3 +67,15 @@ test('รวม: แก้คนละชิ้นได้ครบ แก้�
   const del = merge(S({ assets: [b.assets[1]] }), S({ assets: [{ id: 'a', name: 'ก', v: 9 }, b.assets[1]] }), B); assert.equal(del.clash.length, 1, 'ฝั่งหนึ่งลบ อีกฝั่งแก้ = ถาม'); assert.deepEqual(merge(S({ notes: [{ id: '1' }] }), S({ notes: [{ id: '2' }] }), B).clash, []); assert.deepEqual(merge(S({ rank: { a: 1 } }), S({ rank: { a: 2 } }), B).clash, [], 'ค่าที่ระบบจดเองไม่ถาม');
 });
 test('รวม: ลำดับช่องไม่มีผล ค่าเริ่มต้นที่หน้าจอเติมไม่นับเป็นการแก้', () => { assert.ok(same({ a: 1, b: { c: 1, d: undefined } }, { b: { c: 1 }, a: 1 })); assert.equal(dirty({ fresh: true, assets: [], teams: {}, meet: null }, sums({ fresh: true })), false); assert.equal(dirty({ fresh: true, assets: [{ id: 'x' }] }, sums({ fresh: true })), true); assert.equal(dirty({}, sums({ a: 1 })), true); assert.equal(dirty({ a: 1 }), true); });
+
+test('รวมโครงสร้าง: เพิ่มคนละกล่องได้ครบ แก้กล่องเดียวกันถามเฉพาะกล่องนั้น Workspace ใหม่ไม่ถามเพราะค่าตั้งต้น', () => {
+  const ceo = { id: 'ceo', name: 'ผู้บริหาร' }, x = { id: 'x', name: 'ขาย' }, org = (nodes: any[], links: any[] = []) => ({ org: { id: 'main', name: 'หลัก', nodes, links } }), base = org([ceo, x], [{ id: 'l', a: 'ceo', b: 'x' }]), B = sums(base);
+  const add = merge(org([ceo, x, { id: 'p', name: 'คอม' }], base.org.links), org([ceo, x, { id: 'q', name: 'มือถือ' }], base.org.links), B);
+  assert.deepEqual(add.clash, []); assert.deepEqual(add.data.org.nodes.map((n: any) => n.id), ['ceo', 'x', 'p', 'q']); assert.equal(add.data.org.links.length, 1);
+  const cut = merge(org([ceo]), org([ceo, x, { id: 'q', name: 'ใหม่' }], [...base.org.links, { id: 'm', a: 'x', b: 'q' }]), B); assert.deepEqual(cut.clash, []); assert.deepEqual(cut.data.org.nodes.map((n: any) => n.id), ['ceo', 'q']); assert.deepEqual(cut.data.org.links, [], 'เส้นไปกล่องที่ลบแล้วไม่ค้าง');
+  const l = org([ceo, { ...x, name: 'ของฉัน' }], base.org.links), s = org([{ ...ceo, name: 'ประธาน' }, { ...x, name: 'ของเขา' }], base.org.links), c = merge(l, s, B); assert.deepEqual(c.clash, [{ key: 'org', id: 'x', name: 'ของฉัน' }]);
+  assert.deepEqual(merge(l, s, B, 'mine').data.org.nodes.map((n: any) => n.name), ['ประธาน', 'ของฉัน']); assert.deepEqual(merge(l, s, B, 'theirs').data.org.nodes.map((n: any) => n.name), ['ประธาน', 'ของเขา']);
+  assert.equal(merge(org([ceo]), org([{ ...ceo, name: 'แก้' }, x], base.org.links), B).clash.length, 0, 'ลบคนละกล่องกับที่อีกฝั่งแก้'); assert.equal(merge(org([ceo]), org([ceo, { ...x, name: 'แก้' }], base.org.links), B).clash.length, 1, 'ฝั่งหนึ่งลบ อีกฝั่งแก้ = ถาม');
+  const first = merge({ ...org([ceo]), folders: [{ id: 'f' }] }, org([ceo, x]), sums({ real: 1 })); assert.deepEqual(first.clash, []); assert.deepEqual(first.data.org.nodes.map((n: any) => n.id), ['ceo', 'x']);
+  const old = structuredClone(B); delete old.org.d; assert.equal(merge(org([ceo, x, { id: 'p' }], base.org.links), org([ceo, x, { id: 'q' }], base.org.links), old).clash.length, 1, 'รุ่นที่จดไว้ก่อนหน้านี้ยังถาม ไม่เดา');
+});
