@@ -16,7 +16,7 @@ export function SubsBoard({ vis }: { vis?: string }) {
   const [d, setD] = useState<any>(null), [hook, setHook] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false), [mail, setMail] = useState(false), [scan, setScan] = useState(''), alive = useRef(true);
   const call = async (url: string, init?: RequestInit) => {
     setErr(''); setBusy(true);
-    try { const r = await fetch(url, init), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.say ?? 'โหลดไม่สำเร็จ ลองใหม่อีกครั้ง'); setD((v: any) => ({ mouse: v?.mouse, ...j })); return true; }
+    try { const r = await fetch(url, init), j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.say ?? 'โหลดไม่สำเร็จ ลองใหม่อีกครั้ง'); setD((v: any) => ({ mouse: v?.mouse, fx: v?.fx, ...j })); return true; }
     catch (e: any) { setErr(e.message || 'เชื่อมต่อไม่ได้'); return false; } finally { setBusy(false); }
   };
   const check = async (boxes: any[]) => {
@@ -37,12 +37,15 @@ export function SubsBoard({ vis }: { vis?: string }) {
     fetch('/api/subs', { cache: 'no-store' }).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.say); setD(j); const old = j.boxes.filter((b: any) => b.status !== 'error' && (q.get('ok') === 'gmail' || !b.last_at || Date.now() - new Date(b.last_at).getTime() > 3600_000)); if (old.length) check(old); }).catch((e) => setErr(e.message || 'เชื่อมต่อไม่ได้'));
     return () => { alive.current = false; };
   }, []);
+  // ยอดรวมแสดงเป็นบาทสกุลเดียว (≈ เมื่อแปลงจากดอลลาร์) · ไม่มีเรทจาก server = แสดงแยกสกุลตามจริง
+  const rate = d?.fx?.rate as number | undefined, baht = (m: Record<string, number>): Record<string, number> => rate && m?.USD > 0 ? { THB: Math.round((m.THB ?? 0) + m.USD * rate) } : m ?? {};
+  const about = (m: Record<string, number>) => rate && m?.USD > 0 ? '≈ ' : '', rateSay = rate && d.total?.USD > 0 ? 'เรท ' + rate + ' บาทต่อดอลลาร์ ณ ' + d.fx.date : undefined;
   // แบบตัวเลข: ยอดของเดือนอย่างเดียว กดแล้วเปิดรายการเต็ม
   if (vis === 'num' && !full) {
-    const sum = Object.entries((d?.total ?? {}) as Record<string, number>).filter(([, n]) => n > 0), miss = d?.missing?.length ?? 0, late = (d?.vendors ?? []).some((v: any) => v.on && v.state === 'failed');
-    return (<button type="button" onClick={() => setFull(true)} aria-label="Subscription เดือนนี้ กดเพื่อดูรายการ" style={{ border: 0, background: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 6, font: `13px/1.45 ${F}`, color: '#18181B' }}>
+    const sum = Object.entries(baht(d?.total)).filter(([, n]) => n > 0), miss = d?.missing?.length ?? 0, late = (d?.vendors ?? []).some((v: any) => v.on && v.state === 'failed');
+    return (<button type="button" onClick={() => setFull(true)} aria-label="Subscription เดือนนี้ กดเพื่อดูรายการ" title={rateSay} style={{ border: 0, background: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 6, font: `13px/1.45 ${F}`, color: '#18181B' }}>
       <span style={{ fontSize: 12, fontWeight: 600, color: '#6F727A' }}>Subscription</span>
-      {(sum.length ? sum : [['', 0]]).map(([c, n]) => <span key={String(c)} style={{ fontSize: 30, fontWeight: 600, letterSpacing: -1, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums', color: late || err ? '#D93036' : '#18181B' }}>{c ? money(Number(n), String(c)) : '—'}</span>)}
+      {(sum.length ? sum : [['', 0]]).map(([c, n]) => <span key={String(c)} style={{ fontSize: 30, fontWeight: 600, letterSpacing: -1, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums', color: late || err ? '#D93036' : '#18181B' }}>{c ? about(d.total) + money(Number(n), String(c)) : '—'}</span>)}
       {miss > 0 && <span style={{ alignSelf: 'flex-start', padding: '2px 9px', borderRadius: 999, background: '#FFF3E0', color: '#8A5200', fontSize: 12, fontWeight: 600 }}>ตกหล่น {miss}</span>}
     </button>);
   }
@@ -53,7 +56,7 @@ export function SubsBoard({ vis }: { vis?: string }) {
   const webhook = async () => { const j = await post('/api/subs/hook', { ws: (window as any).__hooseEco4?.cur?.() ?? '' }); if (!j) return; const url = location.origin + j.path; setHook(url); navigator.clipboard?.writeText(url).then(() => toast('คัดลอก Webhook แล้ว')).catch(() => {}); };
   const mouse = async (v: boolean) => { const j = await post('/api/subs/mouse', { on: v }); if (j) setD((x: any) => ({ ...x, mouse: j.mouse })); };
   const on = (d?.vendors ?? []).filter((v: any) => v.on), off = (d?.vendors ?? []).filter((v: any) => !v.on), miss = d?.missing ?? [], row = { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' as const, borderTop: '1px solid #F2F2F5', paddingTop: 8 };
-  const totals = d ? Object.entries(d.total as Record<string, number>).filter(([, n]) => n > 0) : [];
+  const totals = d ? Object.entries(baht(d.total)).filter(([, n]) => n > 0) : [];
   const order: Record<string, number> = { failed: 0, due: 1, wait: 2, paid: 3, later: 4, quiet: 5 };
   const says = (v: any) => v.state === 'failed' ? 'ตัดไม่สำเร็จ' : v.state === 'due' ? (v.next?.due_on ? 'ตัด ' + day(v.next.due_on) : 'เตือนจ่าย') : v.state === 'later' ? 'เริ่ม ' + day(v.next.due_on) : v.state === 'wait' ? 'รอตัด' : v.state === 'paid' ? 'ตัดแล้ว ' + day(v.last.at) : 'ไม่มีรายการ';
   const tone = (s: string) => s === 'failed' ? '#D93036' : s === 'due' ? '#B26A00' : '#8A8D96';
@@ -63,9 +66,9 @@ export function SubsBoard({ vis }: { vis?: string }) {
       {mail && d && !d.boxes.length && <button type="button" onClick={link2} style={link}>+ เชื่อม Gmail</button>}
     </div>
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 16, flexWrap: 'wrap' }}>
-      {!d ? <span style={{ color: '#8A8D96' }}>{err ? '—' : 'กำลังโหลด…'}</span> : totals.length ? totals.map(([c, n]) => <span key={c} style={{ fontSize: 30, fontWeight: 600, letterSpacing: -1, fontVariantNumeric: 'tabular-nums' }}>{money(n, c)}</span>) : <span style={{ color: '#5E6068' }}>{d.vendors.length || d.boxes.length ? 'ไม่มียอด' : mail ? 'ยังไม่ได้เชื่อม' : 'Gmail ยังไม่เปิดใช้'}</span>}
+      {!d ? <span style={{ color: '#8A8D96' }}>{err ? '—' : 'กำลังโหลด…'}</span> : totals.length ? totals.map(([c, n]) => <span key={c} style={{ fontSize: 30, fontWeight: 600, letterSpacing: -1, fontVariantNumeric: 'tabular-nums' }}>{about(d.total) + money(n, c)}</span>) : <span style={{ color: '#5E6068' }}>{d.vendors.length || d.boxes.length ? 'ไม่มียอด' : mail ? 'ยังไม่ได้เชื่อม' : 'Gmail ยังไม่เปิดใช้'}</span>}
     </div>
-    {d && (sums(d.paid) || sums(d.expected) || sums(d.owed)) && <div style={{ fontSize: 12, color: '#5E6068' }}>{[sums(d.paid) && 'ตัดแล้ว ' + sums(d.paid), sums(d.expected) && 'รอตัด ' + sums(d.expected)].filter(Boolean).join(' · ')}{sums(d.owed) && <span style={{ color: '#D93036' }}> · ค้างจ่าย {sums(d.owed)}</span>}</div>}
+    {d && (sums(d.paid) || sums(d.expected) || sums(d.owed)) && <div style={{ fontSize: 12, color: '#5E6068' }}>{[sums(d.paid) && 'ตัดแล้ว ' + about(d.paid) + sums(baht(d.paid)), sums(d.expected) && 'รอตัด ' + about(d.expected) + sums(baht(d.expected))].filter(Boolean).join(' · ')}{sums(d.owed) && <span style={{ color: '#D93036' }}> · ค้างจ่าย {about(d.owed) + sums(baht(d.owed))}</span>}</div>}
     {vis === 'num' && <button type="button" onClick={() => setFull(false)} style={{ ...link, alignSelf: 'flex-end' }}>ย่อ</button>}
     {scan && <div role="status" style={{ fontSize: 12, color: '#6E56CF' }}>{scan}</div>}
     {err && <div role="alert" style={{ color: '#D93036' }}>{err} <button type="button" onClick={() => call('/api/subs')} style={link}>ลองใหม่</button></div>}
