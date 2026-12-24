@@ -244,7 +244,7 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - **Staging:** Preview ใช้ Neon project `hoose-ecosystem-staging` (`empty-mouse-07168095`) แยกจาก production · migration ใหม่ต้องลงที่นี่ก่อน production
 
 ## Round 24 Dec 2026 (Overview จัดเองได้)
-- หน้าตาและตัวจัดกล่องอยู่ใน `design/prototype/Main.dc.html` (`SRCS` = ข้อมูล, `VIS` = รูปแบบ, `LAYS` = Layout, `HOME` = ค่าเริ่มต้น: เรื่องสั้นและสำคัญอยู่แถวบน กล่องใหญ่อยู่กลางถึงล่าง) · เพิ่มข้อมูลใหม่ = เพิ่มใน `SRCS` และ `INFO` · เทสต์ `server/test/dash.test.ts`
+- หน้าตาและตัวจัดกล่องอยู่ใน `design/prototype/Main.dc.html` (`SRCS` = ข้อมูล, `VIS` = รูปแบบ, `LAYS` = Layout, `HOME` = ค่าเริ่มต้น: เรื่องสั้นและสำคัญอยู่แถวบน กล่องใหญ่อยู่กลางถึงล่าง · Subscription เป็นป้ายในแถวหัวข้อ (`SubsBoard vis="chip"`) เพิ่มเป็นกล่องได้จาก Edit dashboard) · เพิ่มข้อมูลใหม่ = เพิ่มใน `SRCS` และ `INFO` · เทสต์ `server/test/dash.test.ts`
 - เก็บใน Space `dash{v,tiles[{id,src,vis,x,y,w,h,auto,name?}]}` ใช้ร่วมกันทั้ง Workspace · อ่านผ่าน `readDash()` เสมอ · สิทธิ์ดูอย่างเดียวไม่มีปุ่มแก้
 - กล่อง React ที่ใช้ข้อมูลสด (`AppsBoard`, `SubsBoard`, `LiveBoard`) ลงทะเบียนด้วย `provide()` แล้วแม่แบบเรียกด้วย `<dc-import>` · กล่องใช้ `/api/live` สตรีมเดียวกัน
 - ยามล็อกกล่องบน Overview ด้วยรหัสกล่อง (`@id`) ไม่ใช่ตำแหน่ง · ล็อกเก่าแบบตำแหน่งจะบังทั้งแดชบอร์ดจนกว่าจะปลด

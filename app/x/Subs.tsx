@@ -1,6 +1,7 @@
 'use client';
 // กล่อง Subscription บนหน้าภาพรวม · นับเฉพาะที่ตัดรายเดือนหรือมีข้อความเตือน อ่านจาก Gmail ที่เชื่อมไว้ · คนสั่งไม่นับได้ · /api/subs
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { toast } from './fx';
 const F = "Inter,'Noto Sans Thai',system-ui,sans-serif";
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
@@ -41,8 +42,12 @@ export function SubsBoard({ vis }: { vis?: string }) {
   const rate = d?.fx?.rate as number | undefined, baht = (m: Record<string, number>): Record<string, number> => rate && m?.USD > 0 ? { THB: Math.round((m.THB ?? 0) + m.USD * rate) } : m ?? {};
   const about = (m: Record<string, number>) => rate && m?.USD > 0 ? '≈ ' : '', rateSay = rate && d.total?.USD > 0 ? 'เรท ' + rate + ' บาทต่อดอลลาร์ ณ ' + d.fx.date : undefined;
   // แบบตัวเลข: ยอดของเดือนอย่างเดียว กดแล้วเปิดรายการเต็ม
-  if (vis === 'num' && !full) {
+  const chip = vis === 'chip';
+  if ((vis === 'num' || chip) && !full) {
     const sum = Object.entries(baht(d?.total)).filter(([, n]) => n > 0), miss = d?.missing?.length ?? 0, late = (d?.vendors ?? []).some((v: any) => v.on && v.state === 'failed');
+    if (chip) return (<button type="button" className="ov-chip" onClick={() => setFull(true)} aria-label="Subscription เดือนนี้ กดเพื่อดูรายการ" title={rateSay} style={{ minHeight: 30, padding: '0 11px', border: 0, borderRadius: 999, background: '#fff', boxShadow: '0 1px 2px rgba(16,16,24,.06)', color: '#5E6068', font: `12px ${F}`, display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', cursor: 'pointer' }}>
+      Subscription<b style={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', color: late || err ? '#D93036' : '#18181B' }}>{sum.length ? about(d.total) + sum.map(([c, n]) => money(Number(n), c)).join(' + ') : '—'}</b>{miss > 0 && <b style={{ fontWeight: 600, color: '#8A5200' }}>ตกหล่น {miss}</b>}
+    </button>);
     return (<button type="button" onClick={() => setFull(true)} aria-label="Subscription เดือนนี้ กดเพื่อดูรายการ" title={rateSay} style={{ border: 0, background: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 2, font: `13px/1.45 ${F}`, color: '#18181B' }}>
       <span style={{ fontSize: 12, fontWeight: 600, color: '#6F727A' }}>Subscription</span>
       {(sum.length ? sum : [['', 0]]).map(([c, n]) => <span key={String(c)} style={{ fontSize: 24, fontWeight: 600, letterSpacing: -.6, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums', color: late || err ? '#D93036' : '#18181B' }}>{c ? about(d.total) + money(Number(n), String(c)) : '—'}</span>)}
@@ -60,7 +65,7 @@ export function SubsBoard({ vis }: { vis?: string }) {
   const order: Record<string, number> = { failed: 0, due: 1, wait: 2, paid: 3, later: 4, quiet: 5 };
   const says = (v: any) => v.state === 'failed' ? 'ตัดไม่สำเร็จ' : v.state === 'due' ? (v.next?.due_on ? 'ตัด ' + day(v.next.due_on) : 'เตือนจ่าย') : v.state === 'later' ? 'เริ่ม ' + day(v.next.due_on) : v.state === 'wait' ? 'รอตัด' : v.state === 'paid' ? 'ตัดแล้ว ' + day(v.last.at) : 'ไม่มีรายการ';
   const tone = (s: string) => s === 'failed' ? '#D93036' : s === 'due' ? '#B26A00' : '#8A8D96';
-  return (<section aria-label="Subscription" style={{ padding: '20px 22px', borderRadius: 22, background: '#fff', boxShadow: '0 1px 3px rgba(16,16,24,.05)', display: 'flex', flexDirection: 'column', gap: 12, font: `13px/1.45 ${F}`, color: '#18181B' }}>
+  const panel = (<section aria-label="Subscription" style={{ padding: '20px 22px', borderRadius: 22, background: '#fff', boxShadow: '0 1px 3px rgba(16,16,24,.05)', display: 'flex', flexDirection: 'column', gap: 12, font: `13px/1.45 ${F}`, color: '#18181B' }}>
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
       <span style={{ flex: '1 1 auto', fontSize: 12, fontWeight: 600, color: '#8A8D96' }}>Subscription{d ? ' · ' + MONTHS[d.month - 1] : ''}</span>
       {mail && d && !d.boxes.length && <button type="button" onClick={link2} style={link}>+ เชื่อม Gmail</button>}
@@ -69,7 +74,7 @@ export function SubsBoard({ vis }: { vis?: string }) {
       {!d ? <span style={{ color: '#8A8D96' }}>{err ? '—' : 'กำลังโหลด…'}</span> : totals.length ? totals.map(([c, n]) => <span key={c} style={{ fontSize: 30, fontWeight: 600, letterSpacing: -1, fontVariantNumeric: 'tabular-nums' }}>{about(d.total) + money(n, c)}</span>) : <span style={{ color: '#5E6068' }}>{d.vendors.length || d.boxes.length ? 'ไม่มียอด' : mail ? 'ยังไม่ได้เชื่อม' : 'Gmail ยังไม่เปิดใช้'}</span>}
     </div>
     {d && (sums(d.paid) || sums(d.expected) || sums(d.owed)) && <div style={{ fontSize: 12, color: '#5E6068' }}>{[sums(d.paid) && 'ตัดแล้ว ' + about(d.paid) + sums(baht(d.paid)), sums(d.expected) && 'รอตัด ' + about(d.expected) + sums(baht(d.expected))].filter(Boolean).join(' · ')}{sums(d.owed) && <span style={{ color: '#D93036' }}> · ค้างจ่าย {about(d.owed) + sums(baht(d.owed))}</span>}</div>}
-    {vis === 'num' && <button type="button" onClick={() => setFull(false)} style={{ ...link, alignSelf: 'flex-end' }}>ย่อ</button>}
+    {(vis === 'num' || chip) && <button type="button" onClick={() => setFull(false)} style={{ ...link, alignSelf: 'flex-end' }}>ย่อ</button>}
     {scan && <div role="status" style={{ fontSize: 12, color: '#6E56CF' }}>{scan}</div>}
     {err && <div role="alert" style={{ color: '#D93036' }}>{err} <button type="button" onClick={() => call('/api/subs')} style={link}>ลองใหม่</button></div>}
     {[...on].sort((a: any, b: any) => order[a.state] - order[b.state]).map((v: any) => <details key={v.key} style={{ borderTop: '1px solid #F2F2F5', paddingTop: 8 }}>
@@ -99,4 +104,8 @@ export function SubsBoard({ vis }: { vis?: string }) {
       {off.length > 0 && <details style={{ flexBasis: '100%' }}><summary style={{ cursor: 'pointer' }}>ไม่นับ {off.length}</summary>{off.map((v: any) => <div key={v.key}>{v.name} {money2(v.last)} <button type="button" disabled={busy} aria-label={'นับ ' + v.name + ' ด้วย'} onClick={() => rule(v.key, 'month')} style={link}>นับด้วย</button></div>)}</details>}
     </div>}
   </section>);
+  // ป้ายบนหัวหน้า: รายการเต็มเปิดเป็นหน้าต่างทับ กดพื้นหลัง หรือ Esc เพื่อปิด
+  return !chip ? panel : createPortal(<div role="dialog" aria-modal="true" aria-label="Subscription" onClick={(e) => { if (e.target === e.currentTarget) setFull(false); }} onKeyDown={(e) => { if (e.key === 'Escape') setFull(false); }} style={{ position: 'fixed', inset: 0, zIndex: 80, background: 'rgba(16,16,24,.28)', display: 'flex', justifyContent: 'center', alignItems: 'flex-start', padding: '72px 12px' }}>
+    <div tabIndex={-1} ref={(el) => { if (el && !el.contains(document.activeElement)) el.focus(); }} style={{ width: 'min(440px,100%)', maxHeight: '100%', overflow: 'auto', borderRadius: 22, outline: 'none' }}>{panel}</div>
+  </div>, document.body);
 }
