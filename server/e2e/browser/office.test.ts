@@ -7,14 +7,15 @@ before(up); after(down); beforeEach(() => { ai.next = 'ok'; ai.hold = false; ai.
 type Dev = Awaited<ReturnType<typeof device>>;
 const rooms = async (d: Dev): Promise<any[]> => Object.values((await space(d.page)).work ?? {});
 const saved = (d: Dev) => d.page.evaluate(() => (window as any).__ecoFlush());
-const goal = async (d: Dev, text: string, only?: string) => {
-  await d.page.getByRole('button', { name: 'Objective' }).first().click(); await d.page.getByLabel('Objective วันนี้').fill(text);
-  const picks = d.page.getByLabel('ตั้ง Objective').locator('form button[aria-pressed]');
-  if (only) for (let i = 0; i < await picks.count(); i++) { const b = picks.nth(i); if ((await b.getAttribute('aria-pressed') === 'true') !== (await b.innerText()).includes(only)) await b.click(); }
-  await d.page.getByRole('button', { name: 'ตั้ง Objective และเริ่มวางโครง' }).click();
+// สั่งงานให้แผนกเดียวจากฟอร์มจริง · ข้อมูลพอแล้วเริ่มเองโดยไม่ต้องอนุมัติ
+const order = async (d: Dev, text: string, room: string) => {
+  await d.page.getByRole('button', { name: '+ สั่งงาน', exact: true }).click(); const f = d.page.getByRole('region', { name: 'สั่งงาน', exact: true }); await f.getByLabel('คำสั่งงาน').fill(text);
+  const picks = f.getByRole('group', { name: 'ส่งให้แผนก' }).getByRole('button').filter({ hasNotText: 'ไม่มี Agent' });
+  for (let i = 0; i < await picks.count(); i++) { const b = picks.nth(i); if ((await b.getAttribute('aria-pressed') === 'true') !== (await b.innerText()).includes(room)) await b.click(); }
+  await f.getByRole('button', { name: /^เริ่มงาน/ }).click();
 };
 const phase = (d: Dev, p: string) => until(async () => (await rooms(d)).some((w) => w.phase === p), 'ห้องถึงขั้น ' + p, 40_000);
-const see = async (d: Dev, room: string) => { const b = d.page.getByRole('button', { name: 'ดูห้อง', exact: true }).first(); if (!await b.isVisible()) await d.page.locator('button[aria-expanded]', { hasText: 'แผง' }).first().click(); await b.waitFor(); await d.page.getByRole('button', { name: room, exact: true }).first().click(); };
+const see = async (d: Dev, text: string) => { const b = d.page.getByRole('complementary').getByRole('button').filter({ hasText: text }).first(); if (!await b.isVisible()) await d.page.locator('button[aria-expanded]', { hasText: 'แผง' }).first().click(); await b.click(); };
 const phone = () => ({ ...devices['iPhone 13'], defaultBrowserType: undefined });
 const calm = (d: Dev) => assert.deepEqual(d.errors, []);
 // เหมือน Safari บน iOS: ไม่มี contextmenu จากการกดค้าง
@@ -24,22 +25,21 @@ const hold = async (d: Dev, x: number, y: number) => { const t = await touch(d);
 // เมนูต้องเปิดในจอ ใกล้จุดที่แตะ · เคยหลุดออกนอกจอเพราะ animation ทิ้ง transform ไว้ที่กล่องแม่
 const inView = async (d: Dev, x?: number) => { const b = (await d.page.locator('[role="menu"]').first().boundingBox())!, v = d.page.viewportSize()!; assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= v.width && b.y + b.height <= v.height, JSON.stringify(b)); if (x !== undefined) assert.ok(Math.abs(b.x - x) < 2, 'ตรงจุดที่แตะ ' + JSON.stringify(b)); };
 
-test('A-01: รีเฟรชตอนวางโครง และปิดหน้าตอนรัน แล้วรับผลต่อได้ หัก credits ครั้งเดียว ผลอยู่ใน Library', async () => {
-  const a = await person('a'); let d = await device(a); await d.open('/office'); ai.ms = 4000;
-  await goal(d, 'ทำแผนเปิดตัว', 'Marketing'); await until(async () => ai.asked.length === 1, 'ส่งวางโครง'); await saved(d); await d.open('/office');
-  await phase(d, 'review'); assert.deepEqual(ai.asked, ['brief']); assert.equal(await credits(a), 1000 - await price('brief'));
-  ai.hold = true; await see(d, 'Marketing'); await d.page.getByRole('button', { name: /^อนุมัติ/ }).click(); await phase(d, 'run'); await saved(d); calm(d); await d.ctx.close();
+test('A-01: รีเฟรชตอนวางแผน และปิดหน้าตอนรัน แล้วรับผลต่อได้ หัก credits ครั้งเดียว ผลอยู่ใน Library', async () => {
+  const a = await person('a'); let d = await device(a); await d.open('/office'); ai.ms = 4000; ai.hold = true; const all = 1000 - await price('brief') - await price('run');
+  await order(d, 'ทำแผนเปิดตัว', 'Marketing'); await until(async () => ai.asked.length === 1, 'ส่งวางแผน'); await saved(d); await d.open('/office');
+  await phase(d, 'run'); assert.deepEqual(ai.asked, ['brief', 'run']); assert.equal(await credits(a), all); await saved(d); calm(d); await d.ctx.close();
   release(); d = await device(a); await d.open('/office'); await phase(d, 'done');
-  assert.deepEqual(ai.asked, ['brief', 'run']); assert.equal(await credits(a), 1000 - await price('brief') - await price('run'));
+  assert.deepEqual(ai.asked, ['brief', 'run']); assert.equal(await credits(a), all);
   await d.open('/library'); await d.page.getByText('แผนเปิดตัว').first().waitFor(); assert.equal((await db.query('select count(*)::int n from eco_outcomes where workspace_id = (select workspace_id from eco_ai_calls where account_id = $1 limit 1)', [a.id])).rows[0].n, 1); calm(d); await d.ctx.close();
 });
 
 test('A-01: ยกเลิกงานจากหน้าจอได้ credits คืน · ล้มเหลวเห็นเหตุผลและลองใหม่ได้', async () => {
-  const a = await person('c'), d = await device(a); await d.open('/office'); await goal(d, 'ทำแผนยกเลิก', 'Marketing'); await phase(d, 'review'); const had = await credits(a);
-  ai.hold = true; await see(d, 'Marketing'); await d.page.getByRole('button', { name: /^อนุมัติ/ }).click(); await phase(d, 'run'); assert.equal(await credits(a), had - await price('run'));
-  d.page.once('dialog', (x: any) => x.accept()); await d.page.getByRole('button', { name: 'ยกเลิกงานนี้' }).click(); await until(async () => await credits(a) === had, 'คืน credits', 40_000); await until(async () => !(await rooms(d)).some((w) => w.phase === 'run'), 'ห้องออกจากสถานะรัน', 40_000);
-  await d.page.waitForTimeout(500); ai.hold = false; ai.next = 'error'; await d.page.getByRole('button', { name: /^(อนุมัติ|ลองรัน|ลองใหม่)/ }).first().click(); await until(async () => (await rooms(d)).some((w) => w.err), 'เหตุผลที่ไม่สำเร็จ', 40_000); assert.equal(await credits(a), had);
-  await d.page.getByRole('alert').first().waitFor(); ai.next = 'ok'; await d.page.getByRole('button', { name: /^(อนุมัติ|ลองรัน|ลองใหม่)/ }).first().click(); await phase(d, 'done'); assert.equal(await credits(a), had - await price('run')); calm(d); await d.ctx.close();
+  const a = await person('c'), d = await device(a), had = 1000 - await price('brief'); await d.open('/office'); ai.hold = true; await order(d, 'ทำแผนยกเลิก', 'Marketing'); await phase(d, 'run'); assert.equal(await credits(a), had - await price('run'));
+  await see(d, 'ทำแผนยกเลิก'); d.page.once('dialog', (x: any) => x.accept()); await d.page.getByRole('button', { name: 'ยกเลิกงานนี้' }).click(); await until(async () => await credits(a) === had, 'คืน credits', 40_000); await until(async () => !(await rooms(d)).some((w) => w.phase === 'run'), 'งานออกจากสถานะรัน', 40_000);
+  const again = d.page.getByRole('complementary').getByRole('button', { name: /^ลอง/ }).first(), runs = () => ai.asked.filter((x) => x === 'run').length;
+  ai.hold = false; ai.next = 'error'; await again.click(); await until(async () => runs() === 2, 'ส่งครั้งที่สอง'); await phase(d, 'fail'); await until(async () => await credits(a) === had, 'คืน credits เมื่อล้มเหลว', 40_000);
+  await d.page.getByRole('alert').first().waitFor(); ai.next = 'ok'; await again.click(); await phase(d, 'done'); assert.equal(await credits(a), had - await price('run')); assert.deepEqual(ai.asked, ['brief', 'run', 'run', 'run'], 'ลองใหม่ไม่วางแผนซ้ำ'); calm(d); await d.ctx.close();
 });
 
 test('Q-02: สองเครื่องแก้พร้อมกัน คนละชิ้นรวมให้ ชิ้นเดียวกันถามคน และไม่มีงานหาย', async () => {
@@ -61,8 +61,8 @@ test('Q-02: สองเครื่องแก้พร้อมกัน ค�
 });
 
 test('Q-02: สองเครื่องเปิดออฟฟิศค้างไว้ตลอดงาน ได้ผลเท่ากัน ไม่ถามชน ไม่ส่งงานซ้ำ', async () => {
-  const a = await person('w'), one = await device(a), two = await device(a, phone()); await one.open('/office'); await two.open('/office'); await goal(one, 'ทำแผนสองจอ', 'Marketing');
-  await phase(one, 'review'); await phase(two, 'review'); await see(one, 'Marketing'); await one.page.getByRole('button', { name: /^อนุมัติ/ }).click(); await phase(one, 'done'); await phase(two, 'done');
+  const a = await person('w'), one = await device(a), two = await device(a, phone()); await one.open('/office'); await two.open('/office'); await order(one, 'ทำแผนสองจอ', 'Marketing');
+  await phase(one, 'done'); await phase(two, 'done');
   await one.page.waitForTimeout(6000); assert.deepEqual(ai.asked, ['brief', 'run']); for (const d of [one, two]) { assert.equal(await d.page.locator('dialog[data-clash]').count(), 0); assert.equal((await space(d.page)).assets.filter((x: any) => x.id.startsWith('of-')).length, 1); calm(d); await d.ctx.close(); }
 });
 

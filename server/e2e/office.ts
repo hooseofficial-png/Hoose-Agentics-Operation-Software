@@ -13,7 +13,7 @@ const db = new pg.Pool({ connectionString: url });
 let app: ChildProcess, log = '';
 
 // ตัวจำลอง Claude: next = ผลของคำขอถัดไป
-let next: 'ok' | 'error' | 'hold' = 'ok', asked = 0;
+let next: 'ok' | 'error' | 'hold' = 'ok', asked = 0, ctas: string[] = [];
 const batches = new Map<string, { custom: string; end: 'succeeded' | 'errored' | 'canceled' | null }>();
 const usage = { input_tokens: 100, output_tokens: 20 };
 const claude = http.createServer((q, w) => {
@@ -24,7 +24,7 @@ const claude = http.createServer((q, w) => {
     if (path === '/v1/messages/count_tokens') return send({ input_tokens: 100 });
     if (path === '/v1/messages') {
       asked++; if (next === 'error') return send({ error: { type: 'invalid_request_error' } }, 400);
-      return send({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ summary: 'โครง', steps: ['ขั้นหนึ่ง'], assign: [{ key: 'writer', task: 'เขียน' }] }) }], usage });
+      return send({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ summary: 'โครง', steps: ['ขั้นหนึ่ง'], ctas, assign: [{ key: 'writer', task: 'เขียน' }] }) }], usage });
     }
     if (path === '/v1/messages/batches' && q.method === 'POST') { const name = 'batch_' + (batches.size + 1); batches.set(name, { custom: JSON.parse(raw).requests[0].custom_id, end: next === 'hold' ? null : next === 'error' ? 'errored' : 'succeeded' }); return send({ id: name }); }
     const b = batches.get(id); if (!b) return send({}, 404);
@@ -139,4 +139,23 @@ test('สองเครื่องแก้ Workspace เดียวกัน
   assert.equal((await read(a)).data.note, 'จาก B รวมแล้ว');
   const look = await write(viewer, await read(viewer), 'จากคนดู'); assert.equal(look.body.conflicts[0].view, true);
   assert.equal((await read(a)).data.note, 'จาก B รวมแล้ว');
+});
+
+// ---- O-02.1: สั่งงาน
+const order = (who: Who, id: string, n = 1, more: any = {}) => call(who.cookie, 'POST', '/api/office/task', { ws: who.ws, requestId: 'b' + id + '-' + n, room, agents, budget: 18, ...more, task: { text: 'เขียนโพสต์', ...more.task } });
+test('ตั้ง Objective: บันทึกได้ ไม่เรียก Claude ไม่หัก credits ไม่มีงานเกิด', async () => {
+  const n = asked, had = await credits(a), jobs = async () => (await db.query('select count(*)::int n from eco_office_jobs')).rows[0].n, j = await jobs(), s = (await call(a.cookie, 'GET', '/api/state')).body, mine = s.data.spaces[a.ws];
+  const w = await call(a.cookie, 'PUT', '/api/state', { spaces: { [a.ws]: { base: s.vers[a.ws], data: { ...mine, office: { ...mine.office, obj: { id: 'o1', text: 'เปิดสาขา', subs: { mkt: 'หาลูกค้า' } } } } } } }); assert.deepEqual([w.status, w.body.conflicts], [200, []]);
+  assert.equal((await call(a.cookie, 'GET', '/api/state')).body.data.spaces[a.ws].office.obj.text, 'เปิดสาขา'); assert.deepEqual([asked, await credits(a), await jobs()], [n, had, j]);
+});
+test('สั่งงาน: ข้อมูลพอเริ่มเอง ได้ผลงาน ส่งซ้ำและถามซ้ำไม่หักเพิ่ม · สองแผนกแยกกัน', async () => {
+  next = 'ok'; ctas = []; const had = await credits(a), n = batches.size, r = await Promise.all([order(a, 'tone0'), order(a, 'tone0')]); assert.deepEqual(r.map((x) => x.status).sort(), [200, 202], JSON.stringify(r)); assert.equal(batches.size, n + 1);
+  for (const who of [a, b, viewer]) assert.equal((await status(who, 'rtone0-1')).body.data.files[0].text, 'เนื้อหา'); assert.equal((await status(a, 'rtone1-1')).status, 404, 'อีกแผนกไม่เริ่ม'); assert.equal(await credits(a), had - 16); assert.equal((await order(a, 'tone0')).status, 202); assert.equal(await credits(a), had - 16);
+});
+test('สั่งงานไม่ชัด: ถามก่อน ตอบแล้วเริ่ม · ผู้ดูสั่งไม่ได้ คนนอกไม่เห็น เกินเพดานหยุด', async () => {
+  ctas = ['ส่งเป็นรูปแบบไหน']; const had = await credits(a), n = batches.size, q = await order(a, 'tasks'); assert.deepEqual(q.body.data.ctas, ctas); assert.equal(batches.size, n); assert.equal((await status(a, 'rtasks-1')).status, 404); assert.equal(await credits(a), had - 1);
+  ctas = []; assert.equal((await order(a, 'tasks', 2, { task: { qa: [{ q: 'ส่งเป็นรูปแบบไหน', a: 'ตาราง' }] } })).status, 200); assert.equal((await status(a, 'rtasks-2')).body.state, 'done'); assert.equal(await credits(a), had - 17);
+  const v = await order(viewer, 'tview'); assert.equal(v.status, 403); const out = await person('y'); out.ws = b.ws; assert.equal((await order(out, 'toutside')).status, 404); assert.equal((await status(out, 'rtasks-2')).status, 404);
+  const cap = await order(a, 'tcapped', 1, { budget: 10 }); assert.deepEqual([cap.status, cap.body.error, cap.body.need], [409, 'cap', 16]); assert.ok(cap.body.say); assert.equal(await credits(a), had - 17);
+  assert.equal((await call('', 'POST', '/api/office/task', {})).status, 401); assert.equal((await fetch(base + '/api/office/task', { method: 'POST', headers: { cookie: a.cookie, origin: 'https://evil.example', 'content-type': 'application/json' }, body: '{}' })).status, 403);
 });

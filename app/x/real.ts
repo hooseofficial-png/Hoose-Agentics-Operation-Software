@@ -146,7 +146,7 @@ function sweep() { const st = store(), ws = st.cur(), now = filesIn(st.get()), w
 export function installReal() {
   const w = window as any; if (w.__ecoReal) return;
   // แจ้งผลของห้อง: อยู่ในออฟฟิศเห็นในบันทึกความเคลื่อนไหว · อยู่หน้าอื่นเด้งบอกและขึ้นกระดิ่ง
-  const tell = (t: Told) => { dispatchEvent(new CustomEvent('eco-room', { detail: t })); if (t.done) dispatchEvent(new CustomEvent('eco-yay', { detail: { t: 'ห้อง ' + t.room + ' ทำเสร็จแล้ว' } })); if (!/^\/office\/?$/i.test(location.pathname)) { note('ห้อง ' + t.room + ' ' + t.text, t.tone === 'bad' ? 'warn' : 'ok', 'Office'); if (!t.done) toast('ห้อง ' + t.room + ' ' + t.text, t.tone === 'bad' ? 'bad' : undefined); } };
+  const tell = (t: Told) => { const who = (t.solo ? '' : 'ห้อง ') + t.room; dispatchEvent(new CustomEvent('eco-room', { detail: t })); if (t.done) dispatchEvent(new CustomEvent('eco-yay', { detail: { t: who + ' ทำเสร็จแล้ว' } })); if (!/^\/office\/?$/i.test(location.pathname)) { note(who + ' ' + t.text, t.tone === 'bad' ? 'warn' : 'ok', 'Office'); if (!t.done) toast(who + ' ' + t.text, t.tone === 'bad' ? 'bad' : undefined); } };
   w.__ecoOffice = office({ store, tell, api, why, refresh, knows, link: (key) => store()?.get().assets.find((a: any) => 'a:' + a.id === key)?.mod?.link, ws: () => store()?.cur() });
   // ระหว่างที่คำขอยังส่งไม่ถึง server ให้ถามก่อนปิดหน้า · หลังจากนั้นกลับมารับคำตอบได้
   let sending = 0; addEventListener('beforeunload', (e) => { if (sending) e.preventDefault(); });
