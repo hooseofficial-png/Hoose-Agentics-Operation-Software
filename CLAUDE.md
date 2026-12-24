@@ -240,3 +240,9 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - **Import Agent** (`server/src/agentkeys.ts`): รับเฉพาะ key `hoose_ag_…` เรียก GHOLA ผ่าน API ที่เผยแพร่เท่านั้น · หน้าจอเก็บแค่รหัสลิงก์ `mod.link`
 - **ค่าระบบ:** ไม่มีการจดเอง · ห้ามเพิ่มกลับ
 - **Staging:** Preview ใช้ Neon project `hoose-ecosystem-staging` (`empty-mouse-07168095`) แยกจาก production · migration ใหม่ต้องลงที่นี่ก่อน production
+
+## Round 24 Dec 2026 (Overview จัดเองได้)
+- หน้าตาและตัวจัดกล่องอยู่ใน `design/prototype/Main.dc.html` (`SRCS` = ข้อมูล, `VIS` = รูปแบบ, `LAYS` = Layout, `HOME` = ค่าเริ่มต้น) · เพิ่มข้อมูลใหม่ = เพิ่มใน `SRCS` และ `INFO` · เทสต์ `server/test/dash.test.ts`
+- เก็บใน Space `dash{v,tiles[{id,src,vis,x,y,w,h,auto,name?}]}` ใช้ร่วมกันทั้ง Workspace · อ่านผ่าน `readDash()` เสมอ · สิทธิ์ดูอย่างเดียวไม่มีปุ่มแก้
+- กล่อง React ที่ใช้ข้อมูลสด (`AppsBoard`, `SubsBoard`, `LiveBoard`) ลงทะเบียนด้วย `provide()` แล้วแม่แบบเรียกด้วย `<dc-import>` · กล่องใช้ `/api/live` สตรีมเดียวกัน
+- ยามล็อกกล่องบน Overview ด้วยรหัสกล่อง (`@id`) ไม่ใช่ตำแหน่ง · ล็อกเก่าแบบตำแหน่งจะบังทั้งแดชบอร์ดจนกว่าจะปลด
