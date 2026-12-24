@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { creds } from '@/lib/oauth';
+import { HOME } from '@/lib/pages';
 import { db, one } from '@/lib/db';
 import { startSession } from '@/lib/auth';
 import { googleUser } from '@/server/src/account';
@@ -20,6 +21,6 @@ export async function GET(req: Request) {
     if (lab) { const { gholaIn } = await import('@/lib/ghola'); await gholaIn(u.id); return NextResponse.redirect(new URL('/ghola', req.url)); }
     await startSession(u.id);
     const has = await one('select 1 from eco_app_state where account_id = $1', [u.id]);
-    return NextResponse.redirect(new URL((u.fresh || !has ? '/start' : '/Main.dc.html') + (u.reclaimed ? '?pw=off' : ''), req.url));
+    return NextResponse.redirect(new URL((u.fresh || !has ? '/start' : HOME) + (u.reclaimed ? '?pw=off' : ''), req.url));
   } catch (e) { return back(req, e instanceof Err ? 'google_' + e.code : 'google_fail'); }
 }

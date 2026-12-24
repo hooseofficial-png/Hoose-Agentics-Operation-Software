@@ -44,7 +44,7 @@
 ## ระบบที่ขึ้นอยู่จริง
 | ส่วน | ที่อยู่ |
 |---|---|
-| เว็บ | https://hoose-ecosystem.vercel.app (Vercel team `hooseofficial`, project `hoose-ecosystem`, ภูมิภาค sin1) |
+| เว็บ | https://kuy.world (www พามาที่นี่) · ลิงก์เดิม https://hoose-ecosystem.vercel.app ยังใช้ได้ (Vercel team `hooseofficial`, project `hoose-ecosystem`, ภูมิภาค sin1) |
 | Deploy | push เข้า `main` ของ repo นี้ → Vercel build และขึ้นเอง |
 | ฐานข้อมูล | Neon project `hoose-ecosystem` (id `spring-hall-64029453`, aws-ap-southeast-1, Postgres 17) |
 | ตัวแปรบน Vercel | `DATABASE_URL`, `ANTHROPIC_API_KEY`, `OWNER_EMAIL`, `TOKEN_KEY` (เข้ารหัส token และไฟล์ ห้ามเปลี่ยน) · ยังไม่ใส่: `RESEND_API_KEY` + `MAIL_FROM` (อีเมล), `OAUTH_GOOGLE_ID` + `OAUTH_GOOGLE_SECRET` (Google Login) · **ห้ามใส่ค่าในโค้ดหรือแชต** |
@@ -53,7 +53,7 @@
 ## โครงไฟล์
 ```
 app/
-  [page]/page.tsx        หน้าแอปทุกหน้า: /Main.dc.html /Sandbox.dc.html ... (ต้องล็อกอิน)
+  [page]/page.tsx        หน้าแอปทุกหน้า: /overview /office /agents ... (ต้องล็อกอิน) · ชื่อลิงก์อยู่ที่ lib/pages.ts ที่เดียว ลิงก์เดิม /X.dc.html พาไปลิงก์สั้น
   x/runtime.tsx          ตัวแสดงผลต้นแบบ: อ่าน .dc.html → React (ของเราเอง ไม่ใช้ runtime ของ Anthropic)
   x/sync.ts              ซิงก์ทีละ Workspace พร้อมเลขรุ่น เก็บร่าง รวมงาน และถามเมื่อชน (x/Clash.ts) · ตัวรวมอยู่ที่ lib/merge.ts
   x/real.ts              สะพานไป API จริง (window.__ecoReal: make / fix / train / sum / ask / plan + meet / proc / upload / link / guard / resume)
@@ -265,3 +265,7 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 ## Round 24 Dec 2026 (เข้าสู่ระบบและเริ่มใช้งาน ธีมดำ)
 - `/login` `/start` `/reset` `/verify` `/join` ใช้ `app/components/Quark.tsx` + `app/auth.css` (ทุกกฎอยู่ใต้ `.qk` ไม่กระทบหน้าในแอป) · ไม่ได้มาจาก `design/prototype`
 - `/start`: โปรไฟล์ → ด้านงาน → บริษัท → เชื่อมแอป → Party Code · `GET|PATCH /api/onboarding` (`server/src/profile.ts`, ตาราง `eco_profiles`, 025) · กดเชื่อมส่ง `?from=start` ให้ `/api/connectors/*` พากลับมาที่เดิม · ตัวเลือกด้านงานและขนาดอยู่ที่ `lib/onboarding.ts`
+
+## Round 24 Dec 2026 (ลิงก์สั้นและโดเมน)
+- ในต้นแบบยังเขียน `href="Main.dc.html"` ตามเดิม `runtime.tsx` แปลงเป็นลิงก์สั้นด้วย `cleanHref()` · ใน `app/` ห้ามเขียนลิงก์ `.dc.html` (`server/test/pages.test.ts` กันไว้) · เพิ่มหน้าใหม่ = เพิ่มใน `PATHS`
+- ลิงก์ในอีเมลใช้ `APP_URL` · เปลี่ยนโดเมนต้องเพิ่ม redirect URI ใน Google Cloud ก่อน

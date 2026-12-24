@@ -13,9 +13,9 @@ const to = (req: Request, page: string, q: string) => NextResponse.redirect(new 
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams, u = await currentUser(); if (!u) return NextResponse.redirect(new URL('/login', req.url));
   const st = await one("delete from eco_oauth_states where state_hash = $1 and created_at > now() - interval '10 minutes' returning *", [createHash('sha256').update(q.get('state') ?? '').digest('hex')]);
-  if (!st || st.account_id !== u.id || !Object.hasOwn(MCP, st.provider)) return to(req, '/Connect.dc.html?', 'err=' + encodeURIComponent('คำขอหมดอายุ ลองกดเชื่อมใหม่'));
+  if (!st || st.account_id !== u.id || !Object.hasOwn(MCP, st.provider)) return to(req, '/connect?', 'err=' + encodeURIComponent('คำขอหมดอายุ ลองกดเชื่อมใหม่'));
   let saved: any = {}; try { saved = JSON.parse(open(st.verifier_enc)); } catch { saved = {}; }
-  const page = saved.from === 'start' ? '/start?step=connect&' : '/Connect.dc.html?', back = (req: Request, q: string) => to(req, page, q), fail = (req: Request, say: string) => back(req, 'err=' + encodeURIComponent(say));
+  const page = saved.from === 'start' ? '/start?step=connect&' : '/connect?', back = (req: Request, q: string) => to(req, page, q), fail = (req: Request, say: string) => back(req, 'err=' + encodeURIComponent(say));
   const name = MCP[st.provider].name;
   if (q.get('error') || !q.get('code')) return fail(req, 'ยกเลิกการอนุญาต ' + name);
   // ระหว่างไปหน้าอนุญาต อาจถูกเอาออกจาก Workspace แล้ว
