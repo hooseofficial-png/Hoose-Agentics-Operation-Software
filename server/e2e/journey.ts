@@ -161,6 +161,13 @@ test('สมาชิกที่ถูกเอาออกเสียสิ�
   assert.equal((await call(b.cookie, 'POST', '/api/party/join', { code })).status, 404);
 });
 
+test('BUG-007: ข้อมูลที่มีอักขระ NUL และรหัสผิดรูปไม่ทำให้ server ตอบ 500', async () => {
+  assert.equal((await call('', 'POST', hookPath, { title: 'a\u0000b', note: '\u0000' })).status, 200);
+  const bill = (await call(a.cookie, 'POST', '/api/subs/hook', { ws: a.ws })).body.path;
+  assert.equal((await call('', 'POST', bill, { app: 'x', amount: 1, currency: 'THB', ref: 'a\u0000' })).status, 200);
+  assert.equal((await call(a.cookie, 'DELETE', '/api/sources/' + '-'.repeat(36))).status, 404);
+});
+
 test('ออกจากระบบแล้ว session เดิมใช้ไม่ได้ · ตั้งรหัสใหม่แล้วทุกเครื่องหลุด', async () => {
   const c = await person('c'), two = await call('', 'POST', '/api/auth/login', { email: c.email, password: PASS }); assert.equal(two.status, 200);
   await call(c.cookie, 'POST', '/api/auth/logout'); assert.equal((await call(c.cookie, 'GET', '/api/state')).status, 401); assert.equal((await call(two.cookie, 'GET', '/api/state')).status, 200);

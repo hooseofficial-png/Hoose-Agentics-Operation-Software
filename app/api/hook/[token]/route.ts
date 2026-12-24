@@ -12,7 +12,8 @@ export async function POST(req: Request, { params }: P) {
   const recent = await one("select count(*)::int n from eco_source_items where source_id = $1 and at > now() - interval '1 minute'", [s.id]); if (recent.n >= 60) return json({ error: 'slow_down' }, 429);
   const text = (await req.text()).slice(0, 50_000); if (!text.trim()) return json({ error: 'empty' }, 400);
   let title = 'ข้อมูลเข้า', body = text; try { const j = JSON.parse(text); title = String(j.title ?? j.events?.[0]?.message?.text ?? j.text ?? j.event ?? j.type ?? j.events?.[0]?.type ?? title).slice(0, 120); body = flat(j).join('\n'); } catch {}
-  await db.query('insert into eco_source_items (source_id, title, body) values ($1,$2,$3)', [s.id, title, body]);
+  // Postgres เก็บอักขระ NUL ไม่ได้ (BUG-007)
+  await db.query('insert into eco_source_items (source_id, title, body) values ($1,$2,$3)', [s.id, title.replace(/\0/g, ''), body.replace(/\0/g, '')]);
   await db.query("update eco_sources set status = 'ok', last_at = now() where id = $1", [s.id]);
   await db.query('delete from eco_source_items where source_id = $1 and id not in (select id from eco_source_items where source_id = $1 order by at desc limit 200)', [s.id]);
   return json({ ok: true });
