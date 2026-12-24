@@ -79,6 +79,8 @@ const Store = window.__hooseEco4 ?? (window.__hooseEco4 = (() => {
   return {
     get: () => v.spaces[v.cur], all: () => v.spaces, cur: () => v.cur, list: () => v.list, on: (f) => { subs.add(f); return () => subs.delete(f); },
     set(f) { const s = v.spaces[v.cur]; v = { ...v, spaces: { ...v.spaces, [v.cur]: { ...s, ...f(s) } } }; keep(); },
+    // แก้ Workspace ที่ระบุ แม้ผู้ใช้สลับไปที่อื่นแล้ว
+    put(id, f) { const s = v.spaces[id]; if (s) { v = { ...v, spaces: { ...v.spaces, [id]: { ...s, ...f(s) } } }; keep(); } },
     open(id) { if (v.spaces[id]) { v = { ...v, cur: id }; keep(); } },
     create(name, kind) { const id = newId(); v = { ...v, cur: id, list: [...v.list, { id, name, kind }], spaces: { ...v.spaces, [id]: { ...EMPTY, fresh: true, real: 1 } } }; keep(); return id; },
     rename(id, name) { v = { ...v, list: v.list.map((w) => w.id === id ? { ...w, name } : w) }; keep(); },
@@ -529,7 +531,9 @@ class Component extends DCLogic {
   // สิทธิ์ปัจจุบัน แสดงใต้ชื่อให้รู้ก่อนถาม
   async look() { const ws = Store.cur(), r = await window.__ecoReal?.pilot.access(); if (this.gone || ws !== Store.cur() || !r || r.err) return; this.setState({ perm: ' · Workspace ' + (r.access === 'edit' ? 'Edit' : 'View') + ' · ' + (r.apps.length ? r.apps.length + ' แอป' : 'ยังไม่เชื่อมแอป') }); }
   open(on) { this.last = 0; if (on) this.look(); Store.set((v) => ({ chat: { ...v.chat, open: on }, ...(on ? boxes({ open: false }) : {}) })); if (on) this.later(() => document.getElementById(this.fid)?.focus(), 60); }
-  push(...m) { Store.set((v) => ({ chat: { open: true, msgs: [...v.chat.msgs, ...m].slice(-40) } })); }
+  push(...m) { this.tell(Store.cur(), ...m); }
+  // คำตอบต้องลงแชตของ Workspace ที่ถาม แม้ผู้ใช้สลับไปที่อื่นระหว่างรอ
+  tell(ws, ...m) { Store.put(ws, (v) => ({ chat: { open: ws === Store.cur() || v.chat.open, msgs: [...v.chat.msgs, ...m].slice(-40) } })); }
   // ---- the cursor
   find(sel) { const all = [...(this.el?.getRootNode() ?? document).querySelectorAll(sel)]; return all.find((e) => e.getClientRects().length) ?? null; }
   fly(el, text, then) {
@@ -551,7 +555,7 @@ class Component extends DCLogic {
   }
   // Claude อ่าน Workspace และแอปที่เชื่อมตามสิทธิ์ แล้วเสนอการแก้เป็นการ์ดให้กดอนุมัติ
   think(t) {
-    this.setState({ busy: true, reading: true }); window.__ecoReal.pilot.ask(t, this.page, people().map((p) => ({ key: p.key, name: p.name, duty: p.th })), (msgs, go) => { if (msgs.length) this.push(...msgs); if (this.gone) return; this.setState({ busy: false, reading: false }); if (go) this.go(go); });
+    const ws = Store.cur(); this.setState({ busy: true, reading: true }); window.__ecoReal.pilot.ask(t, this.page, people().map((p) => ({ key: p.key, name: p.name, duty: p.th })), (msgs, go) => { this.tell(ws, ...msgs); if (this.gone) return; this.setState({ busy: false, reading: false }); if (go && ws === Store.cur()) this.go(go); });
   }
   // Going somewhere is free. Thinking is not, and the owner's own account never runs out.
   paid(t) { const v0 = Store.get(), a = this.answer(t); if (a.free || (a.go && !a.kind) || a.stop) return a; if (a.kind === 'team' || a.kind === 'make') return a; return spend('ask', this.page) ? a : { say: 'credits หมดแล้ว ยังเปิดหน้าและค้นหาได้ตามปกติ', acts: [{ t: 'ดูแพ็กเกจ', do: 'go', page: 'Account' }] }; }
@@ -564,8 +568,15 @@ class Component extends DCLogic {
   }
   drop(a) { Store.set((v) => a.kind === 'exec' ? { flows: Object.fromEntries(Object.entries(v.flows).filter(([k]) => k !== a.id)) } : { assets: v.assets.filter((x) => x.id !== a.id) }); }
   act(a, i) {
+    if (a.do === 'yes' || a.do === 'no') { this.settle(a); return; }
     Store.set((v) => ({ chat: { ...v.chat, msgs: v.chat.msgs.map((m, k) => k === i ? { ...m, acts: null } : m) } }));
-    if (a.do === 'undo') { this.drop(a); this.push({ me: false, text: 'เอาออกแล้ว' }); } else if (a.do === 'flip') { this.drop(a); const r = this.make(a.kind === 'exec' ? 'agent' : 'exec', a.text); this.push({ me: false, text: r.say.replace('อ่านแล้วเป็น', 'เปลี่ยนเป็น'), acts: r.acts }); if (r.go) this.go(...r.go); } else if (a.do === 'yes' || a.do === 'no') { this.setState({ busy: true }); window.__ecoReal.pilot.decide(a.id, a.do === 'yes').then((r) => { this.push({ me: false, text: r.say, ...(r.page ? { acts: [{ t: 'เปิด ' + (PAGES[r.page] ?? r.page), do: 'go', page: r.page }] } : {}) }); if (!this.gone) this.setState({ busy: false }); }); } else if (a.do === 'go') this.go(a.page); else if (a.do === 'ok') { this.sure = true; const x = this.answer(a.text); this.sure = false; this.push({ me: false, text: x.say, acts: x.acts }); if (x.go) this.go(...x.go); }
+    if (a.do === 'undo') { this.drop(a); this.push({ me: false, text: 'เอาออกแล้ว' }); } else if (a.do === 'flip') { this.drop(a); const r = this.make(a.kind === 'exec' ? 'agent' : 'exec', a.text); this.push({ me: false, text: r.say.replace('อ่านแล้วเป็น', 'เปลี่ยนเป็น'), acts: r.acts }); if (r.go) this.go(...r.go); } else if (a.do === 'go') this.go(a.page); else if (a.do === 'ok') { this.sure = true; const x = this.answer(a.text); this.sure = false; this.push({ me: false, text: x.say, acts: x.acts }); if (x.go) this.go(...x.go); }
+  }
+  // การ์ดอยู่จนกว่าจะรู้ผลแน่นอน: เน็ตหลุดหรือยังบันทึกไม่ถึง กดซ้ำได้โดยไม่ทำสองครั้ง
+  async settle(a) {
+    if (this.state.busy) return; const ws = Store.cur(); this.setState({ busy: true }); const r = await window.__ecoReal.pilot.decide(a.id, a.do === 'yes', ws);
+    if (!r.keep) Store.put(ws, (v) => ({ chat: { ...v.chat, msgs: v.chat.msgs.map((m) => m.acts?.some((x) => x.id === a.id) ? { ...m, acts: null } : m) } }));
+    this.tell(ws, { me: false, text: r.say, ...(r.page ? { acts: [{ t: 'เปิด ' + (PAGES[r.page] ?? r.page), do: 'go', page: r.page }] } : {}) }); if (!this.gone) this.setState({ busy: false });
   }
   // What it may do alone is set in the account page. Anything else waits for a yes.
   may(rule, text, what) { return this.sure || ruleOf(rule) === 'auto' ? null : { say: what + '\nตั้งไว้ให้ถามคุณก่อน ทำเลยไหม', acts: [{ t: 'ทำเลย', do: 'ok', text }, { t: 'ดูสิทธิ์', do: 'go', page: 'Account' }] }; }

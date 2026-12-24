@@ -137,6 +137,8 @@ const Store = window.__hooseEco4 ?? (window.__hooseEco4 = (() => {
   return {
     get: () => v.spaces[v.cur], all: () => v.spaces, cur: () => v.cur, list: () => v.list, on: (f) => { subs.add(f); return () => subs.delete(f); },
     set(f) { const s = v.spaces[v.cur]; v = { ...v, spaces: { ...v.spaces, [v.cur]: { ...s, ...f(s) } } }; keep(); },
+    // แก้ Workspace ที่ระบุ แม้ผู้ใช้สลับไปที่อื่นแล้ว
+    put(id, f) { const s = v.spaces[id]; if (s) { v = { ...v, spaces: { ...v.spaces, [id]: { ...s, ...f(s) } } }; keep(); } },
     open(id) { if (v.spaces[id]) { v = { ...v, cur: id }; keep(); } },
     create(name, kind) { const id = newId(); v = { ...v, cur: id, list: [...v.list, { id, name, kind }], spaces: { ...v.spaces, [id]: { ...EMPTY, fresh: true, real: 1 } } }; keep(); return id; },
     rename(id, name) { v = { ...v, list: v.list.map((w) => w.id === id ? { ...w, name } : w) }; keep(); },

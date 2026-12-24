@@ -11,21 +11,31 @@ const clip = (s: unknown, n: number) => { const t = String(s ?? ''); return t.le
 const PAGES: Record<string, string> = { Main: 'ภาพรวม', Office: 'Office', Structure: 'โครงสร้าง', Data: 'Agents', Library: 'Library', Problems: 'ปัญหา', Jobs: 'My jobs', Connect: 'Connect', Account: 'ตั้งค่าบัญชี' };
 
 /* ---------- เครื่องมือของแอป: อ่าน เขียน หรือห้าม ---------- */
+// ปิดไว้ก่อน: ชื่อเครื่องมือต้องขึ้นต้นด้วยคำที่รู้จัก ไม่รู้จัก = ห้าม · คำใบ้จากแอป (readOnlyHint) ใช้ลดสิทธิ์ได้ แต่ใช้เพิ่มสิทธิ์ไม่ได้
 // แอปเรื่องเงิน: อ่านได้อย่างเดียว เปิด Edit ไม่ได้
 const MONEY = new Set(['stripe']);
 const READ = new Set(['get', 'list', 'search', 'fetch', 'find', 'query', 'read', 'retrieve', 'describe', 'filter', 'view', 'lookup', 'count']);
-const WRITE = new Set(['create', 'update', 'add', 'set', 'edit', 'write', 'move', 'send', 'post', 'assign', 'upload', 'insert', 'apply', 'merge', 'start', 'stop', 'duplicate', 'publish', 'deploy', 'reset', 'invite', 'share']);
-const NEVER = new Set(['delete', 'remove', 'drop', 'purge', 'destroy', 'erase', 'wipe', 'trash', 'truncate', 'pay', 'payment', 'payments', 'payout', 'refund', 'charge', 'transfer', 'purchase', 'buy', 'checkout', 'secret', 'secrets', 'password', 'passwords', 'credential', 'credentials', 'apikey', 'token', 'tokens']);
-// เครื่องมือที่รันคำสั่งอะไรก็ได้: ตรวจล่วงหน้าไม่ได้ว่าจะลบหรือไม่ จึงใช้ได้เฉพาะเมื่อผู้ให้บริการยืนยันว่าอ่านอย่างเดียว
-const ANY = new Set(['run', 'exec', 'execute', 'sql', 'operator', 'script', 'command', 'eval', 'transaction']);
+const WRITE = new Set(['create', 'update', 'add', 'set', 'save', 'edit', 'write', 'append', 'move', 'send', 'post', 'comment', 'reply', 'assign', 'upload', 'insert', 'attach', 'link', 'rename', 'duplicate', 'complete', 'start', 'stop', 'log']);
+// ลบ การเงิน ความลับ และเครื่องมือที่รันคำสั่งอะไรก็ได้ (ตรวจล่วงหน้าไม่ได้) หรือเปลี่ยนระบบที่ใช้งานจริง
+const NEVER = new Set(['delete', 'remove', 'drop', 'purge', 'destroy', 'erase', 'wipe', 'trash', 'truncate', 'reset', 'restore', 'revoke', 'rotate', 'archive', 'pay', 'payment', 'payments', 'payout', 'refund', 'charge', 'transfer', 'purchase', 'buy', 'checkout', 'secret', 'secrets', 'password', 'passwords', 'credential', 'credentials', 'apikey', 'token', 'tokens',
+  'run', 'exec', 'execute', 'sql', 'operator', 'script', 'command', 'eval', 'transaction', 'migration', 'migrations', 'deploy', 'publish', 'merge', 'invite', 'permission', 'permissions']);
 const words = (name: string) => name.replace(/([a-z\d])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z\d]+/).filter(Boolean);
 export function kindOf(app: string, t: { name: string; ro?: boolean }): 'read' | 'write' | 'never' {
-  const all = words(t.name), w = all[0] === app ? all.slice(1) : all, name = w.join('_');
-  if (w.some((x) => NEVER.has(x)) || /connection_(string|uri)|(api|access|private|publishable|secret)_keys?/.test(name)) return 'never';
-  if (t.ro === true) return 'read';
-  if (w.some((x) => ANY.has(x))) return 'never';
-  if (t.ro !== false && READ.has(w[0]) && !w.some((x) => WRITE.has(x))) return 'read';
-  return MONEY.has(app) ? 'never' : 'write';
+  const all = words(t.name), w = all[0] === app ? all.slice(1) : all;
+  if (w.some((x) => NEVER.has(x)) || /connection_(string|uri)|(api|access|private|publishable|secret)_keys?/.test(w.join('_'))) return 'never';
+  if (READ.has(w[0]) && t.ro !== false && !w.some((x) => WRITE.has(x))) return 'read';
+  return !MONEY.has(app) && (WRITE.has(w[0]) || READ.has(w[0])) ? 'write' : 'never';
+}
+// เครื่องมือแก้ไขบางตัวลบได้ผ่านช่องข้อมูล เช่น in_trash: true หรือ command: "delete" · คืนชื่อช่องที่ห้าม
+const KILL = /^(delete|deleted|remove|removed|trash|trashed|archive|archived|purge|destroy|drop|truncate)$/;
+export function forbidden(x: any, depth = 0): string | null {
+  if (depth > 12) return 'ข้อมูลซ้อนลึกเกินไป'; if (!x || typeof x !== 'object') return null;
+  for (const [k, y] of Object.entries(x)) {
+    if (!Array.isArray(x) && y !== false && y !== null && y !== '' && !(Array.isArray(y) && !y.length) && words(k).some((w) => KILL.test(w) || w === 'deleting')) return k;
+    if (typeof y === 'string' && /^(command|action|operation|op|method|mode|type|status|state)$/i.test(k) && words(y).some((w) => KILL.test(w))) return k + ': ' + y.slice(0, 40);
+    const deep = forbidden(y, depth + 1); if (deep) return deep;
+  }
+  return null;
 }
 
 /* ---------- ปิดบังข้อมูลส่วนตัว ---------- */
@@ -98,7 +108,8 @@ export function look(d: Obj, section: string, id = '', crew: Crew = []): unknown
   return { teams: vals(d.teams).map((t) => t.name).slice(0, 40), clients: arr(d.folders).map((f) => f.name).slice(0, 40), agents: assets.filter((a) => a.kind === 'agent').length, library: items.length, files: arr(d.sources).length, processes: vals(d.flows).length, waiting: arr(d.jobs).filter((j) => !j.answer && (j.to ?? 'me') === 'me').length, objective: d.office?.obj?.text };
 }
 // การแก้ที่เสนอได้ใน Workspace · ไม่มีการลบ · หน้าจอเป็นคนลงมือหลังกดอนุมัติ เพื่อให้ผ่านการซิงก์และย้อนกลับแบบเดียวกับที่คนแก้เอง
-export type Op = { op: string; id?: string; to?: string; name?: string; text?: string };
+// was = ค่าตอนเสนอ · หน้าจอไม่แก้ทับถ้ามีคนเปลี่ยนไปแล้ว
+export type Op = { op: string; id?: string; to?: string; name?: string; text?: string; was?: Record<string, string> };
 export const OPS = ['add_box', 'add_text', 'add_team', 'edit_box', 'link', 'edit_agent', 'rename_item', 'fix_item', 'client_note'];
 export function opOf(d: Obj, x: Obj): { op: Op; title: string; lines: string[] } | string {
   const s = (v: unknown, n: number) => typeof v === 'string' ? v.trim().slice(0, n) : '', id = s(x.id, 60), to = s(x.to, 60), name = s(x.name, 60), text = s(x.text, 2000), nodes = arr(d.org?.nodes), node = nodes.find((n) => n.id === id), asset = arr(d.assets).find((a) => a.id === id);
@@ -107,10 +118,10 @@ export function opOf(d: Obj, x: Obj): { op: Op; title: string; lines: string[] }
     case 'add_box': return name ? out('เพิ่มกล่องในโครงสร้าง', ['ชื่อ: ' + name, text && 'รายละเอียด: ' + text], { op: x.op, name, text }) : 'ต้องมี name';
     case 'add_text': return text ? out('วางข้อความในโครงสร้าง', [text], { op: x.op, text: text.slice(0, 600) }) : 'ต้องมี text';
     case 'add_team': return name ? out('เพิ่มทีมในโครงสร้าง', ['ชื่อ: ' + name], { op: x.op, name }) : 'ต้องมี name';
-    case 'edit_box': return !node ? 'ไม่พบกล่องนี้ อ่าน structure เพื่อเอา id' : node.team || node.key ? 'กล่องนี้เป็นทีมหรือ Agent แก้จากแชตไม่ได้' : !(name || text) ? 'ต้องมี name หรือ text' : out('แก้กล่อง “' + nodeName(d, node) + '”', [name && 'ชื่อใหม่: ' + name, text && 'รายละเอียดใหม่: ' + text], { op: x.op, id, name, text });
+    case 'edit_box': return !node ? 'ไม่พบกล่องนี้ อ่าน structure เพื่อเอา id' : node.team || node.key ? 'กล่องนี้เป็นทีมหรือ Agent แก้จากแชตไม่ได้' : !(name || text) ? 'ต้องมี name หรือ text' : out('แก้กล่อง “' + nodeName(d, node) + '”', [name && 'ชื่อใหม่: ' + name, text && 'รายละเอียดใหม่: ' + text], { op: x.op, id, name, text, was: { name: node.name ?? '', text: node.text ?? '' } });
     case 'link': { const b = nodes.find((n) => n.id === to); return !node || !b || id === to || node.memo || b.memo ? 'ต้องมี id และ to ของกล่องสองกล่องที่ต่างกัน' : arr(d.org.links).some((l) => l.a === id && l.b === to) ? 'มีลูกศรนี้อยู่แล้ว' : out('โยงลูกศรส่งงานต่อ', [nodeName(d, node) + ' → ' + nodeName(d, b)], { op: x.op, id, to }); }
-    case 'edit_agent': return !asset || asset.kind !== 'agent' ? 'ไม่พบ Agent นี้' : asset.mod ? 'Agent ที่นำเข้าจาก API แก้ได้ที่ต้นทางเท่านั้น' : !(name || text) ? 'ต้องมี name หรือ text' : out('แก้ Agent “' + asset.name + '”', [name && 'ชื่อใหม่: ' + name, text && 'Prompt ใหม่: ' + text], { op: x.op, id, name, text });
-    case 'rename_item': return !asset || asset.kind === 'agent' ? 'ไม่พบชิ้นนี้ใน Library' : !name ? 'ต้องมี name' : out('เปลี่ยนชื่อใน Library', [asset.name + ' → ' + name], { op: x.op, id, name });
+    case 'edit_agent': return !asset || asset.kind !== 'agent' ? 'ไม่พบ Agent นี้' : asset.mod ? 'Agent ที่นำเข้าจาก API แก้ได้ที่ต้นทางเท่านั้น' : !(name || text) ? 'ต้องมี name หรือ text' : out('แก้ Agent “' + asset.name + '”', [name && 'ชื่อใหม่: ' + name, text && 'Prompt ใหม่: ' + text], { op: x.op, id, name, text, was: { name: asset.name ?? '', prompt: asset.prompt ?? '' } });
+    case 'rename_item': return !asset || asset.kind === 'agent' ? 'ไม่พบชิ้นนี้ใน Library' : !name ? 'ต้องมี name' : out('เปลี่ยนชื่อใน Library', [asset.name + ' → ' + name], { op: x.op, id, name, was: { name: asset.name ?? '' } });
     case 'fix_item': return !asset || !arr(asset.body).length ? 'ไม่พบผลงานนี้ใน Library' : !text ? 'ต้องมี text บอกว่าให้แก้อะไร' : out('ให้ Claude แก้ “' + asset.name + '” (5 credits)', [text], { op: x.op, id, text });
     case 'client_note': { const f = arr(d.folders).find((y) => y.id === id); return !f ? 'ไม่พบลูกค้านี้' : !text ? 'ต้องมี text' : out('เพิ่มโน้ตในแฟ้ม “' + f.name + '”', [text], { op: x.op, id, text }); }
   }
@@ -180,7 +191,7 @@ export async function pilot(db: Db, env: Env, reach: Reach, q: PilotAsk): Promis
     const t = list.find((y) => y.name === x.tool); if (!t) return no('ไม่มีเครื่องมือนี้ในแอป'); const kind = kindOf(a.app, t), args = x.args && typeof x.args === 'object' && !Array.isArray(x.args) ? deep(x.args, safe.show) : {};
     if (kind === 'never') return no('ไม่อนุญาตให้ใช้เครื่องมือนี้จากแชต'); if (JSON.stringify(args).length > 20_000) return no('ข้อมูลยาวเกินไป');
     if (name === 'app_read') { if (kind !== 'read') return no('เครื่องมือนี้แก้ข้อมูล ต้องเสนอด้วย app_propose'); const r = await link.call(t.name, args, Math.min(20_000, left() - 9_000)); if (!r.ok) return no(clip(r.text, 600) || 'แอปตอบว่าทำไม่สำเร็จ'); return r.text.length > 12_000 ? r.text.slice(0, 12_000) + '\n[ตัดให้สั้น ยังมีข้อมูลต่อ บอกผู้ใช้ว่ายังไม่ครบ หรือกรองให้แคบลง]' : r.text || 'ไม่มีข้อมูล'; }
-    if (kind !== 'write') return no('เครื่องมือนี้อ่านอย่างเดียว ใช้ app_read'); if (!write(a)) return no('ผู้ใช้ให้สิทธิ์ View กับแอปนี้'); if (drafts.length >= MAX_ACTS) return no('เสนอได้ครั้งละไม่เกิน ' + MAX_ACTS + ' อย่าง');
+    if (kind !== 'write') return no('เครื่องมือนี้อ่านอย่างเดียว ใช้ app_read'); const kill = forbidden(args); if (kill) return no('ลบหรือเก็บเข้าคลังจากแชตไม่ได้ (' + kill + ') ให้ผู้ใช้ทำในแอปเอง'); if (!write(a)) return no('ผู้ใช้ให้สิทธิ์ View กับแอปนี้'); if (drafts.length >= MAX_ACTS) return no('เสนอได้ครั้งละไม่เกิน ' + MAX_ACTS + ' อย่าง');
     drafts.push({ source: a.id, kind: 'app', tool: t.name, args, app: a.name, title: a.name + ' · ' + (clip(safe.say(String(x.why ?? '')), 200) || t.name), lines: ['คำสั่ง: ' + t.name, ...Object.entries(args).slice(0, 12).map(([k, v]) => k + ': ' + clip(typeof v === 'string' ? v : JSON.stringify(v), 300)), ...(t.danger ? ['คำสั่งนี้อาจย้อนกลับไม่ได้'] : [])] });
     return 'เตรียมการ์ดให้ผู้ใช้อนุมัติแล้ว ยังไม่ได้แก้จริง';
   };
@@ -231,28 +242,44 @@ export async function pilot(db: Db, env: Env, reach: Reach, q: PilotAsk): Promis
 }
 
 /* ---------- กดอนุมัติ ---------- */
-// หน้าจอส่งมาแค่ id: สิ่งที่จะทำเป็นค่าที่ server เก็บไว้ตอนเสนอเท่านั้น · กดซ้ำหรือเปิดสองแท็บทำครั้งเดียว
-export async function decide(db: Db, reach: Reach, me: string, id: string, ok: boolean, spaceAt: (ws: string) => Promise<Space>): Promise<{ status: 'done' | 'rejected'; say: string; op?: Op }> {
-  const a = /^[0-9a-f-]{36}$/.test(id) ? (await db.query("select p.*, p.created_at < now() - interval '24 hours' as old, s.app, s.name as app_name, s.access from eco_pilot_actions p left join eco_sources s on s.id = p.source_id where p.id = $1 and p.account_id = $2", [id, me])).rows[0] : null;
+// สิ่งที่จะทำเป็นค่าที่ server เก็บไว้ตอนเสนอเท่านั้น · การ์ดผูกกับ Workspace ที่เสนอ เปิดที่อื่นอยู่กดไม่ได้
+// แอป: ส่งคำสั่งครั้งเดียว กดซ้ำได้ผลเดิม · Workspace: ok ให้คำสั่งไปลงมือ (กดซ้ำได้จนกว่าจะบันทึก) แล้ว saved ปิดรายการเมื่อข้อมูลถึง server จริง
+export type Do = 'ok' | 'no' | 'saved' | 'lost';
+type Done = { status: 'running' | 'done' | 'rejected' | 'failed'; say: string; op?: Op };
+const urlOf = (t: string) => t.match(/https?:\/\/[^\s"'<>\\)]+/)?.[0];
+// ของที่แก้อยู่ในข้อมูลที่ server เก็บแล้วหรือยัง · ของที่เพิ่มใช้รหัสการ์ดเป็นรหัส
+const landed = (d: Obj, o: Op, key: string) => o.op.startsWith('add_') ? arr(d.org?.nodes).some((n) => n.id === key) : o.op === 'client_note' ? arr(d.sources).some((x) => x.id === key) : o.op === 'fix_item' ? arr(d.assets).some((a) => a.id === o.id && a.pilot === key) : o.op === 'link' ? arr(d.org?.links).some((l) => l.a === o.id && l.b === o.to) : true;
+export async function decide(db: Db, reach: Reach, me: string, id: string, act: Do, ws: string, spaceAt: (ws: string) => Promise<Space>): Promise<Done> {
+  const a = /^[0-9a-f-]{36}$/.test(id) ? (await db.query("select p.*, p.created_at < now() - interval '24 hours' as old, p.done_at < now() - interval '2 minutes' as lost, s.app, s.name as app_name, s.access from eco_pilot_actions p left join eco_sources s on s.id = p.source_id where p.id = $1 and p.account_id = $2", [id, me])).rows[0] : null;
   if (!a) throw new Err(404, 'not_found', 'ไม่พบรายการนี้ หรือแอปนี้ถูกยกเลิกการเชื่อมแล้ว');
-  const taken = () => new Err(409, 'decided', 'รายการนี้ตัดสินใจไปแล้ว');
-  if (a.status !== 'pending') throw taken();
-  const move = async (to: string) => { if (!(await db.query("update eco_pilot_actions set status = $2, done_at = case when $2 = 'running' then null else now() end where id = $1 and status = 'pending' returning id", [id, to])).rows.length) throw taken(); };
-  if (!ok) { await move('rejected'); return { status: 'rejected', say: 'ไม่ทำรายการนี้แล้ว' }; }
-  if (a.old) { await move('rejected'); throw new Err(409, 'old', 'รายการนี้เกิน 24 ชั่วโมงแล้ว สั่งใหม่อีกครั้ง'); }
+  if (a.space_id !== ws) throw new Err(409, 'elsewhere', 'รายการนี้เป็นของอีก Workspace กลับไปที่นั่นแล้วกดอีกครั้ง');
+  const taken = () => new Err(409, 'decided', 'รายการนี้ตัดสินใจไปแล้ว'), app = a.kind === 'app';
+  // done_at ของรายการที่กำลังทำ = เวลาที่เริ่มทำ
+  const move = async (from: string, to: string, result: string | null = null) => { if (!(await db.query('update eco_pilot_actions set status = $3, result = coalesce($4, result), done_at = now() where id = $1 and status = $2 returning id', [id, from, to, result])).rows.length) throw taken(); };
+  const did = (text: string): Done => { const url = urlOf(text); return { status: 'done', say: 'ทำใน ' + a.app_name + ' แล้ว' + (url ? '\n' + url : '') }; }, unsure = 'ส่งคำสั่งไปแล้วแต่ไม่รู้ผล เปิด ' + a.app_name + ' ดูก่อนสั่งซ้ำ';
+  if (act === 'no') { await move('pending', 'rejected'); return { status: 'rejected', say: 'ไม่ทำรายการนี้แล้ว' }; }
+  if (act === 'ok' && app && a.status === 'done') return did(a.result ?? ''); if (act === 'ok' && app && a.status === 'failed') throw new Err(502, 'app', a.result ?? unsure);
+  if (act === 'ok' && app && a.status === 'running') { if (!a.lost) throw new Err(409, 'busy', 'กำลังทำรายการนี้อยู่ รอสักครู่แล้วกดอีกครั้ง'); await move('running', 'failed', unsure); throw new Err(502, 'app', unsure); }
+  if (act === 'saved' || act === 'lost' ? app || a.status !== 'running' && !(act === 'saved' && a.status === 'done') : !['pending', ...(app ? [] : ['running'])].includes(a.status)) throw taken();
+  if (a.status === 'pending' && a.old) { await move('pending', 'rejected'); throw new Err(409, 'old', 'รายการนี้เกิน 24 ชั่วโมงแล้ว สั่งใหม่อีกครั้ง'); }
   const at = canEdit(await spaceAt(a.space_id)); if (at.id !== a.workspace_id) throw new Err(404, 'not_found', 'ไม่พบ Workspace ของรายการนี้');
-  if (a.kind === 'space') { if (await accessOf(db, me, at) !== 'edit') throw new Err(403, 'access', 'ผู้ช่วยกลางมีสิทธิ์ View ใน Workspace นี้ เปลี่ยนเป็น Edit ก่อน'); await move('done'); return { status: 'done', say: 'อนุมัติแล้ว', op: a.args }; }
+  if (!app) {
+    if (act === 'lost') { await move('running', 'failed', 'ของที่จะแก้เปลี่ยนไปแล้ว'); return { status: 'failed', say: 'ยังไม่ได้แก้' }; }
+    if (act === 'saved') { if (a.status === 'running') { if (!landed(await spaceData(db, at), a.args, id)) throw new Err(409, 'unsaved', 'การแก้ยังไม่ถึงระบบ กดอนุมัติอีกครั้ง'); await move('running', 'done'); } return { status: 'done', say: 'บันทึกแล้ว' }; }
+    if (await accessOf(db, me, at) !== 'edit') throw new Err(403, 'access', 'ผู้ช่วยกลางมีสิทธิ์ View ใน Workspace นี้ เปลี่ยนเป็น Edit ก่อน');
+    if (a.status === 'pending') await db.query("update eco_pilot_actions set status = 'running', done_at = now() where id = $1 and status = 'pending'", [id]); return { status: 'running', say: 'อนุมัติแล้ว', op: a.args };
+  }
   if (a.access !== 'edit' || MONEY.has(a.app)) throw new Err(403, 'access', a.app_name + ' เป็น View อยู่ เปลี่ยนเป็น Edit ที่หน้า Connect ก่อน');
-  await move('running');
+  await move('pending', 'running');
   const close = (status: string, result: string) => db.query('update eco_pilot_actions set status = $2, result = $3, done_at = now() where id = $1', [id, status, clip(result, 4000)]);
   let sent = false;
   try {
     // ดูรายการเครื่องมือล่าสุดอีกครั้ง: ผู้ให้บริการอาจเปลี่ยนชนิดของเครื่องมือหลังจากเสนอ
-    const link = await reach(a.source_id), t = (await link.list()).find((x) => x.name === a.tool); if (!t || kindOf(a.app, t) !== 'write') throw new Error('แอปนี้ไม่เปิดให้ใช้คำสั่งนี้แล้ว');
+    const link = await reach(a.source_id), t = (await link.list()).find((x) => x.name === a.tool); if (!t || kindOf(a.app, t) !== 'write' || forbidden(a.args)) throw new Error('แอปนี้ไม่เปิดให้ใช้คำสั่งนี้แล้ว');
     sent = true; const r = await link.call(a.tool, a.args, 30_000); sent = false; if (!r.ok) throw new Error(clip(r.text, 300) || 'แอปตอบว่าทำไม่สำเร็จ');
-    await close('done', r.text); const url = r.text.match(/https?:\/\/[^\s"'<>\\)]+/)?.[0]; return { status: 'done', say: 'ทำใน ' + a.app_name + ' แล้ว' + (url ? '\n' + url : '') };
+    await close('done', r.text); return did(r.text);
   } catch (e: any) {
-    const why = sent ? 'ส่งคำสั่งไปแล้วแต่ไม่รู้ผล เปิด ' + a.app_name + ' ดูก่อนสั่งซ้ำ' : a.app_name + ' ทำไม่สำเร็จ: ' + clip(e?.message ?? e, 300);
+    const why = sent ? unsure : a.app_name + ' ทำไม่สำเร็จ: ' + clip(e?.message ?? e, 300);
     await close('failed', why); throw new Err(502, 'app', why);
   }
 }
