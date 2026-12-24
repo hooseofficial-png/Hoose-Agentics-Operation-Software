@@ -51,7 +51,7 @@ export function Connect() {
   const connect = (id: string) => { setBusy(id); location.href = '/api/connectors/' + id + '?ws=' + encodeURIComponent(ws); };
   const hook = async (a: App) => { setBusy(a.id); const { ok, b } = await post('/api/sources', { ws, kind: 'webhook', app: a.id, name: a.name }); setBusy(''); if (!ok) return toast(b.say ?? b.error ?? 'เชื่อมไม่สำเร็จ', 'bad'); setOpen(b.id); await load(ws); toast('สร้างปลายทาง ' + a.name + ' แล้ว · คัดลอก URL ไปวางในระบบนั้น'); };
   const again = async (s: any) => { setBusy(s.id); const { ok, b } = await post('/api/sources/' + s.id); setBusy(''); if (!ok) return toast(b.say ?? b.error ?? 'อ่านไม่ได้', 'bad'); await load(ws); toast('อัปเดต ' + s.name + ' แล้ว'); };
-  const drop = async (s: any) => { if (!confirm('ยกเลิกการเชื่อม ' + s.name + '? ข้อมูลที่รับมาจะหายด้วย')) return; await post('/api/sources/' + s.id, undefined, 'DELETE'); await load(ws); };
+  const drop = async (s: any) => { if (!confirm('ยกเลิกการเชื่อม ' + s.name + '? ข้อมูลที่รับมาจะหายด้วย')) return; const { ok, b } = await post('/api/sources/' + s.id, undefined, 'DELETE'); await load(ws); if (!ok) return toast(b.say ?? 'ยกเลิกการเชื่อมไม่สำเร็จ ลองใหม่อีกครั้ง', 'bad'); if (b.revoked === false) toast('ลบแล้ว แต่ถอนสิทธิ์ที่ ' + s.name + ' ให้ไม่ได้ · เข้าไปถอนในหน้าตั้งค่าบัญชีของแอปนั้น', 'bad'); };
   const aiToggle = async (on: boolean) => { await post('/api/admin/ai', { enabled: on }); const r = await fetch('/api/admin/ai', { cache: 'no-store' }); setAi(await r.json()); if (on) { celebrate(); toast('เปิด AI แล้ว Agents ใช้ Claude จริง'); } };
   const of = (id: string) => (list ?? []).filter((s) => s.app === id);
   const claudeOk = ai?.health?.key && ai?.settings?.enabled, n = (list ?? []).length + (claudeOk ? 1 : 0);

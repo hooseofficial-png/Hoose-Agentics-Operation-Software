@@ -1,9 +1,9 @@
 // ดึงข้อมูลจากระบบที่ Authorize ไว้ · ต่ออายุ token เองเมื่อหมด
 import { db, one } from './db';
 import { seal, open } from './seal';
-import { PROV, tokenCall } from './oauth';
+import { PROV, tokenCall, revoke } from './oauth';
 import { scan } from '@/server/src/receipts';
-import { refresh, tools, type Client, type Tokens } from './mcp';
+import { refresh, tools, revoke as revokeMcp, type Client, type Tokens } from './mcp';
 export async function saveTokens(sourceId: string, j: any) {
   const exp = j.expires_in ? new Date(Date.now() + (Number(j.expires_in) - 60) * 1000) : null, extra: Record<string, any> = {};
   for (const k of ['team_id', 'workspace_name', 'workspace_id', 'user_id', 'bot_id']) if (j[k]) extra[k] = String(j[k]).slice(0, 120);
@@ -45,11 +45,19 @@ async function mail(id: string) {
     return { chars: 0, left: got.left, t };
   } catch (e: any) { await db.query("update eco_sources set status = 'error', last_error = $2 where id = $1", [id, String(e.message ?? e).slice(0, 200)]); throw e; }
 }
-// เลิกเชื่อม Gmail: ถอนสิทธิ์ที่ Google ด้วย ไม่ใช่แค่ลบฝั่งเรา
-export async function revokeMail(id: string) {
-  const t = await one('select access_enc, refresh_enc from eco_oauth_tokens where source_id = $1', [id]); if (!t) return;
-  let raw = ''; try { raw = open(t.refresh_enc ?? t.access_enc); } catch { return; } // ถอดรหัสไม่ได้ก็ต้องยังลบการเชื่อมได้
-  await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: raw }), signal: AbortSignal.timeout(8000) }).catch(() => {});
+// Google ถอนสิทธิ์ทั้งบัญชี Google ต่อหนึ่งแอป: ถ้ากล่องหรือ Drive เดียวกันยังเชื่อมอยู่ที่อื่น ห้ามถอน ไม่งั้นอีกที่จะใช้ไม่ได้
+const WHOLE = ['google', 'gmail'];
+// เลิกเชื่อม: ถอนสิทธิ์ที่ผู้ให้บริการด้วย ไม่ใช่แค่ลบฝั่งเรา · คืน false = ผู้ใช้ต้องไปถอนเอง · null = ไม่มีอะไรต้องถอน
+// ถอนไม่ได้ก็ไม่ขวางการลบ
+export async function disconnect(s: { id: string; app: string; name: string }): Promise<boolean | null> {
+  const t = await one('select access_enc, refresh_enc, extra from eco_oauth_tokens where source_id = $1', [s.id]); if (!t) return null;
+  if (WHOLE.includes(s.app) && await one('select 1 from eco_sources where app = $1 and name = $2 and id <> $3 limit 1', [s.app, s.name, s.id])) return null;
+  const run = async () => {
+    const held = { access: open(t.access_enc), refresh: t.refresh_enc ? open(t.refresh_enc) : undefined };
+    return t.extra?.mcp ? revokeMcp(JSON.parse(open(t.extra.mcp)), held) : revoke(s.app, held);
+  };
+  const late = new Promise<boolean>((f) => setTimeout(f, 20_000, false).unref?.());
+  return Promise.race([run(), late]).catch((e: any) => { console.error('[revoke]', s.app, e?.message); return false; });
 }
 export async function pull(s: { id: string; app: string }) {
   const t0 = await one('select * from eco_oauth_tokens where source_id = $1', [s.id]);

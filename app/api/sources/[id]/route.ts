@@ -3,7 +3,7 @@ import { json, guard } from '@/lib/http';
 import { db, one } from '@/lib/db';
 import { limit } from '@/server/src/account';
 import { readUrl } from '@/lib/fetchsafe';
-import { pull, revokeMail } from '@/lib/connect';
+import { pull, disconnect } from '@/lib/connect';
 type P = { params: Promise<{ id: string }> };
 const mine = async (id: string, uid: string) => /^[0-9a-f-]{36}$/.test(id) ? one('select * from eco_sources where id = $1 and account_id = $2', [id, uid]) : undefined;
 // อ่านลิงก์ใหม่ให้ข้อมูลเป็นปัจจุบัน
@@ -17,6 +17,6 @@ export async function POST(req: Request, { params }: P) {
 }
 export async function DELETE(req: Request, { params }: P) {
   const g = await guard(req, true); if (g.res) return g.res; const { id } = await params, s = await mine(id, g.user.id); if (!s) return json({ error: 'not_found' }, 404);
-  if (s.app === 'gmail') await revokeMail(id);
-  await db.query('delete from eco_sources where id = $1', [id]); return json({ ok: true });
+  const revoked = s.kind === 'oauth' ? await disconnect(s) : null;
+  await db.query('delete from eco_sources where id = $1', [id]); return json({ ok: true, revoked });
 }
