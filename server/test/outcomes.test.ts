@@ -43,6 +43,8 @@ test('แก้ผลงานที่มีก่อน 017: เก็บข�
   const changes = [{ do: 'replace', at: 1, section: { title: 'ก2', points: ['ใหม่'], who: 'นักวางแผน', ref: 0 } }, { do: 'remove', at: 2 }, { do: 'add', at: 2, section: { title: 'ค', points: [], who: '', ref: 0 } }];
   assert.equal(await put(me, asset('old1', { why: 'สั้นลง' }), { changes }, { action: 'fix', work }), 2);
   const [a, b] = [await round(db, me, 'w1', 'old1', 1), await round(db, me, 'w1', 'old1', 2)]; assert.deepEqual(a.body.sections.map((s: any) => s.title), ['ก', 'ข']); assert.equal(a.why, 'ก่อนแก้ครั้งนี้'); assert.deepEqual(b.body.sections.map((s: any) => s.title), ['ก2', 'ค']); assert.equal(b.why, 'สั้นลง'); assert.equal((await rounds(db, me, 'w1', 'old1'))[1].by, '', 'รอบก่อนแก้ไม่รู้คนสั่ง');
+  // BUG-006: บัญชีที่ไม่ได้ตั้งชื่อยังบอกได้ว่าใครสั่ง
+  assert.deepEqual((await rounds(db, me, 'w1', 'old1')).map((r) => [r.mine, r.member]), [[true, true], [false, false]]);
 });
 test('สองคำขอพร้อมกันได้คนละรอบ ไม่ทับกัน', async () => {
   const me = await person(), n = await Promise.all(Array.from({ length: 8 }, (_, i) => put(me, asset('c1'), deck('ร่าง ' + i)))); assert.deepEqual([...n].sort(), [1, 2, 3, 4, 5, 6, 7, 8]); assert.equal((await rounds(db, me, 'w1', 'c1')).length, 8);

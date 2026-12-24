@@ -42,3 +42,8 @@ test('ระดับการคิด: งานยากเลือกแบ
   const sql = readFileSync(new URL('../sql/029_deep.sql', import.meta.url), 'utf8'), cost = new Function('leftNow', block(all[0]) + ' return COST;')(() => 0);
   assert.equal(cost.runpro[0], Number(sql.match(/'run_pro', (\d+)/)![1])); assert.equal(cost.run[0], 15);
 });
+
+test('BUG-009: หน้า Connect ไม่เรียก /api/admin/ai เมื่อไม่ใช่เจ้าของ', () => {
+  const s = readFileSync(new URL('../../app/x/Connect.tsx', import.meta.url), 'utf8');
+  assert.ok(s.includes("if (o && !o.owner) return setAi({ notOwner: true })")); assert.equal(s.split("fetch('/api/admin/ai', { cache: 'no-store' }).then").length, 2);
+});

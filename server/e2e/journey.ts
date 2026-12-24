@@ -168,6 +168,13 @@ test('BUG-007: ข้อมูลที่มีอักขระ NUL และ
   assert.equal((await call(a.cookie, 'DELETE', '/api/sources/' + '-'.repeat(36))).status, 404);
 });
 
+test('BUG-008: Webhook ส่งเหตุการณ์เดิมซ้ำเก็บแถวเดียว ข้อความที่ไม่มีรหัสเก็บทุกครั้ง', async () => {
+  const count = async () => (await db.query('select count(*)::int n from eco_source_items where source_id = $1', [source])).rows[0].n, n = await count(), send = (b: unknown) => call('', 'POST', hookPath, b);
+  const twice = await Promise.all([send({ id: 'order-9', status: 'new' }), send({ id: 'order-9', status: 'new' })]); assert.deepEqual(twice.map((r) => r.status), [200, 200]); assert.equal(await count(), n + 1);
+  await send({ id: 'order-9', status: 'paid' }); assert.equal(await count(), n + 2);
+  await send({ title: 'สวัสดี' }); await send({ title: 'สวัสดี' }); assert.equal(await count(), n + 4);
+});
+
 test('ออกจากระบบแล้ว session เดิมใช้ไม่ได้ · ตั้งรหัสใหม่แล้วทุกเครื่องหลุด', async () => {
   const c = await person('c'), two = await call('', 'POST', '/api/auth/login', { email: c.email, password: PASS }); assert.equal(two.status, 200);
   await call(c.cookie, 'POST', '/api/auth/logout'); assert.equal((await call(c.cookie, 'GET', '/api/state')).status, 401); assert.equal((await call(two.cookie, 'GET', '/api/state')).status, 200);
