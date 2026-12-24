@@ -85,12 +85,16 @@ test('อีเมลสองรายการ + Webhook ไม่มี ref �
   }
 });
 
-test('เลขอ้างอิงเดียวกันจากเมลและ Webhook นับครั้งเดียว และคงธงรายเดือนกับบัตร ทั้งสองลำดับ', async () => {
-  const now = new Date('2026-12-20T05:00:00Z');
-  for (const mailHoursAgo of [0, 3]) {
+test('เมลจริงกับ Webhook ร้านเดียวกัน สลับลำดับนำเข้าได้ยอดเดียว คงบัตร · ร้านชื่อคล้ายกันไม่รวม', async () => {
+  const now = new Date('2026-12-20T05:00:00Z'), at = new Date(+now - 3600_000);
+  for (const ref of ['IN_9', '']) for (const hookFirst of [true, false]) {
     const me = await person(), s = await hookFor(me);
-    await takeBill(db, s, JSON.stringify({ app: 'Acme', amount: 10, currency: 'USD', monthly: true, ref: 'in_9', card: '4242', date: new Date(+now - 3600_000).toISOString() }), now);
-    await db.query("insert into eco_receipts (source_id, msg_id, account_id, kind, vendor, vendor_key, amount, currency, ref, paid_at, v) values ($1,'mail1',$2,'receipt','Acme','acme@webhook',10,'USD','IN_9',$3,2)", [s.id, me, new Date(+now - mailHoursAgo * 3600_000)]);
-    const r = await listSubs(db, me, now); assert.equal(r.total.USD, 10); assert.deepEqual(r.vendors[0].cards, ['•••• 4242']);
+    const gmail = (await db.query("insert into eco_sources (account_id, workspace_id, kind, app, name, token, status) values ($1,'w','oauth','gmail','Gmail · test',$2,'ok') returning id", [me, randomUUID()])).rows[0].id;
+    const mail = (vendor: string, key: string, amount: number, r: string) => db.query("insert into eco_receipts (source_id, msg_id, account_id, kind, vendor, vendor_key, amount, currency, ref, paid_at, v) values ($1,$2,$3,'receipt',$4,$5,$6,'USD',$7,$8,2)", [gmail, randomUUID(), me, vendor, key, amount, r, at]);
+    const hook = () => takeBill(db, s, JSON.stringify({ app: 'Acme', amount: 10, currency: 'USD', monthly: true, ref, card: '4242', date: at.toISOString() }), now);
+    if (hookFirst) { await hook(); await mail('Acme', 'acme@acme.com', 10, ref); } else { await mail('Acme', 'acme@acme.com', 10, ref); await hook(); }
+    await mail('Acme Cloud', 'acme cloud@acmecloud.com', 10, '');
+    const r = await listSubs(db, me, now), acme = r.vendors.filter((v) => v.name.startsWith('Acme'));
+    assert.equal(r.total.USD, 10, ref + ' hookFirst=' + hookFirst); assert.deepEqual(acme.map((v) => v.name).sort(), ['Acme', 'Acme Cloud']); assert.deepEqual(acme.find((v) => v.name === 'Acme')!.cards, ['•••• 4242']);
   }
 });

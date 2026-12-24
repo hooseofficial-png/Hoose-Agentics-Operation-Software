@@ -137,6 +137,10 @@ export async function receiptsOf(db: Db, uid: string, now = new Date()) {
     where r.account_id = $1 and r.paid_at >= $2 and r.v = 2 order by r.paid_at, r.msg_id`, [uid, monthStart(now, BACK)])).rows;
   const rules = new Map((await db.query('select vendor_key, rule from eco_receipt_rules where account_id = $1', [uid])).rows.map((x) => [x.vendor_key, x.rule]));
   const mids = new Set<string>(), refs = new Map<string, any>(), groups = new Map<string, any[]>();
+  // Webhook ที่มาก่อนเมลยังไม่รู้โดเมน: ย้ายเข้าร้านชื่อเดียวกันเมื่อมีโดเมนเดียว (หลายโดเมน = ไม่รู้ว่าร้านไหน ไม่รวม)
+  const domains = new Map<string, Set<string>>();
+  for (const x of rows) { const [n, d] = x.vendor_key.split('@'); if (n && d !== 'webhook' && x.skip !== 'sender') domains.set(n, (domains.get(n) ?? new Set()).add(x.vendor_key)); }
+  for (const x of rows) { const [n, d] = x.vendor_key.split('@'), mail = domains.get(n); if (d === 'webhook' && mail?.size === 1) { const key = [...mail][0]; if (rules.has(x.vendor_key) && !rules.has(key)) rules.set(key, rules.get(x.vendor_key)); x.vendor_key = key; } }
   for (const x of rows) {
     if (x.skip === 'sender' || x.skip === 'zero') continue;
     const ref = x.ref && [x.vendor_key, x.sig, x.ref, x.amount, x.currency, monthStart(x.paid_at).getTime()].join('|');
