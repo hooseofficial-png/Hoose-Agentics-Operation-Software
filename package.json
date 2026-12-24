@@ -12,6 +12,7 @@
     "start": "next start",
     "migrate": "node server/scripts/migrate.ts",
     "test": "node --test server/test/*.test.ts",
+    "e2e": "node --test server/e2e/*.ts",
     "check": "node server/scripts/check-claude.ts"
   },
   "dependencies": {
