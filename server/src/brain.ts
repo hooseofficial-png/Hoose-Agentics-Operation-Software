@@ -5,7 +5,7 @@ export type Action = 'ask' | 'think' | 'create' | 'refine' | 'team' | 'deliver' 
 export type File = { ref: number; name: string; pdf?: string; text?: string };
 export type Db = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> };
 export type Env = { ANTHROPIC_API_KEY?: string; ANTHROPIC_BASE_URL?: string; AI_BUDGET_MS?: string };
-export type Ask = { requestId: string; accountId: string; workspaceId?: string; action: Action; text: string; context?: unknown; files?: File[] };
+export type Ask = { requestId: string; accountId: string; workspaceId?: string; action: Action; text: string; context?: unknown; files?: File[]; mark?: object };
 export type Reason = 'off' | 'plan' | 'credits' | 'budget' | 'duplicate' | 'no_account' | 'unknown_action' | 'empty' | 'too_long' | 'refused' | 'cut' | 'claude' | 'timeout' | 'bad_answer' | 'bad_file';
 export type Answer = { ok: true; data: any; creditsLeft: number | null } | { ok: false; reason: Reason; status?: number };
 
@@ -107,6 +107,7 @@ export async function think(db: Db, env: Env, q: Ask): Promise<Answer> {
     const out = await res.json(), u = out.usage, w = u.cache_creation_input_tokens ?? 0, rc = u.cache_read_input_tokens ?? 0, i = u.input_tokens + w + rc, o = u.output_tokens, cost = usd(model, u.input_tokens, o, w, rc);
     if (out.stop_reason !== 'end_turn') return fail(out.stop_reason === 'max_tokens' ? 'cut' : 'refused', cost, i, o);
     let data; try { data = JSON.parse(out.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')); } catch { return fail('bad_answer', cost, i, o); }
+    if (q.mark) Object.assign(data, q.mark);
     await end(true, cost, i, o);
     // เก็บคำตอบไว้ 7 วัน ให้หน้าเว็บมารับต่อได้ถ้าเปลี่ยนหน้าหรือเน็ตหลุดระหว่างรอ
     await db.query('update eco_ai_calls set result = $2 where id = $1', [q.requestId, JSON.stringify(data)]).catch((e) => console.error('[ai] เก็บคำตอบไม่ได้', e.message));

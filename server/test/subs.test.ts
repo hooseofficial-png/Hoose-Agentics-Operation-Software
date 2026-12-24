@@ -53,3 +53,17 @@ test('Mouse: เห็นยอดเฉพาะเมื่อเปิดส�
   assert.equal(await mouseSubs(db, me, at), null);
   await setMouse(db, me, false); assert.equal(await mouseSubs(db, me, { ...at, space: 'other' }), null);
 });
+
+test('แถวที่อ่านด้วยกฎชุดเก่าไม่ถูกนับจนกว่าจะอ่านใหม่', async () => {
+  const me = await person(), s = await hookFor(me); await takeBill(db, s, '{"app":"Acme","amount":50,"currency":"THB","monthly":true}');
+  await db.query('update eco_receipts set v = 1 where account_id = $1', [me]); assert.equal((await listSubs(db, me)).total.THB, 0);
+});
+
+test('Webhook กับอีเมล: เลขอ้างอิงต่างกันนับสองรายการ ไม่มีเลขนับครั้งเดียว', async () => {
+  const run = async (ref: string) => {
+    const me = await person(), s = await hookFor(me); await takeBill(db, s, JSON.stringify({ app: 'Acme', amount: 10, currency: 'USD', monthly: true, ref: 'A1' }));
+    await db.query("insert into eco_receipts (source_id, msg_id, account_id, kind, vendor, vendor_key, amount, currency, ref, paid_at, v) values ($1,'mail1',$2,'receipt','Acme','acme@webhook',10,'USD',$3,now(),2)", [s.id, me, ref]);
+    return (await listSubs(db, me)).total.USD;
+  };
+  assert.equal(await run('B2'), 20); assert.equal(await run(''), 10); assert.equal(await run('A1'), 10);
+});

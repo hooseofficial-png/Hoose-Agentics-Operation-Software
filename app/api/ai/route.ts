@@ -27,9 +27,10 @@ export const POST = (req: Request) => run(async () => {
   const proto = b.proto && typeof b.proto === 'object' ? b.proto : null;
   const context = proto ? { workspace: at.name, ...proto } : { workspace: at.name, agents: AGENTS.filter((a) => keys.includes(a.key)).map(({ key, name, role, duty }) => ({ key, name, role, duty })), clients: clients.map((c) => c.name) };
   // ผู้ช่วย Mouse เห็นยอด Subscription เฉพาะเมื่อเจ้าของบัญชีเปิดสิทธิ์
-  if (action === 'ask') { const subs = await mouseSubs(db, u.id, at); if (subs) Object.assign(context, { subscriptions: subs }); else delete (context as any).subscriptions; }
+  let mark: object | undefined;
+  if (action === 'ask') { const subs = await mouseSubs(db, u.id, at); if (subs) { Object.assign(context, { subscriptions: subs }); mark = { private: true }; } else delete (context as any).subscriptions; }
   if (['fix', 'refine'].includes(action) || asset || action === 'agent') await claim(db, at, u.id, b.item, u.id + ':' + rid);
-  const r: any = await think(db, process.env as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: at.id, action: action as Action, text, context, files });
+  const r: any = await think(db, process.env as any, { requestId: u.id + ':' + rid, accountId: u.id, workspaceId: at.id, action: action as Action, text, context, files, mark });
   // ผลงานเก็บถาวรก่อนตอบ · เก็บไม่ได้ไม่ทำให้คนเสียผลงานที่จ่ายไปแล้ว (คำตอบยังอยู่ใน eco_ai_calls และหน้าจอ) จึงบอกกลับไปว่ายังไม่ได้เก็บ
   if (r.ok && asset) { const save = () => keep(db, { at, me: u.id, request: u.id + ':' + rid, action, asset, data: r.data, work: proto?.work }); r.kept = await save().catch(save).catch((e) => { console.error('[outcome]', e.message); return null; }) !== null; }
   if (!r.ok) await unclaim(db, u.id + ':' + rid);

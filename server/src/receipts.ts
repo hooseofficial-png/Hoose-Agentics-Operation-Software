@@ -134,7 +134,7 @@ export async function scan(db: Db, s: { id: string; account_id: string }, access
 export async function receiptsOf(db: Db, uid: string, now = new Date()) {
   const start = monthStart(now), prev = monthStart(now, 1), next = monthStart(now, -1);
   const rows = (await db.query(`select r.source_id, r.msg_id, r.vendor, r.vendor_key, r.amount::float8 as amount, r.currency, r.ref, r.mid, r.paid_at, r.skip, r.sig, r.monthly, r.pay_with, r.due_on, s.name as box from eco_receipts r join eco_sources s on s.id = r.source_id
-    where r.account_id = $1 and r.paid_at >= $2 order by r.paid_at, r.msg_id`, [uid, monthStart(now, BACK)])).rows;
+    where r.account_id = $1 and r.paid_at >= $2 and r.v = 2 order by r.paid_at, r.msg_id`, [uid, monthStart(now, BACK)])).rows;
   const rules = new Map((await db.query('select vendor_key, rule from eco_receipt_rules where account_id = $1', [uid])).rows.map((x) => [x.vendor_key, x.rule]));
   const mids = new Set<string>(), refs = new Set<string>(), groups = new Map<string, any[]>();
   for (const x of rows) {
@@ -143,7 +143,9 @@ export async function receiptsOf(db: Db, uid: string, now = new Date()) {
     if ((x.mid && mids.has(x.mid)) || (ref && refs.has(ref))) continue; if (x.mid) mids.add(x.mid); if (ref) refs.add(ref);
     // ยอดเดียวกันที่เข้ามาทั้งทาง Webhook และอีเมลภายใน 3 วัน นับครั้งเดียว
     const hook = x.msg_id.startsWith('wh-');
-    if ((groups.get(x.vendor_key) ?? []).some((y) => y.msg_id.startsWith('wh-') !== hook && y.sig === x.sig && y.amount === x.amount && y.currency === x.currency && Math.abs(+y.paid_at - +x.paid_at) < 3 * 86_400_000)) continue;
+    // เลขอ้างอิงคนละเลข = คนละรายการ · หนึ่งแถวจับคู่ได้ครั้งเดียว
+    const twin = (groups.get(x.vendor_key) ?? []).find((y) => !y.twin && y.msg_id.startsWith('wh-') !== hook && !(x.ref && y.ref && x.ref !== y.ref) && y.sig === x.sig && y.amount === x.amount && y.currency === x.currency && Math.abs(+y.paid_at - +x.paid_at) < 3 * 86_400_000);
+    if (twin) { twin.twin = true; continue; }
     groups.set(x.vendor_key, [...(groups.get(x.vendor_key) ?? []), x]);
   }
   const zero = (): Money => ({ THB: 0, USD: 0 }), paid = zero(), expected = zero(), owed = zero(), vendors: any[] = [], missing: any[] = [];

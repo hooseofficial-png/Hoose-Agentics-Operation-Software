@@ -197,7 +197,7 @@ export function installReal() {
       const proto = { page, teams: Object.values(v.teams ?? {}).map((t: any) => t.name).slice(0, 12), agents: (v.assets ?? []).filter((a: any) => a.kind === 'agent').map((a: any) => a.name).slice(0, 20), library: (v.assets ?? []).filter((a: any) => a.kind !== 'agent').map((a: any) => a.name).slice(0, 20), pages: PAGES };
       const r = await ask(rid(), { action: 'ask', text, proto }); if (!r.ok) return reply({ me: false, text: r.say });
       const acts = (r.data.actions ?? []).filter((x: any) => x.do === 'open_page' && PAGES.includes(x.target)).slice(0, 2).map((x: any) => ({ t: 'เปิด ' + x.target, do: 'go', page: x.target }));
-      reply({ me: false, text: r.data.say, ...(acts.length ? { acts } : {}) });
+      reply({ me: false, text: r.data.say, ...(acts.length ? { acts } : {}), ...(r.data.private ? { priv: true } : {}) });
     },
     // ทีมประชุม: Claude คิดแทนทุก Agent จากบทบาท ข้อมูล และ Process ของแต่ละคน · ไม่สำเร็จก็ไม่แต่งบทสนทนาขึ้นมาแทน
     plan(q: any) {
