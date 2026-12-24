@@ -653,7 +653,7 @@ class Component extends DCLogic {
     const segs = [['พร้อม', crew.length - busyN - runN, '#1F9D63'], ['กำลังทำ', runN, '#2F6BFF'], ['รอคุณ', busyN, '#E8890C']];
     const flow = [['สั่งงาน', outs.length + running + wait.length, 'ทั้งหมด', '#18181B', '#F4F4F6'], ['กำลังทำ', running, 'Agents ทำอยู่', '#0000FF', '#EBEBFF'], ['รอคุณ', wait.length + reviewN, 'ตรวจ / ตอบ', '#B26A00', '#FFF3E0'], ['เสร็จ', doneN, 'ส่งแล้ว', '#1B7F51', '#E9F7F0']].map(([t, n, sub, c, soft], k) => ({ t, n: String(n), v: n, s: sub, c, soft, arrow: k < 3 }));
     // ---- the numbers behind each kind of box, in one shape so any look can draw them
-    const sumOf = (a) => a.reduce((x, y) => x + y, 0), INFO = {
+    const news = liveReps(), sumOf = (a) => a.reduce((x, y) => x + y, 0), INFO = {
       flow: { n: outs.length + running + wait.length, u: 'งานทั้งหมด', items: flow.slice(1).map((f) => ({ name: f.t, v: f.v, c: f.c })), href: 'Office.dc.html' },
       done: { n: sumOf(done14), u: 'งานเสร็จ', series: done14, href: 'Library.dc.html' }, cred: { n: sumOf(cred14), u: 'credits ที่ใช้', series: cred14, href: 'Account.dc.html' },
       wait: { n: wait.length, u: 'เรื่องรอคุณ', items: wait.slice(0, 12).map((j) => ({ name: j.title, v: 1, c: j.urgent ? '#D93036' : '#E8890C', say: j.urgent ? 'ด่วน' : '' })), none: 'ไม่มีเรื่องรอคุณ', href: 'Jobs.dc.html' },
@@ -661,10 +661,10 @@ class Component extends DCLogic {
       agstat: { n: crew.length, u: 'Agents', items: segs.map(([t, n, c]) => ({ name: t, v: n, c })), href: 'Data.dc.html' },
       prog: { n: avg + '%', u: 'คืบหน้ารวม', items: depts.map((d) => ({ name: d.name, v: d.pct ?? 0, c: d.c, say: d.pct == null ? '—' : d.pct + '%' })), max: 100, none: 'ยังไม่มีแผนก', href: 'Structure.dc.html' },
       plan: { n: inf ? '∞' : leftNow(), u: 'credits เหลือ', href: 'Account.dc.html' },
-      chiefs: { n: news.length || '', items: news.slice(0, 4).map((r) => ({ name: v.teams[r.team].name + ' · ' + r.text, v: 1, c: (ST[r.st] ?? ST.ok)[1], say: r.st === 'ok' ? '' : (ST[r.st] ?? ST.ok)[0] })), none: 'ไม่มีรายงานใหม่' },
-      outs: { n: '', items: [...outs].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 4).map((o) => ({ name: o.name, v: 1, c: o.status === 'wait' ? '#E8890C' : '#1F9D63', say: o.at ? dayName(bucket(o.at)) : '' })), none: 'ยังไม่มีผลงาน', href: 'Library.dc.html' }
+      chiefs: { n: news.length || '', items: news.slice(0, 3).map((r) => ({ name: v.teams[r.team].name + ' · ' + r.text, v: 1, c: (ST[r.st] ?? ST.ok)[1], say: r.st === 'ok' ? '' : (ST[r.st] ?? ST.ok)[0] })), none: 'ไม่มีรายงานใหม่' },
+      outs: { n: '', items: [...outs].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 3).map((o) => ({ name: o.name, v: 1, c: o.status === 'wait' ? '#E8890C' : '#1F9D63', say: o.at ? dayName(bucket(o.at)) : '' })), none: 'ยังไม่มีผลงาน', href: 'Library.dc.html' }
     };
-    const news = liveReps(), ed = s.edit, base = ed ? ed.tiles : readDash(v.dash), live = s.drag ? s.drag.next : base, shown = arrange(live, s.fit), wide = s.wide, pc = (n) => (n / DCOLS * 100).toFixed(4) + '%';
+    const ed = s.edit, base = ed ? ed.tiles : readDash(v.dash), live = s.drag ? s.drag.next : base, shown = arrange(live, s.fit), wide = s.wide, pc = (n) => (n / DCOLS * 100).toFixed(4) + '%';
     const draw = (t) => {
       const S = SRCS[t.src], swap = s.chart[t.id], src = swap && ['done', 'cred'].includes(t.src) ? swap : t.src, I = INFO[src] ?? {}, items = I.items ?? [], top = I.max ?? Math.max(1, ...items.map((x) => x.v)), all = sumOf(items.map((x) => x.v)), ser = I.series ?? [], sMax = Math.max(1, ...ser), pull = s.drag?.id === t.id && s.drag.how === 'move', scroll = wide && (!t.auto || (s.fit[t.id] ?? 0) > t.h), short = !!S?.short && t.vis === 'list' && s.chart[t.id] !== 'full', bare = !!S?.bare && !short, kind = !S ? '' : short ? 'list' : S.own || t.vis === 'card' ? t.src : t.vis, name = t.name || S?.t || 'กล่องว่าง', chN = t.auto || !wide ? 120 : Math.max(48, t.h * DROW - DGAP - 144); let acc = 0;
       const pts = ser.map((x, k) => (k * 300 / Math.max(1, ser.length - 1)).toFixed(1) + ',' + (97 - x / sMax * 92).toFixed(1)).join(' ');
