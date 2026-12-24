@@ -145,7 +145,7 @@ export async function receiptsOf(db: Db, uid: string, now = new Date()) {
     const hook = x.msg_id.startsWith('wh-');
     // เลขอ้างอิงคนละเลข = คนละรายการ · หนึ่งแถวจับคู่ได้ครั้งเดียว
     const twin = (groups.get(x.vendor_key) ?? []).find((y) => !y.twin && y.msg_id.startsWith('wh-') !== hook && !(x.ref && y.ref && x.ref !== y.ref) && y.sig === x.sig && y.amount === x.amount && y.currency === x.currency && Math.abs(+y.paid_at - +x.paid_at) < 3 * 86_400_000);
-    if (twin) { twin.twin = true; continue; }
+    if (twin) { twin.twin = true; twin.monthly ||= x.monthly; twin.pay_with ||= x.pay_with; continue; }
     groups.set(x.vendor_key, [...(groups.get(x.vendor_key) ?? []), x]);
   }
   const zero = (): Money => ({ THB: 0, USD: 0 }), paid = zero(), expected = zero(), owed = zero(), vendors: any[] = [], missing: any[] = [];

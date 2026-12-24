@@ -1,7 +1,7 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { listSubs, thisMonth } from '../src/subs.ts';
 import { takeBill } from '../src/billhook.ts';
@@ -66,4 +66,21 @@ test('Webhook กับอีเมล: เลขอ้างอิงต่า�
     return (await listSubs(db, me)).total.USD;
   };
   assert.equal(await run('B2'), 20); assert.equal(await run(''), 10); assert.equal(await run('A1'), 10);
+});
+
+test('Webhook ส่ง ref เดิมซ้ำ ได้รหัสแถวเดียวกับรุ่นก่อน ยอดไม่เพิ่ม', async () => {
+  const me = await person(), s = await hookFor(me), body = JSON.stringify({ app: 'Acme', amount: 10, currency: 'USD', monthly: true, ref: ' in_1 ' });
+  const before = 'wh-' + createHash('sha256').update(['acme', 'paid', ' in_1 '].join('|')).digest('hex').slice(0, 40);
+  await takeBill(db, s, body); await takeBill(db, s, body);
+  assert.deepEqual((await db.query('select msg_id, ref from eco_receipts where account_id = $1', [me])).rows, [{ msg_id: before, ref: 'IN_1' }]);
+});
+
+test('อีเมลสองรายการ + Webhook ไม่มี ref หนึ่งรายการ ต้องเหลือสอง ไม่ว่ามาลำดับไหน', async () => {
+  const now = new Date('2026-12-20T05:00:00Z');
+  for (const hookHoursAgo of [0, 3]) {
+    const me = await person(), s = await hookFor(me);
+    await takeBill(db, s, JSON.stringify({ app: 'Acme', amount: 10, currency: 'USD', monthly: true, date: new Date(+now - hookHoursAgo * 3600_000).toISOString() }), now);
+    for (const [id, h] of [['mail1', 1], ['mail2', 2]] as const) await db.query("insert into eco_receipts (source_id, msg_id, account_id, kind, vendor, vendor_key, amount, currency, paid_at, v) values ($1,$2,$3,'receipt','Acme','acme@webhook',10,'USD',$4,2)", [s.id, id, me, new Date(+now - h * 3600_000)]);
+    assert.equal((await listSubs(db, me, now)).total.USD, 20);
+  }
 });
