@@ -109,7 +109,7 @@ test('กฎที่ตั้งตอนมีแต่ Webhook: กลับ�
   await setRule(db, me, { key: 'acme@webhook', rule: 'no' });
   await mailRow(await boxFor(me), me, 'acme.com', now);
   assert.equal((await listSubs(db, me, now)).total.USD, 0);
-  await setRule(db, me, { key: 'acme@acme.com', rule: '' });
+  await setRule(db, me, { key: 'acme@acme.com', rule: '' }, now);
   assert.equal((await listSubs(db, me, now)).total.USD, 10);
 });
 
@@ -122,5 +122,19 @@ test('ร้านชื่อเดียวกันสองโดเมน: 
     await mailRow(box, me, 'acme.com', now); await mailRow(box, me, 'acme.io', now);
     if (!hookFirst) await hook();
     assert.deepEqual((await listSubs(db, me, now)).vendors.map((v) => v.key).sort(), ['acme@acme.com', 'acme@acme.io', 'acme@webhook']);
+  }
+});
+
+test('สองโดเมน: reset ร้านหนึ่งไม่ล้างคำสั่งไม่นับของ Webhook ทั้งสองลำดับนำเข้า', async () => {
+  const now = new Date('2026-12-20T05:00:00Z');
+  for (const hookFirst of [true, false]) {
+    const me = await person(), s = await hookFor(me), box = await boxFor(me);
+    const hook = () => takeBill(db, s, '{"app":"Acme","amount":10,"currency":"USD","monthly":true}', now);
+    if (hookFirst) await hook();
+    await mailRow(box, me, 'acme.com', now); await mailRow(box, me, 'acme.io', now);
+    if (!hookFirst) await hook();
+    await setRule(db, me, { key: 'acme@webhook', rule: 'no' }, now);
+    await setRule(db, me, { key: 'acme@acme.com', rule: '' }, now);
+    assert.equal((await listSubs(db, me, now)).total.USD, 20);
   }
 });
