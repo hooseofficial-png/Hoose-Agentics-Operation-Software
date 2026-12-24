@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { listSubs, thisMonth } from '../src/subs.ts';
+import { takeBill } from '../src/billhook.ts';
+import { setMouse, mouseSubs } from '../src/mouse.ts';
 
 const base = process.env.TEST_DATABASE_URL ?? '', name = 'subs_test_' + process.pid; let root: pg.Pool, db: pg.Pool;
 const person = async () => { const id = randomUUID(); await db.query("insert into eco_accounts (id, plan, credits_left) values ($1,'free',0)", [id]); return id; };
@@ -11,7 +13,7 @@ const person = async () => { const id = randomUUID(); await db.query("insert int
 before(async () => {
   assert.match(base, /localhost|127\.0\.0\.1/, 'ทดสอบกับฐานข้อมูลในเครื่องเท่านั้น'); root = new pg.Pool({ connectionString: base }); await root.query('create database ' + name);
   const u = new URL(base); u.pathname = '/' + name; db = new pg.Pool({ connectionString: u.toString() });
-  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '019_subscriptions', '019_subscriptions', '020_receipts', '020_receipts', '023_receipt_signals']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
+  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '019_subscriptions', '019_subscriptions', '020_receipts', '020_receipts', '023_receipt_signals', '023_receipt_signals', '006_party', '021_members']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
 });
 after(async () => { await db.end(); await root.query('drop database ' + name); await root.end(); });
 
@@ -21,4 +23,33 @@ test('รายการที่เคยจดเองไม่ถูกน�
   const me = await person(); await db.query("insert into eco_subscriptions (account_id, name, amount, currency, period) values ($1, 'x', 20, 'USD', 'month')", [me]);
   const r = await listSubs(db, me); assert.deepEqual(r.total, { THB: 0, USD: 0 }); assert.equal('items' in r, false); assert.equal(r.month, thisMonth());
   assert.equal((await db.query('select 1 from eco_subscriptions where account_id = $1', [me])).rowCount, 1);
+});
+
+const hookFor = async (me: string) => (await db.query("insert into eco_sources (account_id, workspace_id, kind, app, name, token, status) values ($1,'w','webhook','billing','Webhook บิล',$2,'wait') returning id, account_id", [me, randomUUID()])).rows[0];
+
+test('Webhook บิล: นับรายเดือน ส่งซ้ำไม่นับซ้ำ ไม่เก็บ payload', async () => {
+  const me = await person(), s = await hookFor(me);
+  const body = JSON.stringify({ app: 'Acme', amount: 12.5, currency: 'usd', monthly: true, ref: 'in_1', secret: 'x' });
+  await takeBill(db, s, body); await takeBill(db, s, body);
+  const r = await listSubs(db, me); assert.equal(r.total.USD, 12.5); assert.equal(r.vendors[0].name, 'Acme');
+  assert.equal((await db.query('select 1 from eco_source_items where source_id = $1', [s.id])).rowCount, 0);
+});
+
+test('Webhook บิล: ข้อมูลผิด = 400 ไม่บันทึก', async () => {
+  const me = await person(), s = await hookFor(me);
+  for (const b of ['x', '{}', '{"app":"A","amount":-1,"currency":"USD"}', '{"app":"A","amount":1,"currency":"EUR"}', '{"app":"A","status":"ok"}', '{"app":"A","date":"2001-01-01"}', '{"app":"A","due":"soon"}'])
+    await assert.rejects(takeBill(db, s, b), (e: any) => e.status === 400, b);
+  assert.equal((await db.query('select 1 from eco_receipts where account_id = $1', [me])).rowCount, 0);
+});
+
+test('Mouse: เห็นยอดเฉพาะเมื่อเปิดสิทธิ์ และไม่เห็นใน Workspace ที่มีคนอื่น', async () => {
+  const me = await person(), s = await hookFor(me); await takeBill(db, s, '{"app":"Acme","amount":99,"currency":"THB","monthly":true}');
+  const at = { owner: me, space: 'w', mine: true, role: 'owner' as const, id: 'x', name: 'w' };
+  assert.equal(await mouseSubs(db, me, at), null);
+  await setMouse(db, me, true); await setMouse(db, me, true);
+  assert.equal((await mouseSubs(db, me, at))!.total.THB, 99);
+  assert.equal(await mouseSubs(db, me, { ...at, mine: false }), null);
+  await db.query("insert into eco_party_members (owner_id, space_id, member_id, role) values ($1,'w',$2,'view')", [me, await person()]);
+  assert.equal(await mouseSubs(db, me, at), null);
+  await setMouse(db, me, false); assert.equal(await mouseSubs(db, me, { ...at, space: 'other' }), null);
 });

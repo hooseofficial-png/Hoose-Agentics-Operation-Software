@@ -5,3 +5,9 @@ alter table eco_receipts add column if not exists pay_with text not null default
 alter table eco_receipts add column if not exists due_on text not null default '' check (due_on = '' or due_on ~ '^\d{4}-\d{2}-\d{2}$');
 -- แถวที่อ่านด้วยกฎชุดเก่า (v = 1) จะถูกอ่านใหม่จาก Gmail ครั้งถัดไป
 alter table eco_receipts add column if not exists v smallint not null default 1;
+-- สิทธิ์ให้ผู้ช่วย Mouse เห็นยอด Subscription · มีแถว = เจ้าของบัญชีอนุญาต
+create table if not exists eco_mouse_access (
+  account_id uuid primary key references eco_accounts on delete cascade,
+  at timestamptz not null default now()
+);
+alter table eco_mouse_access enable row level security;

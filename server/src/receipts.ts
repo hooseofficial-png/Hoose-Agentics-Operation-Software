@@ -141,6 +141,9 @@ export async function receiptsOf(db: Db, uid: string, now = new Date()) {
     if (x.skip === 'sender' || x.skip === 'zero') continue;
     const ref = x.ref && [x.vendor_key, x.sig, x.ref, x.amount, x.currency, monthStart(x.paid_at).getTime()].join('|');
     if ((x.mid && mids.has(x.mid)) || (ref && refs.has(ref))) continue; if (x.mid) mids.add(x.mid); if (ref) refs.add(ref);
+    // ยอดเดียวกันที่เข้ามาทั้งทาง Webhook และอีเมลภายใน 3 วัน นับครั้งเดียว
+    const hook = x.msg_id.startsWith('wh-');
+    if ((groups.get(x.vendor_key) ?? []).some((y) => y.msg_id.startsWith('wh-') !== hook && y.sig === x.sig && y.amount === x.amount && y.currency === x.currency && Math.abs(+y.paid_at - +x.paid_at) < 3 * 86_400_000)) continue;
     groups.set(x.vendor_key, [...(groups.get(x.vendor_key) ?? []), x]);
   }
   const zero = (): Money => ({ THB: 0, USD: 0 }), paid = zero(), expected = zero(), owed = zero(), vendors: any[] = [], missing: any[] = [];
