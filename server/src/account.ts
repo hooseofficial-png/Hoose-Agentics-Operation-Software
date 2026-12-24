@@ -3,11 +3,11 @@ import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { hashPass, checkPass } from '../../lib/pass.ts';
 import { Err, type Q } from './space.ts';
+import { listed, effective } from './owner.ts';
 export const TERMS = '2026-12-24', FREE = 100;
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
 export const okEmail = (e: string) => e.length <= 254 && /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(e);
 export const okPass = (p: unknown) => typeof p === 'string' && p.length >= 8 && p.length <= 200;
-const isOwner = (email: string, owner?: string) => !!owner && owner.toLowerCase() === email.toLowerCase();
 
 // ---- จำกัดจำนวนครั้ง ----
 // IPv6 บ้านหนึ่งหลังเปลี่ยนเลขท้ายได้เรื่อยๆ จึงนับทั้งวง /64
@@ -32,7 +32,7 @@ const TODAY = "date_trunc('day', now() at time zone 'Asia/Bangkok') at time zone
 export async function overview(db: Q) {
   const n = (await db.query(`select count(*)::int as all, count(*) filter (where created_at >= ${TODAY})::int as today, count(*) filter (where verified_at is not null)::int as verified from eco_users`)).rows[0];
   const recent = (await db.query('select u.email, u.created_at, u.verified_at is not null as verified, a.plan, a.credits_left from eco_users u join eco_accounts a on a.id = u.id order by u.created_at desc limit 10')).rows;
-  return { counts: n, recent };
+  return { counts: n, recent: recent.map((u: any) => ({ ...u, plan: effective(u) })) };
 }
 
 // ---- สมัคร ----
@@ -43,7 +43,7 @@ export async function createUser(pool: Pool, n: New) {
   try {
     await c.query('begin'); await c.query("select pg_advisory_xact_lock(hashtext('eco_signup'))");
     if ((await c.query('select 1 from eco_users where lower(email) = $1', [email])).rowCount) throw new Err(409, 'exists', 'อีเมลนี้สมัครแล้ว ลองเข้าสู่ระบบ');
-    if (!isOwner(email, n.owner)) {
+    if (!listed(email, n.owner ?? '')) {
       const s = await settings(c); if (!s.signup_open) throw new Err(403, 'closed', 'ตอนนี้ปิดรับสมัครชั่วคราว');
       if ((await c.query(`select count(*)::int as n from eco_users where created_at >= ${TODAY}`)).rows[0].n >= s.signup_day_cap) throw new Err(429, 'day_cap', 'วันนี้มีคนสมัครเต็มแล้ว ลองใหม่พรุ่งนี้');
     }
@@ -56,15 +56,14 @@ export async function createUser(pool: Pool, n: New) {
   } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
 }
 
-// ยืนยันอีเมลแล้ว: ให้ credits ฟรีครั้งเดียวต่ออีเมล (นับ +tag และจุดของ Gmail เป็นคนเดียวกัน) · อีเมลเจ้าของได้ Unlock Premium
-export async function verified(pool: Pool, id: string, owner?: string): Promise<{ credits: number }> {
+// ยืนยันอีเมลแล้ว: ให้ credits ฟรีครั้งเดียวต่ออีเมล (นับ +tag และจุดของ Gmail เป็นคนเดียวกัน) · สิทธิ์เจ้าของไม่เก็บลงฐาน (owner.ts)
+export async function verified(pool: Pool, id: string): Promise<{ credits: number }> {
   const c = await pool.connect();
   try {
     await c.query('begin'); const u = (await c.query('select email from eco_users where id = $1 for update', [id])).rows[0]; if (!u) throw new Err(404, 'not_found', 'ไม่พบบัญชีนี้');
     await c.query('update eco_users set verified_at = coalesce(verified_at, now()) where id = $1', [id]);
     let credits = 0;
-    if (isOwner(u.email, owner)) await c.query("update eco_accounts set plan = 'owner' where id = $1 and plan <> 'owner'", [id]);
-    else if ((await c.query('insert into eco_free_grants (email_key, account_id, credits) values (eco_email_key($1), $2, $3) on conflict do nothing', [u.email, id, FREE])).rowCount) { credits = FREE; await c.query("update eco_accounts set credits_left = credits_left + $2 where id = $1 and plan <> 'owner'", [id, FREE]); }
+    if ((await c.query('insert into eco_free_grants (email_key, account_id, credits) values (eco_email_key($1), $2, $3) on conflict do nothing', [u.email, id, FREE])).rowCount) { credits = FREE; await c.query("update eco_accounts set credits_left = credits_left + $2 where id = $1", [id, FREE]); }
     await c.query('commit'); return { credits };
   } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
 }
@@ -75,7 +74,7 @@ export async function googleUser(pool: Pool, g: { email: string; name: string },
   let u = (await pool.query('select id, verified_at from eco_users where lower(email) = lower($1)', [g.email])).rows[0], fresh = false, reclaimed = false;
   if (!u) { u = { id: await createUser(pool, { ...g, pw: randomBytes(32).toString('base64url'), terms: TERMS, owner }), verified_at: null }; fresh = true; }
   else if (!u.verified_at) { await dropPass(pool, u.id, randomBytes(32).toString('base64url')); reclaimed = true; }
-  if (!u.verified_at) await verified(pool, u.id, owner);
+  if (!u.verified_at) await verified(pool, u.id);
   return { id: u.id, fresh, reclaimed };
 }
 async function dropPass(db: Q, id: string, pw: string) { await db.query('update eco_users set pass_hash = $2, fails = 0, locked_until = null where id = $1', [id, await hashPass(pw)]); await db.query('delete from eco_user_sessions where user_id = $1', [id]); await db.query("update eco_auth_tokens set used_at = now() where user_id = $1 and kind = 'reset' and used_at is null", [id]); }
@@ -92,11 +91,11 @@ async function takeToken(db: Q, t: unknown, kind: Kind): Promise<string> {
   const r = typeof t === 'string' && /^[\w-]{43}$/.test(t) ? (await db.query('update eco_auth_tokens set used_at = now() where token_hash = $1 and kind = $2 and used_at is null and expires_at > now() returning user_id', [sha(t), kind])).rows[0] : null;
   if (!r) throw new Err(410, 'link', 'ลิงก์นี้หมดอายุหรือใช้ไปแล้ว ขอลิงก์ใหม่อีกครั้ง'); return r.user_id;
 }
-export const verifyLink = async (pool: Pool, t: unknown, owner?: string) => verified(pool, await takeToken(pool, t, 'verify'), owner);
+export const verifyLink = async (pool: Pool, t: unknown) => verified(pool, await takeToken(pool, t, 'verify'));
 // ตั้งรหัสใหม่: ออกจากระบบทุกเครื่อง (QUARK และ GHOLA) · เปิดลิงก์จากอีเมลได้ = ยืนยันอีเมลแล้วด้วย
-export async function resetLink(pool: Pool, t: unknown, pw: unknown, owner?: string) {
+export async function resetLink(pool: Pool, t: unknown, pw: unknown) {
   if (!okPass(pw)) throw new Err(400, 'password', 'รหัสผ่านต้องยาว 8 ถึง 200 ตัว');
-  const id = await takeToken(pool, t, 'reset'); await dropPass(pool, id, pw as string); await verified(pool, id, owner); return id;
+  const id = await takeToken(pool, t, 'reset'); await dropPass(pool, id, pw as string); await verified(pool, id); return id;
 }
 export const userByEmail = async (db: Q, email: string): Promise<{ id: string; email: string } | undefined> => (await db.query('select id, email from eco_users where lower(email) = lower($1)', [email])).rows[0];
 

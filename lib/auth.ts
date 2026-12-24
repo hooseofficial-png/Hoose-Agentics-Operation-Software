@@ -5,6 +5,7 @@ import { db, one } from './db';
 import { Err } from '@/server/src/space';
 import { createUser, passUser, limit, ipOf, okEmail, okPass, makeToken, tidy } from '@/server/src/account';
 import { sendMail, mailReady } from '@/server/src/mail';
+import { effective } from '@/server/src/owner';
 
 export const COOKIE = 'eco_s';
 const DAYS = 30;
@@ -24,8 +25,10 @@ export async function currentUser(cookie = COOKIE): Promise<User | null> {
   const u = await one<User>(`update eco_user_sessions s set seen_at = now() from eco_users u join eco_accounts a on a.id = u.id
     where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id
     returning u.id, u.email, u.name, a.plan, a.credits_left, u.verified_at is not null as verified,
-      (u.verified_at is not null or a.plan <> 'free' or exists (select 1 from eco_free_grants f where f.account_id = u.id)) as trusted`, [sha(t)]);
-  return u ?? null;
+      (u.verified_at is not null or a.plan not in ('free', 'owner') or exists (select 1 from eco_free_grants f where f.account_id = u.id)) as trusted`, [sha(t)]);
+  if (!u) return null;
+  // สิทธิ์เจ้าของของ QUARK คิดใหม่ทุกคำขอ · session ของแอปอื่น (cookie อื่น) ได้ค่าในฐานตามเดิม
+  return cookie === COOKIE ? { ...u, plan: effective(u) } : u;
 }
 
 // เพิ่งเข้าสู่ระบบ (รหัสผ่านหรือ Google) ภายใน 5 นาที · ใช้ยืนยันตัวตนก่อนรีเซ็ตรหัสยาม
