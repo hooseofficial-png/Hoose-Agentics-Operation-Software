@@ -39,7 +39,9 @@ export async function onboarding(db: Q, me: string) {
   const own: { id: string; name: string }[] = s?.list ?? [];
   const teams = (await db.query("select m.owner_id, m.space_id, m.role, coalesce(p.name, '') as name from eco_party_members m left join eco_party p on p.owner_id = m.owner_id and p.space_id = m.space_id where m.member_id = $1 order by m.joined_at", [me])).rows
     .map((m) => ({ id: sid(m.owner_id, m.space_id), name: m.name || 'Workspace ร่วม', role: m.role as string }));
-  const all = [...own.map((w) => ({ id: w.id, name: w.name, role: 'owner' })), ...teams], space = all.find((w) => w.id === s?.cur) ?? all[0] ?? null;
+  const all = [...own.map((w) => ({ id: w.id, name: w.name, role: 'owner' })), ...teams];
+  // กติกาเดียวกับ app/[page] ว่าเข้าแอปได้แล้ว ถ้าไม่ตรงกันสองหน้าจะส่งกันไปมาไม่จบ
+  const ready = own.length > 0 || String(s?.cur ?? '').startsWith('p_'), space = ready ? all.find((w) => w.id === s?.cur) ?? all[0] ?? null : null;
   const apps = space ? (await db.query("select distinct app from eco_sources where account_id = $1 and workspace_id = $2 and status = 'ok'", [me, space.id])).rows.map((r) => r.app as string) : [];
   return { ...u, space, apps };
 }

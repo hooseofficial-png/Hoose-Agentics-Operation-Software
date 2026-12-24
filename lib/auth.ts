@@ -37,7 +37,7 @@ export async function join(req: Request, b: any, terms?: string): Promise<{ id: 
   const email = String(b.email ?? '').trim(), pw = b.password;
   if (!okEmail(email)) throw new Err(400, 'email', 'อีเมลไม่ถูกต้อง'); if (!okPass(pw)) throw new Err(400, 'password', 'รหัสผ่านต้องยาว 8 ถึง 200 ตัว');
   const ip = ipOf(req.headers), say = 'สมัครจากที่นี่หลายครั้งแล้ว ลองใหม่ภายหลัง'; await limit(db, 'up_h', ip, 8, 3600, say); await limit(db, 'up_d', ip, 15, 86400, say);
-  const id = await createUser(db, { email, name: String(b.name ?? '').trim() || email.split('@')[0], pw, terms, owner: process.env.OWNER_EMAIL }); await tidy(db);
+  const id = await createUser(db, { email, name: String(b.name ?? ''), pw, terms, owner: process.env.OWNER_EMAIL }); await tidy(db);
   return { id, mailed: !!terms && await sendVerify(req, { id, email }).then(() => true, () => false) };
 }
 export async function enter(req: Request, b: any) { await limit(db, 'in', ipOf(req.headers), 40, 900, 'ลองเข้าสู่ระบบถี่เกินไป รอ 15 นาทีแล้วลองใหม่'); return passUser(db, String(b.email ?? '').trim(), String(b.password ?? '').slice(0, 200)); }

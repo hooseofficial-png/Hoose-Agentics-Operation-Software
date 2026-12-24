@@ -20,6 +20,7 @@ export default function Login() {
     if (e) setErr(ERR[e] ?? 'เข้าสู่ระบบด้วย Google ไม่สำเร็จ ลองใหม่');
     setMsg(MSG[q.get('msg') ?? ''] ?? '');
   }, []);
+  useEffect(() => { const again = (e: PageTransitionEvent) => { if (e.persisted) { setOut(false); setBusy(false); } }; addEventListener('pageshow', again); return () => removeEventListener('pageshow', again); }, []);
   const to = (m: Mode, d: 'next' | 'back' = 'next') => { setErr(''); setMsg(''); setSent(false); setShow(false); swap.go(m, d); };
   const enter = () => { setOut(true); setTimeout(() => { location.href = '/'; }, 220); };
   const submit = async (ev: React.FormEvent) => {

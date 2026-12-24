@@ -54,3 +54,9 @@ test('สถานะเริ่มใช้งาน: ยังไม่มี
   const got = await onboarding(db, a); assert.deepEqual(got.space, { id: 'w1', name: 'สตูดิโอ', role: 'owner' }); assert.deepEqual(got.apps, ['notion']);
   assert.equal((await onboarding(db, b)).space, null);
 });
+test('เป็นสมาชิกทีมแต่ไม่มี Workspace ของตัวเองและไม่ได้เปิดของทีม: ยังไม่ถือว่าเข้าแอปได้ (ตรงกับหน้าแอป)', async () => {
+  const a = await mk(), b = await mk(); await newSpace(db, a, 'w9', 'ทีม', 'ทีม');
+  await db.query("insert into eco_party_members (owner_id, space_id, member_id, role) values ($1,'w9',$2,'edit')", [a, b]);
+  await db.query(`insert into eco_app_state (account_id, data) values ($1, '{"list":[],"spaces":{}}')`, [b]);
+  assert.equal((await onboarding(db, b)).space, null);
+});
