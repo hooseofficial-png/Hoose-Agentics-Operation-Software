@@ -44,7 +44,7 @@
 ## ระบบที่ขึ้นอยู่จริง
 | ส่วน | ที่อยู่ |
 |---|---|
-| เว็บ | https://hoose-ecosystem.vercel.app (Vercel team `hooseofficial`, project `hoose-ecosystem`, ภูมิภาค sin1) |
+| เว็บ | https://kuy.world (www พามาที่นี่) · ลิงก์เดิม https://hoose-ecosystem.vercel.app ยังใช้ได้ (Vercel team `hooseofficial`, project `hoose-ecosystem`, ภูมิภาค sin1) |
 | Deploy | push เข้า `main` ของ repo นี้ → Vercel build และขึ้นเอง |
 | ฐานข้อมูล | Neon project `hoose-ecosystem` (id `spring-hall-64029453`, aws-ap-southeast-1, Postgres 17) |
 | ตัวแปรบน Vercel | `DATABASE_URL`, `ANTHROPIC_API_KEY`, `OWNER_EMAIL`, `TOKEN_KEY` (เข้ารหัส token และไฟล์ ห้ามเปลี่ยน) · ยังไม่ใส่: `RESEND_API_KEY` + `MAIL_FROM` (อีเมล), `OAUTH_GOOGLE_ID` + `OAUTH_GOOGLE_SECRET` (Google Login) · **ห้ามใส่ค่าในโค้ดหรือแชต** |
@@ -53,7 +53,7 @@
 ## โครงไฟล์
 ```
 app/
-  [page]/page.tsx        หน้าแอปทุกหน้า: /Main.dc.html /Sandbox.dc.html ... (ต้องล็อกอิน)
+  [page]/page.tsx        หน้าแอปทุกหน้า: /overview /office /agents ... (ต้องล็อกอิน) · ชื่อลิงก์อยู่ที่ lib/pages.ts ที่เดียว ลิงก์เดิม /X.dc.html พาไปลิงก์สั้น
   x/runtime.tsx          ตัวแสดงผลต้นแบบ: อ่าน .dc.html → React (ของเราเอง ไม่ใช้ runtime ของ Anthropic)
   x/sync.ts              ซิงก์ทีละ Workspace พร้อมเลขรุ่น เก็บร่าง รวมงาน และถามเมื่อชน (x/Clash.ts) · ตัวรวมอยู่ที่ lib/merge.ts
   x/real.ts              สะพานไป API จริง (window.__ecoReal: make / fix / train / sum / ask / plan + meet / proc / upload / link / guard / resume)
@@ -119,10 +119,12 @@ asset = { id, kind: deck|contract|scope|template|flow|agent, name, prompt, parts
 ## อัลกอริทึมหลัก
 - **Credits แบบไม่มีวันติดลบ:** `eco_ai_begin` ล็อก advisory → ตรวจซ้ำ/แพ็กเกจ/credits/งบรวมเดือน → หักและจองงบใน transaction เดียว · `eco_ai_end` เก็บต้นทุนจริง ถ้าไม่สำเร็จคืน credits
 - **เพดานต้นทุน:** `(max_in × ราคาเขียน cache + max_out × ราคาออก) / credits ≤ $0.004` (บังคับในเทสต์) → 1 credit ≤ 0.136 บาท
-- **เลือกโมเดล:** ask/act/train/client_sum → Haiku 5.5 · งานคิด/สร้าง → Sonnet 5.5 · เจ้าของ → Opus 5.5
+- **เลือกโมเดล:** ask/act/train/client_sum/brief/meet/pilot/fix → Haiku 5.5 · งานคิด/สร้าง → Sonnet 5.5 · เจ้าของ → Opus 5.5
 - **Prompt caching:** กฎ → งานนี้ → `<context>` → ไฟล์ REF → คำขอ · คุ้มเมื่อใช้ซ้ำใน 5 นาที > 26%
 - **ปิดบังข้อมูล:** อีเมล เบอร์โทร เลขยาว 13–16 หลัก ก่อนส่ง Claude ทุกครั้ง (`mask`)
 - **แนะนำของใน Pool:** PMI⁺ คู่ที่ใช้ร่วม + Thompson sampling Beta + ความใหม่ (ครึ่งชีวิต 14 วัน) + ลูกศรในโครงสร้าง (`server/src/recommend.ts`)
+- **ระดับการคิดของห้อง Office** (029): `HARD`/`deepFor` ในโค้ดร่วมเลือก "คิดลึก" จากคำสั่ง ความยาว และจำนวนไฟล์ → `run_pro` Opus 35 credits · ปกติ `run` Sonnet 15 · คนเห็นราคาและสลับได้ก่อนอนุมัติ · ราคาในโค้ดหน้าจอต้องตรงกับ SQL (`truth.test.ts`)
+- **แก้ผลงานยาว:** `server/src/split.ts` แบ่งไฟล์ตามหัวข้อ `##` ให้ Claude แก้ทีละหัวข้อ แล้วรวมกลับก่อนเก็บและส่งหน้าจอ ส่วนที่ไม่ได้สั่งไม่ผ่าน Claude
 - **ลำดับทีม:** `chainOf` / `orderTeams` เรียงตามลูกศร "ส่งงานต่อ" ในโครงสร้าง
 - **ยาม:** อยู่ทีละหน้า ยืนบนขอบกล่อง ตรวจข้อมูลลับในกล่องที่ผ่าน · คลิกขวาล็อกกล่อง (เจ้าของ Workspace เท่านั้น) · Passcode = 4 หน้าจาก 10 หน้ายาม (≥3 หน้าต่างกัน) ตรวจที่ server ด้วย scrypt · ผิด 5 ครั้งพัก 15 นาที / 10 ครั้ง 1 ชม. / 15 ครั้ง 24 ชม.
 - **บันได Janitor:** ขาลงใช้บันไดเฉพาะเมื่อพื้นถัดไปชิดขอบล่างกล่อง ≤16px · ก้าวออกแล้วหยุดดึงบันไดเก็บ
@@ -139,9 +141,10 @@ asset = { id, kind: deck|contract|scope|template|flow|agent, name, prompt, parts
 npm install
 npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
+TEST_DATABASE_URL=... npm run e2e   # หลัง build · ยิง API กับ server จริง (server/e2e) · ล้าง schema เช่นกัน
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` `012` (หลัง `007`) `014` `015` (หลัง `012` และ `014`) `016` (หลัง `015`) `017` (หลัง `016`) `018` (หลัง `017`) `019` (หลัง `001`) `020` (หลัง `005`) `021` (หลัง `006`) `022` `023` (หลัง `020`) `024` (หลัง `004` `005` `014`) `025` (หลัง `003`) และ `026` (หลัง `001`) · ต้องลงก่อน deploy โค้ด (013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` `012` (หลัง `007`) `014` `015` (หลัง `012` และ `014`) `016` (หลัง `015`) `017` (หลัง `016`) `018` (หลัง `017`) `019` (หลัง `001`) `020` (หลัง `005`) `021` (หลัง `006`) `022` `023` (หลัง `020`) `024` (หลัง `004` `005` `014`) `025` (หลัง `003`) `026` (หลัง `001`) `027` `028` `029` `030` (หลัง `012`) `031` (หลัง `004`) · ต้องลงก่อน deploy โค้ด (013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 **ตัวรัน migration** (`server/scripts/migrate.ts`, จดใน `eco_migrations`): `npm run migrate -- --check` ดูที่เหลือ · `npm run migrate` ลงไฟล์ที่เหลือตามเลข (ข้าม `002`) · ฐานที่ลงด้วยมือมาก่อน เช่น production ต้องใช้ `-- --baseline=<เลขล่าสุดที่ลงแล้ว>` ครั้งแรกครั้งเดียว · ใช้ host ที่ไม่มี `-pooler` · Preview ลงฐาน staging เองตอน build (`vercel-build`) production ไม่ลงเอง · ไฟล์ที่ลงแล้วห้ามแก้ ให้เพิ่มเลขถัดไป · ถ้าลงผ่าน Neon MCP ต้องเพิ่มแถวใน `eco_migrations` ด้วย
 
@@ -255,9 +258,14 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - `kindOf()` ปิดไว้ก่อน: ชื่อเครื่องมือที่ไม่รู้จัก ลบ การเงิน SQL และรหัสลับ = ห้าม · `readOnlyHint` จากแอปใช้ลดสิทธิ์ได้เท่านั้น · `forbidden()` ห้ามช่องข้อมูลที่ลบได้ ตรวจทั้งตอนเสนอและตอนอนุมัติ
 - **การ์ดผูกกับ Workspace ที่เสนอ** (`ok` → หน้าจอแก้ด้วย `Store.put(ws)` → ซิงก์ → `saved`): กดซ้ำได้ไม่เกิดของซ้ำ เพราะใช้รหัสการ์ดเป็นรหัสของที่เพิ่ม · `was` กันทับงานที่คนอื่นเพิ่งแก้
 - **คำตอบที่มาจากแอป** ห้ามเก็บข้อความลงแชตของ Workspace (สมาชิกเห็นแชตเดียวกัน) เก็บแค่ `rq` + `by` แล้วเจ้าของคำถามดึงจาก `GET /api/ai?id=` (อยู่ 7 วัน) · ยอด Subscription ใช้กฎเดียวกัน อ่านผ่าน `mouseSubs()` ตาม `eco_mouse_access`
+- **Agent ตั้งต้น** (`CHIEFS` ในโค้ดร่วมทุกหน้า): CEO COO CFO CMO CTO CHRO เปิดให้ทุก Workspace ปิดเปิดเองได้ · ไม่เกิน 6 ตัว · BASE ตัวอื่นยังปิดจนกว่าจะเปิด
 - **หน้า Agents** แสดงตัวที่นำเข้าจาก API และตัวที่เปิดอยู่เท่านั้น ไม่มีแท็บ Inactive · ไม่ได้ลบข้อมูลในฐาน · Janitor และยามเปิดปิดที่หน้าตั้งค่าบัญชี
 - **โครงสร้าง** ลากได้ 3 แบบ: กล่องเปล่า ทีมเปล่า ข้อความ (`node.memo`, ไม่มีลูกศรและไม่นับเป็นกล่อง) · **Office** พื้นแบบเดียวทุกห้อง ไม่มีปุ่มซูม (ใช้ล้อเมาส์หรือนิ้ว)
 
 ## Round 24 Dec 2026 (เข้าสู่ระบบและเริ่มใช้งาน ธีมดำ)
 - `/login` `/start` `/reset` `/verify` `/join` ใช้ `app/components/Quark.tsx` + `app/auth.css` (ทุกกฎอยู่ใต้ `.qk` ไม่กระทบหน้าในแอป) · ไม่ได้มาจาก `design/prototype`
 - `/start`: โปรไฟล์ → ด้านงาน → บริษัท → เชื่อมแอป → Party Code · `GET|PATCH /api/onboarding` (`server/src/profile.ts`, ตาราง `eco_profiles`, 025) · กดเชื่อมส่ง `?from=start` ให้ `/api/connectors/*` พากลับมาที่เดิม · ตัวเลือกด้านงานและขนาดอยู่ที่ `lib/onboarding.ts`
+
+## Round 24 Dec 2026 (ลิงก์สั้นและโดเมน)
+- ในต้นแบบยังเขียน `href="Main.dc.html"` ตามเดิม `runtime.tsx` แปลงเป็นลิงก์สั้นด้วย `cleanHref()` · ใน `app/` ห้ามเขียนลิงก์ `.dc.html` (`server/test/pages.test.ts` กันไว้) · เพิ่มหน้าใหม่ = เพิ่มใน `PATHS`
+- ลิงก์ในอีเมลใช้ `APP_URL` · เปลี่ยนโดเมนต้องเพิ่ม redirect URI ใน Google Cloud ก่อน

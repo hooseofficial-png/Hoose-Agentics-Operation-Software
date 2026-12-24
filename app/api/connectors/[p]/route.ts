@@ -9,7 +9,7 @@ import { MCP, begin } from '@/lib/mcp';
 export const maxDuration = 60;
 type P = { params: Promise<{ p: string }> };
 // ?from=start = กดจากหน้าเริ่มใช้งาน เสร็จแล้วกลับไปที่นั่น
-const back = (req: Request, say: string) => NextResponse.redirect(new URL((new URL(req.url).searchParams.get('from') === 'start' ? '/start?step=connect&err=' : '/Connect.dc.html?err=') + encodeURIComponent(say), req.url));
+const back = (req: Request, say: string) => NextResponse.redirect(new URL((new URL(req.url).searchParams.get('from') === 'start' ? '/start?step=connect&err=' : '/connect?err=') + encodeURIComponent(say), req.url));
 export async function GET(req: Request, { params }: P) {
   const { p } = await params, u = await currentUser(); if (!u) return NextResponse.redirect(new URL('/login', req.url));
   if (!Object.hasOwn(MCP, p)) return back(req, 'ไม่รู้จักระบบนี้');

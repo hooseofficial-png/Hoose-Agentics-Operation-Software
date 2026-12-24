@@ -6,7 +6,7 @@ import { readUrl } from '@/lib/fetchsafe';
 import { pull, disconnect } from '@/lib/connect';
 import { setAppAccess } from '@/server/src/pilot';
 type P = { params: Promise<{ id: string }> };
-const mine = async (id: string, uid: string) => /^[0-9a-f-]{36}$/.test(id) ? one('select * from eco_sources where id = $1 and account_id = $2', [id, uid]) : undefined;
+const mine = async (id: string, uid: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id) ? one('select * from eco_sources where id = $1 and account_id = $2', [id, uid]) : undefined;
 // อ่านลิงก์ใหม่ให้ข้อมูลเป็นปัจจุบัน
 export async function POST(req: Request, { params }: P) {
   const g = await guard(req, true); if (g.res) return g.res; const { id } = await params, s = await mine(id, g.user.id); if (!s) return json({ error: 'not_found' }, 404);

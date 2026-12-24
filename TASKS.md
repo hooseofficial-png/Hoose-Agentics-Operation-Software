@@ -152,7 +152,7 @@ Codex P1 ที่ `5767857`: ร่าง Objective ติดข้าม Works
 - เทสต์ 140/140 (Postgres 16 ในเครื่อง: รันทั้งชุดได้ 139 แล้วแก้ข้อมูลตั้งต้นของเทสต์ใหม่และรันไฟล์นั้นซ้ำผ่าน 12/12) · build ผ่าน
 - Chromium สองบัญชีใน Workspace ร่วม กับ Claude จำลอง: เรียก 1 ครั้ง หัก credits ครั้งเดียว ทั้งสองเครื่องได้ผลเดียวกัน ไม่มีกล่องถามชน (สคริปต์ไม่อยู่ใน repo)
 - Codex ตรวจ `a1b2378` (ACK): **P1 แก้แล้ว** คำสั่งเทรน/สรุปที่ไม่มีรหัสชิ้นงาน (แท็บรุ่นเก่า) ได้ 400 `reload` ก่อนเรียก AI และก่อนหัก credits
-- **P2 ยังไม่ทำ:** เทสต์ผ่าน API สองบัญชีต้องเปิด server ที่ build แล้วใน CI ยกไปทำกับ R-01 · ตอนนี้มีเทสต์ระดับฟังก์ชันกับ Postgres และการตรวจ Chromium ในเครื่อง (สคริปต์ไม่อยู่ใน repo)
+- **P2 ทำแล้วในสาขา (R-01 ส่วนแรก):** `server/e2e/shared-ai.ts` ยิง API สองบัญชีกับ server ที่ build แล้ว · CI job `build` รัน `npm run e2e` กับ Postgres 17 · Claude เป็นตัวจำลอง · ผ่าน 2/2 ในเครื่อง (Postgres 16)
 - เกณฑ์ P2 ใน R-01: ยิง API สองบัญชีบนฐานแยกกับ AI จำลอง ทั้ง `train` และ `client_sum` · เรียก AI และหัก credits ครั้งเดียว · ปิดแท็บคนสั่งแล้วอีกคนยังรับผลได้ · คำสั่งจากแท็บเก่า (ไม่มี `item`) ได้ 400 และไม่หัก credits
 - ข้อจำกัด: ยังไม่ลองกับ Claude จริง · ยังไม่ตรวจบน staging และ production
 
@@ -161,8 +161,8 @@ Codex P1 ที่ `5767857`: ร่าง Objective ติดข้าม Works
 2. **QA-01 / PR #13** ส่วน WASD ไม่ต้องใช้แล้วเพราะ UI-05 เอาตัวเดินออก · เหลือรายการค่าที่ขาดในหน้า Connect และป้าย "ดูในมุมของ" ที่ยังอยู่ใน `Account.dc.html` · การให้สิทธิ์ `owner` ย้อนหลังรอเจ้าของ
 3. **QA-01 / PR #15** เนื้อหาถูกแทนด้วยตารางนี้และ Roadmap ใน PR #30 · เสนอปิด
 4. **F-01** ส่งออกได้เฉพาะ `.md` ยังไม่มี PDF/PPTX
-5. **R-01** ยังไม่มีเทสต์เบราว์เซอร์ใน CI
-6. **UX-01 (P2)** regex ใน `LiveRow` `plainText` ยังช้าเมื่อข้อความเป็นช่องว่างยาว
+5. **R-01** มีเทสต์ API สองบัญชีใน CI แล้ว (`npm run e2e`) · เส้นทาง Office (อนุมัติห้องพร้อมกัน, คิวล้มเหลว, ยกเลิก, credits ไม่พอ) และบันทึกชนกันอยู่ใน `server/e2e/office.ts` แล้ว · ยังไม่มีเทสต์เบราว์เซอร์ใน CI
+6. **UX-01 (P2) แก้ในสาขาแล้ว:** regex เส้นตารางใน `LiveRow` `plainText` ใช้ ~170 ms ต่อการ์ดกับช่องว่างยาว ตอนนี้ต่ำกว่า 10 ms (`server/test/liverow.test.ts`)
 7. **C-02 / O-03 / I-01** Agents ยังไม่เรียกเครื่องมือ MCP (มีแค่ `tools/list`) · Mouse ลงมือทำได้แล้วใน #34 (ยังไม่ตรวจกับ Claude จริง) · ยังไม่มีชุดวัดคุณภาพคำตอบ
 
 **รอเจ้าของ:** อีเมลจริง (Q-03) · อนุญาตใช้ Claude จริงบน staging (A-01, A-02, O-02) · สิทธิ์ `owner` ถาวร (#13) · ผู้ให้บริการรับเงิน (B-01)
@@ -189,3 +189,11 @@ Codex ที่ `354ebdb`/`afc5799`: การ์ดผูกกับ Workspace
 - **เทสต์ทำซ้ำได้ (`server/e2e/owner.ts`, `npm run build && TEST_DATABASE_URL=... npm run e2e`, อยู่ใน CI):** server จริง ฐานทิ้งได้ สองบัญชีทดสอบ รายชื่อ A → B → ว่าง โดยคง cookie เดิม · ตรวจ `/api/admin/ai`, `/api/state`, เริ่มเชื่อมและอ่าน Gmail, หัก credits ครั้งเดียวต่อคำขอ, แพ็กเกจเดิมไม่หาย · Claude เป็นของจำลอง ค่า OAuth Gmail เป็นของปลอม ไม่ได้คุยกับ Google
 - **สถานะแยกส่วน:** `025_profiles.sql` มาจาก PR #38 (อยู่ใน main) · `026_quark_owner.sql` เป็นของ PR นี้ · staging: Codex ตรวจแบบอ่านอย่างเดียวพบ `eco_ai_begin_quark` แล้ว แต่ยังไม่มีบัญชียืนยันอีเมล จึงยังไม่ได้ทดสอบ session เดิมบน staging · production: ยังไม่ลง `026`
 - **ต้องมีก่อนรวม (Codex P1 ที่ `da6d64a`):** บน staging ให้บัญชีทดสอบล็อกอินค้างไว้ เปลี่ยนรายชื่อ `OWNER_EMAIL` ของ Preview แล้ว deploy · ตรวจว่า session เดิมเสียสิทธิ์ทั้งหน้า admin และ Gmail และ credits ถูกหักครั้งเดียว · ต้องให้เจ้าของตั้งค่า Vercel และใช้บัญชีจริง
+
+## Product Stabilization Phase 01 (24 ธ.ค. · PR #41 และ #43 · ขึ้น production แล้ว)
+
+สถานะ: ขึ้น production แล้ว (migration 027-031) · หลังล็อกอินบน production มีงาน Office จริงสำเร็จ หน้าอื่นยังไม่ได้ไล่ตรวจ
+ผลและหลักฐาน: [bug register](docs/bug-register.md) · [audit](docs/stabilization-audit.md) · [e2e](docs/e2e-report.md) · [performance](docs/performance-report.md) · [release checklist](docs/release-checklist.md)
+เปิดอยู่: BUG-014 (P2 · เฉพาะ Sandbox ที่ปิดอยู่)
+
+**UI-15 ลิงก์สั้น (เจ้าของสั่ง 24 ธ.ค.):** `/Main.dc.html` → `/overview` และทุกหน้าในแอป · ลิงก์เดิมพาไปลิงก์ใหม่พร้อม query · PR #42 รวมแล้ว

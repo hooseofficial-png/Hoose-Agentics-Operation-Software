@@ -46,7 +46,7 @@ export async function keep(pool: Pool, q: { at: Space; me: string; request: stri
 // ประวัติของผลงานหนึ่งชิ้น (ไม่รวมเนื้อหา) · ผลงานที่ยังไม่เคยเก็บได้รายการว่าง
 export async function rounds(db: Q, me: string, ws: unknown, asset: unknown) {
   const id = aid(asset), at = await spaceOf(db, me, ws);
-  return (await db.query("select r.round, r.why, r.at, coalesce(u.name, '') as by from eco_outcomes o join eco_outcome_rounds r on r.outcome_id = o.id left join eco_users u on u.id = r.account_id where o.workspace_id = $1 and o.asset_id = $2 order by r.round desc limit 200", [at.id, id])).rows;
+  return (await db.query("select r.round, r.why, r.at, coalesce(trim(u.name), '') as by, coalesce(r.account_id = $3, false) as mine, r.account_id is not null as member from eco_outcomes o join eco_outcome_rounds r on r.outcome_id = o.id left join eco_users u on u.id = r.account_id where o.workspace_id = $1 and o.asset_id = $2 order by r.round desc limit 200", [at.id, id, me])).rows;
 }
 export async function round(db: Q, me: string, ws: unknown, asset: unknown, n: unknown) {
   const id = aid(asset), k = Number(n); if (!Number.isInteger(k) || k < 1 || k > 1e6) throw new Err(400, 'round', 'เลขรอบไม่ถูกต้อง'); const at = await spaceOf(db, me, ws);

@@ -7,7 +7,7 @@ import { editOf } from '@/server/src/space';
 import { canSeal, seal } from '@/lib/seal';
 import { PROV, ready, allowed, authUrl, pkcePair } from '@/lib/oauth';
 type P = { params: Promise<{ p: string }> };
-const back = (req: Request, q: string) => NextResponse.redirect(new URL('/Connect.dc.html?' + q, req.url));
+const back = (req: Request, q: string) => NextResponse.redirect(new URL('/connect?' + q, req.url));
 export async function GET(req: Request, { params }: P) {
   const { p } = await params, u = await currentUser(); if (!u) return NextResponse.redirect(new URL('/login', req.url));
   if (!PROV[p]) return back(req, 'err=' + encodeURIComponent('ไม่รู้จักระบบนี้'));

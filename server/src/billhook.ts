@@ -13,7 +13,7 @@ export async function takeBill(db: Db, s: { id: string; account_id: string }, ra
   if (!none && currency !== 'THB' && currency !== 'USD') throw bad('currency ต้องเป็น THB หรือ USD');
   const at = b.date == null ? now : new Date(String(b.date)); if (!(+at >= +monthStart(now, 3) && +at <= +now + 86_400_000)) throw bad('date ต้องอยู่ใน 3 เดือนล่าสุด');
   const due = String(b.due ?? ''); if (due && !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(due)) throw bad('due ต้องเป็น YYYY-MM-DD');
-  const card = /^\d{4}$/.test(String(b.card ?? '')) ? '•••• ' + b.card : '', ref = String(b.ref ?? '').slice(0, 40);
+  const card = /^\d{4}$/.test(String(b.card ?? '')) ? '•••• ' + b.card : '', ref = String(b.ref ?? '').replace(/\0/g, '').slice(0, 40);
   // ส่งซ้ำ (ref เดิม หรือเนื้อหาเดิมในวันเดียวกัน) = แถวเดิม
   const id = 'wh-' + createHash('sha256').update([nk, sig, ref || [amount, currency, b.date == null ? now.toISOString().slice(0, 10) : at.toISOString()].join('|')].join('|')).digest('hex').slice(0, 40);
   await db.query(`insert into eco_receipts (source_id, msg_id, account_id, kind, vendor, vendor_key, amount, currency, paid_at, skip, sig, monthly, pay_with, due_on, ref, v) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,2) on conflict (source_id, msg_id) do nothing`,

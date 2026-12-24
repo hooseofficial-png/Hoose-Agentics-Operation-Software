@@ -1,6 +1,7 @@
 'use client';
 // ตัวแสดงผลต้นแบบ HOOSE: อ่านแม่แบบ .dc.html (แปลงไว้ใน public/proto) แล้ววาดด้วย React ให้หน้าตาและการทำงานตรงกับต้นแบบทุกจุด
 import React from 'react';
+import { cleanHref } from '@/lib/pages';
 
 type Node = { tag: string; attrs: [string, string][]; kids: Node[] } | string;
 type Def = { name: string; helmet: string; template: string; script: string; defaults: Record<string, unknown> };
@@ -78,7 +79,7 @@ function draw(nodes: Node[], scope: any[], reg: Reg, keyp = ''): React.ReactNode
       else if (k === 'ref') { if (typeof v !== 'function' && typeof v !== 'object') continue; }
       else if (BOOL.has(k)) { v = v === true || v === '' || (typeof v === 'string' && v !== 'false') || (typeof v === 'number' && v !== 0); }
       else if (!k.startsWith('aria-') && !k.startsWith('data-') && k.includes('-')) k = camel(k);
-      if (k === 'src' || k === 'href') v = blob(v);
+      if (k === 'src' || k === 'href') v = blob(v); if (k === 'href') v = cleanHref(v);
       if (v === undefined || (v === false && !k.startsWith('aria-') && !BOOL.has(k))) continue;
       if (typeof v === 'object' && v !== null && k !== 'style' && k !== 'ref') v = String(v);
       p[k] = v;

@@ -11,7 +11,7 @@ import { saveTokens, pull } from '@/lib/connect';
 import { mailbox, claimBox } from '@/server/src/receipts';
 type P = { params: Promise<{ p: string }> };
 // Gmail กดจากกล่องค่าระบบบนหน้าภาพรวม จึงกลับไปที่นั่น
-const back = (req: Request, q: string) => NextResponse.redirect(new URL((new URL(req.url).pathname.includes('/gmail/') ? '/Main.dc.html?' : '/Connect.dc.html?') + q, req.url));
+const back = (req: Request, q: string) => NextResponse.redirect(new URL((new URL(req.url).pathname.includes('/gmail/') ? '/overview?' : '/connect?') + q, req.url));
 export async function GET(req: Request, { params }: P) {
   const { p } = await params, q = new URL(req.url).searchParams, u = await currentUser(); if (!u) return NextResponse.redirect(new URL('/login', req.url));
   if (!PROV[p] || !ready(p) || !allowed(p, u.plan)) return back(req, 'err=setup');
