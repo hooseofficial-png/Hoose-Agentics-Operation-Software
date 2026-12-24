@@ -99,8 +99,6 @@ html:has(.qk), html:has(.qk) body { background: #08090A !important; }
 .qk-bar i[data-now='true'] { width: 16px; background: #EDEDED; }
 
 .qk-px { position: absolute; inset: 0; width: 100%; height: 100%; }
-.qk-bit { animation: qk-blink 4.2s steps(1) infinite; }
-@keyframes qk-blink { 0%, 93% { opacity: 1; } 94%, 97% { opacity: 0; } }
 /* ตัว Q ที่มีชีวิต */
 .qk-alive { position: relative; width: min(52%, 320px); }
 .qk-alive svg { width: 100%; height: auto; display: block; overflow: visible; }
