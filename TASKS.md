@@ -186,4 +186,6 @@ Codex ที่ `354ebdb`/`afc5799`: การ์ดผูกกับ Workspace
   - โค้ดหรือ `026` ผิด: แก้ไปข้างหน้าด้วย PR และ migration เลขถัดไป
 - ตรวจแล้ว (ในเครื่อง Postgres 16 หลังรวม `cb7ee29`): `npm test` 174/174 · `tsc` · `npm run build` · server จริงในเครื่องกับ session เดิม: A → B → ล้างรายชื่อ, ยังไม่ยืนยัน, owner เก่า ทั้ง `/api/admin/*` `/api/state` `/api/usage` และหน้า Connect (สคริปต์ไม่อยู่ใน repo)
 - ยังไม่ตรวจ: staging, production, Gmail กับ Google จริง
+- **เทสต์ทำซ้ำได้ (`server/e2e/owner.ts`, `npm run build && TEST_DATABASE_URL=... npm run e2e`, อยู่ใน CI):** server จริง ฐานทิ้งได้ สองบัญชีทดสอบ รายชื่อ A → B → ว่าง โดยคง cookie เดิม · ตรวจ `/api/admin/ai`, `/api/state`, เริ่มเชื่อมและอ่าน Gmail, หัก credits ครั้งเดียวต่อคำขอ, แพ็กเกจเดิมไม่หาย · Claude เป็นของจำลอง ค่า OAuth Gmail เป็นของปลอม ไม่ได้คุยกับ Google
+- **สถานะแยกส่วน:** `025_profiles.sql` มาจาก PR #38 (อยู่ใน main) · `026_quark_owner.sql` เป็นของ PR นี้ · staging: Codex ตรวจแบบอ่านอย่างเดียวพบ `eco_ai_begin_quark` แล้ว แต่ยังไม่มีบัญชียืนยันอีเมล จึงยังไม่ได้ทดสอบ session เดิมบน staging · production: ยังไม่ลง `026`
 - **ต้องมีก่อนรวม (Codex P1 ที่ `da6d64a`):** บน staging ให้บัญชีทดสอบล็อกอินค้างไว้ เปลี่ยนรายชื่อ `OWNER_EMAIL` ของ Preview แล้ว deploy · ตรวจว่า session เดิมเสียสิทธิ์ทั้งหน้า admin และ Gmail และ credits ถูกหักครั้งเดียว · ต้องให้เจ้าของตั้งค่า Vercel และใช้บัญชีจริง
