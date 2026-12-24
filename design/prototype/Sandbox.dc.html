@@ -55,7 +55,7 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 const PAGES = { Main: 'Overview', Sandbox: 'Library', Structure: 'โครงสร้าง', Data: 'Agents', Library: 'Library', Problems: 'ปัญหา', Jobs: 'My jobs', Account: 'ตั้งค่าบัญชี', ApiKeys: 'API Keys', Connect: 'เชื่อมแอป', Collection: 'Agents Collection' };
 const Store = window.__hooseEco4 ?? (window.__hooseEco4 = (() => {
   const KEY = 'hoose-eco-v3', subs = new Set();
-  const HELLO = { me: false, text: 'พิมพ์สิ่งที่อยากได้ ฉันจะเปิดหน้า ค้นหา หรือสร้างให้' };
+  const HELLO = { me: false, text: 'ถามเรื่องใน Workspace หรือแอปที่เชื่อมไว้ได้เลย ถ้าต้องแก้อะไร ฉันจะให้คุณอนุมัติก่อน' };
   const EMPTY = { assets: [], folders: [], data: [], mem: {}, flows: {}, shelf: [], rank: {}, org: { id: 'main', name: 'โครงสร้างหลัก', nodes: [{ id: 'ceo', name: 'ผู้บริหาร', roles: [] }], links: [] }, teams: {}, mind: {}, outs: [], meet: null, lab: null, access: {}, rules: {}, off: {}, reps: [], trash: [], swept: 0, members: [MEM0[0]], jobs: [], skip: {}, run: null, pending: [], go: null, plan: null, jan: null, links: [], chat: { open: false, msgs: [HELLO] } };
   // ข้อมูลตัวอย่างจากช่วงต้นแบบถูกเอาออกครั้งเดียวต่อ Workspace (real = ผ่านแล้ว) · ทีม โครงสร้าง Process และของที่ผู้ใช้สร้างยังอยู่
   const OLD = { creative: [12, 8], art: [9, 5], editor: [21, 16], script: [7, 4], econ: [6, 3], planner: [15, 9], team: [10, 6], api: [4, 2], label: [14, 6], sysreport: [6, 2] };
@@ -80,6 +80,8 @@ const Store = window.__hooseEco4 ?? (window.__hooseEco4 = (() => {
   return {
     get: () => v.spaces[v.cur], all: () => v.spaces, cur: () => v.cur, list: () => v.list, on: (f) => { subs.add(f); return () => subs.delete(f); },
     set(f) { const s = v.spaces[v.cur]; v = { ...v, spaces: { ...v.spaces, [v.cur]: { ...s, ...f(s) } } }; keep(); },
+    // แก้ Workspace ที่ระบุ แม้ผู้ใช้สลับไปที่อื่นแล้ว
+    put(id, f) { const s = v.spaces[id]; if (s) { v = { ...v, spaces: { ...v.spaces, [id]: { ...s, ...f(s) } } }; keep(); } },
     open(id) { if (v.spaces[id]) { v = { ...v, cur: id }; keep(); } },
     create(name, kind) { const id = newId(); v = { ...v, cur: id, list: [...v.list, { id, name, kind }], spaces: { ...v.spaces, [id]: { ...EMPTY, fresh: true, real: 1 } } }; keep(); return id; },
     rename(id, name) { v = { ...v, list: v.list.map((w) => w.id === id ? { ...w, name } : w) }; keep(); },
@@ -241,7 +243,7 @@ const radar = (st, r, c) => SK.map((k, i) => { const a = Math.PI / 3 * i - Math.
 const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'เมื่อกี้' : m < 60 ? m + ' นาทีก่อน' : m < 1440 ? Math.round(m / 60) + ' ชม.ก่อน' : Math.round(m / 1440) + ' วันก่อน'; };
 // ---- what the central assistant may reach; everything outside starts closed
 const SOURCES = [['chrome', 'Chrome', 'Browser', /chrome|โครม/i], ['safari', 'Safari', 'Browser', /safari|ซาฟารี/i], ['edge', 'Edge', 'Browser', /\bedge\b/i], ['drive', 'Google Drive', 'ไฟล์', /drive|ไดรฟ์/i], ['gmail', 'Gmail', 'อีเมล', /gmail|อีเมล/i], ['line', 'LINE OA', 'แชตลูกค้า', /line oa|ไลน์|\bline\b/i], ['canva', 'Canva', 'งานออกแบบ', /canva/i], ['clickup', 'ClickUp', 'งาน', /clickup/i]].map(([id, name, d, k]) => ({ id, name, d, k }));
-const RULES = [{ id: 'make', name: 'สร้างของใหม่', base: 'auto' }, { id: 'team', name: 'สั่งทีมประชุม', base: 'auto' }, { id: 'send', name: 'ส่งข้อความออกไป', base: 'ask' }, { id: 'pub', name: 'โพสต์หรือเผยแพร่', base: 'ask' }, { id: 'pay', name: 'จ่ายเงินและลบถาวร', base: 'ask', lock: true }];
+const RULES = [{ id: 'make', name: 'สร้างของใหม่', base: 'auto' }, { id: 'team', name: 'สั่งทีมประชุม', base: 'auto' }, { id: 'edit', name: 'แก้ Workspace และแอปที่เชื่อม', base: 'ask', lock: true }];
 const accessOf = (id) => ({ read: false, act: false, ...(Store.get().access ?? {})[id] });
 const ruleOf = (id) => { const x = RULES.find((y) => y.id === id); return x.lock ? 'ask' : Store.get().rules?.[id] ?? x.base; };
 // ---- on and off: a resting Agent keeps its level and memory but is not picked for work
@@ -373,7 +375,7 @@ const PLANS = {
   plus: { id: 'plus', name: 'Plus', price: '599 บาท', per: 'ต่อเดือน', credits: 1000, make: true, jobs: true, ws: 1e9, has: ['1,000 credits ทุกเดือน', 'สร้าง Agents ใหม่ได้', 'เปิดใช้ My jobs', 'Workspace ไม่จำกัด', 'Agents Collection ใช้ข้าม Workspace'] },
   ent: { id: 'ent', name: 'Enterprise', price: '1,490 บาท', per: 'ต่อเดือน', credits: 2500, make: true, jobs: true, ws: 1e9, has: ['2,500 credits ทุกเดือน', 'ทุกอย่างใน Plus'] }
 };
-const COST = { ask: [2, 'ถามผู้ช่วยกลาง'], think: [8, 'คิดและวางแผน'], make: [10, 'สร้างของใหม่'], ref: [20, 'สร้างโดยอ้างอิงไฟล์'], agent: [10, 'สร้าง Agent ใหม่'], train: [20, 'เทรน Agent ต่อ 1 ไฟล์'], sum: [40, 'สรุปลูกค้าทั้งโฟลเดอร์'], pool: [30, 'ผสมของใน Pool'], act: [20, 'ผู้ช่วยกลางลงมือทำ'], refine: [5, 'ปรับของที่สร้าง'], team: [15, 'ให้ทีมประชุม'] };
+const COST = { ask: [4, 'ถามผู้ช่วยกลาง'], think: [8, 'คิดและวางแผน'], make: [10, 'สร้างของใหม่'], ref: [20, 'สร้างโดยอ้างอิงไฟล์'], agent: [10, 'สร้าง Agent ใหม่'], train: [20, 'เทรน Agent ต่อ 1 ไฟล์'], sum: [40, 'สรุปลูกค้าทั้งโฟลเดอร์'], pool: [30, 'ผสมของใน Pool'], refine: [5, 'ปรับของที่สร้าง'], team: [15, 'ให้ทีมประชุม'] };
 const acct = () => { try { return { plan: 'owner', used: {}, log: [], pack: [], ...JSON.parse(localStorage.getItem('page:hoose-acct') ?? '{}') }; } catch (e) { return { plan: 'owner', used: {}, log: [], pack: [] }; } };
 const setAcct = (x) => { try { localStorage.setItem('page:hoose-acct', JSON.stringify({ ...acct(), ...x })); } catch (e) {} Store.set(() => ({})); };
 const plan = () => PLANS[acct().plan] ?? PLANS.owner;
