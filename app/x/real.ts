@@ -2,6 +2,7 @@
 // งานทุกชิ้นมี rq (id คำขอ) เก็บไว้กับตัวงาน: เปลี่ยนหน้า รีเฟรช หรือสลับ Workspace แล้วกลับมารับคำตอบเดิมได้โดยไม่หัก credits ซ้ำ
 import { toast, celebrate } from './fx';
 import { office } from './office';
+import { pilotUi } from './pilot';
 import type { Told } from './settle';
 import { patch, whoIs } from '@/lib/outcome';
 type Res = { ok: boolean; data?: any; say?: string; busy?: boolean };
@@ -51,7 +52,7 @@ const run = (id: string, body: any) => { ask(id, body).then((r) => { got.set(id,
 // ผังโครงสร้างของ Workspace: Agents อ่านก่อนลงมือ เพื่อทำตาม Process ที่ถูกต้อง
 function structure() {
   const v = store()?.get() ?? {}, o = v.org ?? {}, nm = (n: any) => n.name ?? v.teams?.[n.team]?.name ?? (n.key ? n.key : 'กล่อง'), by = Object.fromEntries((o.nodes ?? []).map((n: any) => [n.id, nm(n)]));
-  const boxes = (o.nodes ?? []).slice(0, 40).map((n: any) => ({ name: clip(nm(n), 60), detail: clip(n.text ?? (n.roles ?? []).join(', '), 200) }));
+  const boxes = (o.nodes ?? []).slice(0, 40).map((n: any) => n.memo ? { note: clip(n.name, 600) } : ({ name: clip(nm(n), 60), detail: clip(n.text ?? (n.roles ?? []).join(', '), 200) }));
   const links = (o.links ?? []).slice(0, 60).map((l: any) => clip(by[l.a] ?? '?', 40) + ' → ' + clip(by[l.b] ?? '?', 40));
   return boxes.length ? { boxes, links } : undefined;
 }
@@ -192,13 +193,7 @@ export function installReal() {
     // Import: ตรวจ key กับ GHOLA ที่ server · key ไม่ถูกเก็บในหน้าจอ
     async agentKey(key: string) { const { ok, b } = await api('/api/agent-keys', { json: { ws: store().cur(), key } }); return ok ? { ok: true, ...b } : { ok: false, say: why(b) }; },
     async guard(q: any) { const { ok, b } = q.get ? await api('/api/guard?ws=' + encodeURIComponent(q.ws)) : await api('/api/guard', { json: q }); return ok ? { ...b, ok: true } : { ...b, ok: false, say: why(b) }; },
-    async ask(text: string, page: string, reply: (m: any) => void) {
-      const v = store()?.get() ?? {}, PAGES = ['Main', 'Structure', 'Data', 'Library', 'Problems', 'Jobs', 'Account', 'Connect'];
-      const proto = { page, teams: Object.values(v.teams ?? {}).map((t: any) => t.name).slice(0, 12), agents: (v.assets ?? []).filter((a: any) => a.kind === 'agent').map((a: any) => a.name).slice(0, 20), library: (v.assets ?? []).filter((a: any) => a.kind !== 'agent').map((a: any) => a.name).slice(0, 20), pages: PAGES };
-      const r = await ask(rid(), { action: 'ask', text, proto }); if (!r.ok) return reply({ me: false, text: r.say });
-      const acts = (r.data.actions ?? []).filter((x: any) => x.do === 'open_page' && PAGES.includes(x.target)).slice(0, 2).map((x: any) => ({ t: 'เปิด ' + x.target, do: 'go', page: x.target }));
-      reply({ me: false, text: r.data.say, ...(acts.length ? { acts } : {}) });
-    },
+    pilot: pilotUi({ api, ask, rid, me, why, fix: (id, text) => w.__ecoReal.fix(id, text) }),
     // ทีมประชุม: Claude คิดแทนทุก Agent จากบทบาท ข้อมูล และ Process ของแต่ละคน · ไม่สำเร็จก็ไม่แต่งบทสนทนาขึ้นมาแทน
     plan(q: any) {
       const agents = q.agents.map((a: any) => ({ key: a.key, name: a.name, duty: a.duty, process: a.process, lead: a.key === q.head, learned: knows(a.key, 1500), steps: a.steps.slice(0, 12).map((t: string) => clip(t, 160)), data: a.data.slice(0, 6).map((t: string) => clip(t, 600)) }));

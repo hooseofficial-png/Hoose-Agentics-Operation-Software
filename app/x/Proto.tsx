@@ -25,7 +25,7 @@ function hello(uid: string) {
   const st = (window as any).__hooseEco4; if (!st || sessionStorage.getItem('eco-hi')) return; sessionStorage.setItem('eco-hi', '1');
   const k = 'eco-hello-' + uid, firstTime = !localStorage.getItem(k), id = () => 'hi' + Math.random().toString(36).slice(2, 10);
   const say = (text: string, page: string, ms: number) => setTimeout(() => st.set((v: any) => ({ notes: [{ id: id(), text, page, st: 'ok', at: Date.now() }, ...(v.notes ?? [])].slice(0, 30) })), ms);
-  if (firstTime) { localStorage.setItem(k, '1'); say('Agentics: ยินดีต้อนรับ พวกเราพร้อมทำงานแล้ว', 'Main', 1500); say('Agentics: เริ่มจากเปิด Agents ที่ต้องใช้ในหน้า Agents แท็บ Inactive', 'Data', 6500); say('Agentics: เชื่อมแอปที่ใช้อยู่ในหน้า Connect ข้อมูลจะเข้ามาที่ภาพรวมแบบสด', 'Connect', 11500); }
+  if (firstTime) { localStorage.setItem(k, '1'); say('Agentics: ยินดีต้อนรับ พวกเราพร้อมทำงานแล้ว', 'Main', 1500); say('Agentics: นำเข้า Agent ด้วย API key ได้ที่หน้า Agents', 'Data', 6500); say('Agentics: เชื่อมแอปที่ใช้อยู่ในหน้า Connect ข้อมูลจะเข้ามาที่ภาพรวมแบบสด', 'Connect', 11500); }
   else { const v = st.get(), wait = (v.jobs ?? []).filter((j: any) => !j.done && !j.ok).length; say(wait ? 'Agentics: ยินดีต้อนรับกลับ · มี ' + wait + ' เรื่องรอคุณ' : 'Agentics: ยินดีต้อนรับกลับ ทุกอย่างทำงานปกติ', wait ? 'Jobs' : 'Main', 1500); }
 }
 // ลืมรหัสยาม: เข้าสู่ระบบใหม่ยืนยันตัวตนก่อน แล้วค่อยล้างรหัสและกล่องที่ล็อกของ Workspace นี้
