@@ -3,7 +3,7 @@ import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { hashPass, checkPass } from '../../lib/pass.ts';
 import { Err, type Q } from './space.ts';
-export const TERMS = '2026-12-23', FREE = 100;
+export const TERMS = '2026-12-24', FREE = 100;
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
 export const okEmail = (e: string) => e.length <= 254 && /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i.test(e);
 export const okPass = (p: unknown) => typeof p === 'string' && p.length >= 8 && p.length <= 200;

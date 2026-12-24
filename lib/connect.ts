@@ -48,7 +48,8 @@ async function mail(id: string) {
 // เลิกเชื่อม Gmail: ถอนสิทธิ์ที่ Google ด้วย ไม่ใช่แค่ลบฝั่งเรา
 export async function revokeMail(id: string) {
   const t = await one('select access_enc, refresh_enc from eco_oauth_tokens where source_id = $1', [id]); if (!t) return;
-  await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: open(t.refresh_enc ?? t.access_enc) }), signal: AbortSignal.timeout(8000) }).catch(() => {});
+  let raw = ''; try { raw = open(t.refresh_enc ?? t.access_enc); } catch { return; } // ถอดรหัสไม่ได้ก็ต้องยังลบการเชื่อมได้
+  await fetch('https://oauth2.googleapis.com/revoke', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token: raw }), signal: AbortSignal.timeout(8000) }).catch(() => {});
 }
 export async function pull(s: { id: string; app: string }) {
   const t0 = await one('select * from eco_oauth_tokens where source_id = $1', [s.id]);

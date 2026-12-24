@@ -8,7 +8,7 @@ import { editOf } from '@/server/src/space';
 import { open } from '@/lib/seal';
 import { PROV, ready, allowed, tokenCall } from '@/lib/oauth';
 import { saveTokens, pull } from '@/lib/connect';
-import { mailbox } from '@/server/src/receipts';
+import { mailbox, claimBox } from '@/server/src/receipts';
 type P = { params: Promise<{ p: string }> };
 // Gmail กดจากกล่องค่าระบบบนหน้าภาพรวม จึงกลับไปที่นั่น
 const back = (req: Request, q: string) => NextResponse.redirect(new URL((new URL(req.url).pathname.includes('/gmail/') ? '/Main.dc.html?' : '/Connect.dc.html?') + q, req.url));
@@ -28,8 +28,10 @@ export async function GET(req: Request, { params }: P) {
     await saveTokens(s.id, { ...j, team_id: j.team_id ?? q.get('teamId') });
     if (p === 'gmail') {
       // เชื่อมกล่องเดิมซ้ำ = ต่ออายุการอนุญาต ไม่ใช่กล่องใหม่
-      try { const box = await mailbox(j.access_token); await db.query('update eco_sources set name = $2 where id = $1', [s.id, ('Gmail · ' + box).slice(0, 80)]); await db.query("delete from eco_sources where account_id = $1 and app = 'gmail' and name = $2 and id <> $3", [u.id, ('Gmail · ' + box).slice(0, 80), s.id]); await pull({ id: s.id, app: p }); }
+      let id = ''; try { id = await claimBox(db, u.id, s.id, await mailbox(j.access_token)); }
       catch (e) { await db.query('delete from eco_sources where id = $1', [s.id]); throw e; }
+      // อนุญาตสำเร็จแล้ว · อ่านรอบแรกล้มแค่ขึ้นเหตุผลที่กล่องนั้น กด "ตรวจใหม่" ได้ ไม่ต้องอนุญาตซ้ำ
+      await pull({ id, app: p });
       return back(req, 'ok=gmail');
     }
     const got = await pull({ id: s.id, app: p }).catch(() => null);
