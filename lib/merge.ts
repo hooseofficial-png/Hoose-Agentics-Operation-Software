@@ -24,7 +24,10 @@ export const dirty = (local: Obj, base?: Sums) => { if (!base) return true; cons
 export function merge(local: Obj, server: Obj, base: Sums = {}, prefer?: 'mine' | 'theirs'): { data: Obj; clash: Clash[] } {
   const data: Obj = {}, clash: Clash[] = [], L = sums(local), S = sums(server);
   // งานห้องที่สองคนกดพร้อมกัน: server ให้เป็นงานเดียวอยู่แล้ว จึงใช้ฝั่งที่ไปไกลกว่า ไม่ต้องถามคน
-  const STEP: Record<string, number> = { outline: 1, run: 1, done: 2 }, far = (l: any, s: any) => l?.oid && l.oid === s?.oid && STEP[l.phase] && STEP[s.phase] && ((l.phase === 'outline') === (s.phase === 'outline')) ? STEP[l.phase] > STEP[s.phase] ? l : s : null;
+  const STEP: Record<string, number> = { outline: 1, run: 1, done: 2 }, RANK: Record<string, number> = { outline: 1, ask: 2, run: 2, fail: 3, done: 3, off: 4 };
+  // งานที่สั่ง (มี room): คำสั่งไม่เปลี่ยนหลังส่ง ต่างกันแค่ขั้น ใช้ครั้งที่ใหม่กว่า แล้วขั้นที่ไกลกว่า · เท่ากันใช้ของ server
+  const step = (x: any) => (x.phase === 'done' ? 1e6 : (x.n ?? 0) * 10) + (RANK[x.phase] ?? 0), task = (l: any, s: any) => l?.room && s?.room && l.oid === s.oid && RANK[l.phase] && RANK[s.phase] ? step(l) > step(s) ? l : s : null;
+  const far = (l: any, s: any) => task(l, s) ?? (l?.oid && l.oid === s?.oid && STEP[l.phase] && STEP[s.phase] && ((l.phase === 'outline') === (s.phase === 'outline')) ? STEP[l.phase] > STEP[s.phase] ? l : s : null);
   const pick = (key: string, l: any, s: any, id?: string) => { const f = key === 'work' && far(l, s); if (f) return f; if (AUTO.has(key) || AUTO.has(key + '.' + id)) return l ?? s; if (!prefer) clash.push({ key, id, name: String((l ?? s)?.name ?? (l ?? s)?.title ?? id ?? '').slice(0, 60) }); return prefer === 'theirs' ? s : l; };
   for (const key of Object.keys({ ...server, ...local })) {
     const l = local[key], s = server[key], b = base[key], put = (v: any) => { if (v !== undefined) data[key] = v; };
