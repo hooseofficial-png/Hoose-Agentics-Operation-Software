@@ -1,16 +1,14 @@
 # Bug Register · Product Stabilization Phase 01 (24 ธ.ค. 2569)
 
 สาขาในเครื่อง `stabilization/phase-01` จาก `main` `8330c95` · ยังไม่ push ไม่ merge ไม่ deploy
-สรุป: P0 = 0 · P1 = 3 (แก้ 2, รอเจ้าของ 1) · P2 = 2 (แก้ 2) · P3 = 6 (แก้ 1, เปิด 5)
+สรุป: P0 = 0 · P1 = 5 (แก้แล้วในเครื่องทั้งหมด · BUG-013 รอเจ้าของยืนยันโมเดลและวัดคุณภาพจริง) · P2 = 3 (แก้ 2, เปิด 1) · P3 = 6 (แก้ 1, เปิด 5)
 "แก้แล้ว" = แก้และทดสอบในเครื่อง ยังไม่ผ่าน CI, staging หรือ production
 
-## BUG-001 · P1 · บัญชีใหม่เปิด Agent ตัวตั้งต้นไม่ได้ · **รอเจ้าของตัดสินใจ**
-- Feature: AI Agents / Office · ไฟล์: `design/prototype/Data.dc.html` (หน้า Agents), `scripts/build-proto.mjs` (hook FRESH ปิด BASE ทุกตัว)
-- Root cause: หน้า Agents แสดงเฉพาะตัวที่เปิดอยู่และตัวที่นำเข้า แต่ไม่มีปุ่มเปิดตัวตั้งต้น
-- Reproduce: สมัครใหม่ → สร้าง Workspace → Agents มี 0 ตัว → Office บอกให้นำเข้าด้วย API key
-- Expected: เลือก Agent ภายในได้ (เป้าหมายรุ่นแรกใน TASKS.md) · Actual: ต้องมี key จาก GHOLA
-- Fix status: ไม่แก้ในรอบนี้ เพราะเป็นปุ่มใหม่ และเจ้าของเคยสั่งให้หน้า Agents แสดงเฉพาะที่เปิดอยู่ (PR #34) · มี commit ทำไว้แล้ว `c2b88fb` (อยู่ใน PR #41 ไม่อยู่ในสาขานี้)
-- Regression test: — · Commit: —
+## BUG-001 · P1 · บัญชีใหม่เปิด Agent ตัวตั้งต้นไม่ได้ · แก้แล้ว
+- Feature: AI Agents / Office · `design/prototype/*.dc.html` (`CHIEFS`), `scripts/build-proto.mjs` (FRESH)
+- Root cause: Agent ตั้งต้นปิดทุกตัวและไม่มีปุ่มเปิด · Reproduce: สมัครใหม่ → Agents มี 0 ตัว → Office รันไม่ได้
+- Fix: เจ้าของสั่ง 24 ธ.ค. ให้มีระดับ Chief ไม่เกิน 6 ตัว: CEO COO CFO CMO CTO CHRO เปิดให้ทุก Workspace ปิดเปิดเองได้
+- Test: `truth.test.ts` + บัญชีใหม่ในเบราว์เซอร์จนได้ผลงานใน Library (AI จำลอง) · Commit `f76b40b`
 
 ## BUG-002 · P2 · หน้าบัญชีมีปุ่ม "ดูในมุมของ" แพ็กเกจอื่น · แก้แล้ว
 - Feature: Account · `design/prototype/Account.dc.html`
@@ -28,7 +26,7 @@
 - Feature: Library · `design/prototype/Library.dc.html`
 - Root cause: ปุ่มกู้คืนอยู่ใน Janitor เท่านั้น
 - Reproduce: Library → ทิ้งลงถัง → ไม่มีทางเอากลับ · Expected: กู้คืนได้ · Actual: ไม่มีทางเข้า
-- Fix: กล่อง "ถังขยะ" ใน Library ใช้ฟังก์ชันกู้คืนเดิม (เป็นจุดแสดงผลใหม่หนึ่งกล่อง ขอให้เจ้าของดูหน้าตา)
+- Fix: กล่อง "ถังขยะ" ใน Library ใช้ฟังก์ชันกู้คืนเดิม (เป็นจุดแสดงผลใหม่หนึ่งกล่อง เจ้าของอนุมัติให้มี 24 ธ.ค.)
 - Test: `truth.test.ts` + ลองในเบราว์เซอร์: เนื้อหา .md ก่อนทิ้งและหลังกู้คืนตรงกันทุกตัวอักษร · Commit `b759aa2`
 
 ## BUG-005 · P2 · Overview ค้างเมื่อผลงานมีช่องว่างยาว · แก้แล้ว
@@ -52,3 +50,20 @@
 
 ## BUG-011 · P3 · log ของ production มีคำเตือน `sslmode` ของ `pg` · เปิด
 - อ่านจาก Vercel runtime errors 7 วันย้อนหลัง (อ่านอย่างเดียว)
+
+## BUG-012 · P1 · วางโครงงานของห้องล้มเหลวเป็นครั้งคราว "คำตอบยาวเกิน" · แก้แล้ว
+- Feature: Office · `eco_ai_actions.brief` · พบจาก Claude จริงเท่านั้น (mock ไม่เห็น)
+- Root cause: เพดานคำตอบ 900 token แต่ใช้จริงถึง 1,078 · Actual: ถูกตัด 3 ใน 10 ครั้ง (คืน credits ถูกต้อง)
+- Fix: `027_brief_cap.sql` เพดาน 2,500 · วัดซ้ำกับ Claude จริง 10/10 สำเร็จ (ห้องละ 2-6 Agents)
+- Test: `brain.test.ts` (ล้มเมื่อถอด migration) · Commit `b6a21e9`
+
+## BUG-013 · P1 · แก้ผลงานที่ได้จาก Office ไม่ได้ · แก้ในเครื่อง · **รอเจ้าของยืนยันโมเดล**
+- Feature: Library / Sandbox (แก้ใหม่) · `eco_ai_actions.fix`, `pickModel` · พบจาก Claude จริงเท่านั้น
+- Root cause: รับเข้า 4,000 ตอบออก 1,000 token แต่ไฟล์จาก Office ต้องใช้ราว 5,000 / 3,600
+- Actual: ไฟล์ Office 2/2 ได้ `too_long` · สั่งแก้ทั้ง 6 หัวข้อ 4/4 ได้ `cut` (คืน credits)
+- Fix: `028_fix_cap.sql` (24,000 / 8,000) + `fix` ใช้ Haiku เพื่อไม่เกิน $0.004 ต่อ credit · เจ้าของยังได้ Opus
+- วัดแล้ว: Sonnet กับเพดานใหญ่ แก้ได้ 3/3 และไฟล์ Office เปลี่ยนเฉพาะบรรทัดที่สั่ง แต่ต้นทุนถึง $0.045 ต่อ 5 credits · **ยังไม่ได้วัด Haiku กับงานนี้**
+- Test: `brain.test.ts` (ล้มเมื่อถอด migration) · Commit `f225642`
+
+## BUG-014 · P2 · งานสร้างที่ยาวใกล้ชนเพดานคำตอบ · เปิด
+- สัญญา 12 ข้อและสไลด์ 10 หน้า สำเร็จ 3/3 แต่ใช้ถึง 2,247 จาก 2,500 token งานที่ยาวกว่านี้มีโอกาสถูกตัด · 10 credits ชนเพดานต้นทุนพอดี จึงเพิ่มไม่ได้ถ้าไม่ปรับราคา
