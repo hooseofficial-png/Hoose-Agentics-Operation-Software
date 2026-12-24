@@ -18,6 +18,10 @@ test('ทุกจุดที่ทัวร์ชี้มีอยู่ใ�
   }
   assert.ok(STEPS.find((s) => s.id === 'order')!.opt);
 });
+test('พาไปตามลำดับเมนูบนแถบ', () => {
+  const seen = [...new Set(STEPS.map((s) => s.page))], menu = [...proto('Top').match(/pages: \[[^\]]+/)![0].matchAll(/'(Main|Structure|Office|Library|Data)'/g)].map((m) => m[1]);
+  assert.deepEqual(seen, menu);
+});
 test('เปิดเองเฉพาะบัญชีใหม่บน Overview และครั้งเดียว · กดดูซ้ำได้เสมอ', () => {
   assert.equal(resume(STEPS, 'Main', null, true, false, T), 0);
   assert.equal(resume(STEPS, 'Main', null, false, false, T), -1, 'บัญชีเดิม');
