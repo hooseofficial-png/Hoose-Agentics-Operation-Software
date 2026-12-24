@@ -1,14 +1,13 @@
 'use client';
 // หน้าแอปจริงที่ใช้หน้าตาและการทำงานเดียวกับต้นแบบ · ข้อมูลเก็บที่ server ของบัญชีนี้ ไม่ใช่แค่ในเบราว์เซอร์
-import { useEffect, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { prepare, component, setOwner } from './runtime';
+import { useEffect, useState } from 'react';
+import { prepare, component, provide, setOwner } from './runtime';
 import { bootSync, joinParty } from './sync';
 import { members } from './members';
 import { installReal } from './real';
 import { celebrate, toast } from './fx';
 import { Connect } from './Connect';
-import { LiveBoard } from './Live';
+import { AppsBoard, LiveBoard } from './Live';
 import { SubsBoard } from './Subs';
 import { VerifyBar } from './Verify';
 // งานเสร็จ → 🎉 ฉลองเล็กๆ: ของใหม่เข้า Library, AI เขียนเสร็จ, ทีมส่งผลงาน, Workspace ใหม่, Process ใหม่, ตั้งรหัสยาม, ข้อมูลลูกค้าครบ
@@ -35,12 +34,7 @@ function guardReset() {
   if (sessionStorage.getItem('eco-gr')) fetch('/api/auth/fresh', { cache: 'no-store' }).then((r) => r.json()).then(async (j) => { sessionStorage.removeItem('eco-gr'); if (!j.fresh) return; const r = await w.__ecoReal.guard({ ws: w.__hooseEco4.cur(), do: 'reset' }); if (!r.ok) { toast(r.say ?? 'รีเซ็ตไม่ได้', 'bad'); return; } w.__hooseEco4.set(() => ({ lock: null, locks: [] })); toast('ยืนยันตัวตนแล้ว · ตั้ง Passcode ยามใหม่ได้เลย'); setTimeout(() => dispatchEvent(new CustomEvent('hoose-guard', { detail: { do: 'set' } })), 900); }).catch(() => {});
   w.__ecoJoin = async (code: string) => { if (await joinParty(code)) { celebrate(); toast('🎉 เข้าร่วม Workspace แล้ว'); setTimeout(() => location.reload(), 900); } };
 }
-// วางกล่องที่เป็น React ตรงจุดที่หน้าภาพรวมเว้นไว้ (data-after-today, data-subs)
-function Slot({ at: mark, children }: { at: string; children: ReactNode }) {
-  const [host, setHost] = useState<HTMLElement | null>(null);
-  useEffect(() => { let d: HTMLElement | null = null, t = 0; const find = () => { const m = document.querySelector('main'); if (!m) { t = window.setTimeout(find, 200); return; } d = document.createElement('div'); const at = m.querySelector('[' + mark + ']') ?? m.children[1] ?? null; (at?.parentNode ?? m).insertBefore(d, at); setHost(d); }; find(); return () => { clearTimeout(t); d?.remove(); }; }, [mark]);
-  return host ? createPortal(children, host) : null;
-}
+provide({ AppsBoard, SubsBoard, LiveBoard });
 export function Proto({ name, user }: { name: string; user: { id: string; owner: boolean } }) {
   const [ready, setReady] = useState(false), [err, setErr] = useState('');
   const own = name === 'Connect';
@@ -49,5 +43,5 @@ export function Proto({ name, user }: { name: string; user: { id: string; owner:
   if (!ready) return <div aria-busy="true" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F6F6F8', color: '#5E6068', font: '14px Inter, sans-serif' }}>กำลังเปิด…</div>;
   const bar = (window as any).__ecoTrusted === false ? <VerifyBar /> : null;
   if (own) { const T = component('Top'), Co = component('Copilot'); return <div style={{ minHeight: '100vh', background: '#F6F6F8' }}>{bar}{T && <T page="Connect" width="1280" />}<Connect />{Co && <Co page="Connect" />}</div>; }
-  const C = component(name); return C ? <>{bar}{<C />}{name === 'Main' && <><Slot at="data-subs"><SubsBoard /></Slot><Slot at="data-after-today"><LiveBoard /></Slot></>}</> : <p>ไม่พบหน้า {name}</p>;
+  const C = component(name); return C ? <>{bar}<C /></> : <p>ไม่พบหน้า {name}</p>;
 }

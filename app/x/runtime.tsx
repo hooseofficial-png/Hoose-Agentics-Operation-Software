@@ -134,3 +134,5 @@ export async function prepare(name: string, seen = new Set<string>()): Promise<v
   helmet(d.helmet); define(d);
 }
 export const component = (n: string) => reg[n];
+// กล่องที่เขียนด้วย React ตรงๆ (ข้อมูลสดจาก API) ให้แม่แบบเรียกด้วย <dc-import name> ได้เหมือนชิ้นอื่น
+export const provide = (all: Reg) => { Object.assign(reg, all); };
