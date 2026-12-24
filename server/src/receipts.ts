@@ -190,6 +190,8 @@ export async function setRule(db: Db, uid: string, b: any) {
   const key = typeof b?.key === 'string' ? b.key : '', rule = b?.rule;
   if (!['month', 'once', 'no', ''].includes(rule)) throw new Err(400, 'bad', 'เลือกว่าจะนับเจ้านี้อย่างไร');
   if (!key || !(await db.query('select 1 from eco_receipts where account_id = $1 and vendor_key = $2 limit 1', [uid, key])).rowCount) throw new Err(404, 'none', 'ไม่พบใบเสร็จของเจ้านี้');
+  // กฎที่ตั้งไว้ตอนยังมีแต่ Webhook ถูกแทนด้วยคำสั่งล่าสุดนี้
+  const [name, domain] = key.split('@'); if (domain && domain !== 'webhook') await db.query('delete from eco_receipt_rules where account_id = $1 and vendor_key = $2', [uid, name + '@webhook']);
   if (rule) await db.query('insert into eco_receipt_rules (account_id, vendor_key, rule) values ($1,$2,$3) on conflict (account_id, vendor_key) do update set rule = excluded.rule, at = now()', [uid, key, rule]);
   else await db.query('delete from eco_receipt_rules where account_id = $1 and vendor_key = $2', [uid, key]);
 }

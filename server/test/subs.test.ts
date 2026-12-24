@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { listSubs, thisMonth } from '../src/subs.ts';
+import { setRule } from '../src/receipts.ts';
 import { takeBill } from '../src/billhook.ts';
 import { setMouse, mouseSubs } from '../src/mouse.ts';
 
@@ -87,14 +88,39 @@ test('อีเมลสองรายการ + Webhook ไม่มี ref �
 
 test('เมลจริงกับ Webhook ร้านเดียวกัน สลับลำดับนำเข้าได้ยอดเดียว คงบัตร · ร้านชื่อคล้ายกันไม่รวม', async () => {
   const now = new Date('2026-12-20T05:00:00Z'), at = new Date(+now - 3600_000);
-  for (const ref of ['IN_9', '']) for (const hookFirst of [true, false]) {
+  for (const ref of ['in_9', '']) for (const hookFirst of [true, false]) for (const mailShift of [-7200_000, 0, 1800_000]) {
     const me = await person(), s = await hookFor(me);
     const gmail = (await db.query("insert into eco_sources (account_id, workspace_id, kind, app, name, token, status) values ($1,'w','oauth','gmail','Gmail · test',$2,'ok') returning id", [me, randomUUID()])).rows[0].id;
-    const mail = (vendor: string, key: string, amount: number, r: string) => db.query("insert into eco_receipts (source_id, msg_id, account_id, kind, vendor, vendor_key, amount, currency, ref, paid_at, v) values ($1,$2,$3,'receipt',$4,$5,$6,'USD',$7,$8,2)", [gmail, randomUUID(), me, vendor, key, amount, r, at]);
+    const mail = (vendor: string, key: string, amount: number, r: string) => db.query("insert into eco_receipts (source_id, msg_id, account_id, kind, vendor, vendor_key, amount, currency, ref, paid_at, v) values ($1,$2,$3,'receipt',$4,$5,$6,'USD',$7,$8,2)", [gmail, randomUUID(), me, vendor, key, amount, r.toUpperCase(), new Date(+at + mailShift)]);
     const hook = () => takeBill(db, s, JSON.stringify({ app: 'Acme', amount: 10, currency: 'USD', monthly: true, ref, card: '4242', date: at.toISOString() }), now);
     if (hookFirst) { await hook(); await mail('Acme', 'acme@acme.com', 10, ref); } else { await mail('Acme', 'acme@acme.com', 10, ref); await hook(); }
     await mail('Acme Cloud', 'acme cloud@acmecloud.com', 10, '');
     const r = await listSubs(db, me, now), acme = r.vendors.filter((v) => v.name.startsWith('Acme'));
     assert.equal(r.total.USD, 10, ref + ' hookFirst=' + hookFirst); assert.deepEqual(acme.map((v) => v.name).sort(), ['Acme', 'Acme Cloud']); assert.deepEqual(acme.find((v) => v.name === 'Acme')!.cards, ['•••• 4242']);
+  }
+});
+
+const boxFor = async (me: string) => (await db.query("insert into eco_sources (account_id, workspace_id, kind, app, name, token, status) values ($1,'w','oauth','gmail','Gmail · test',$2,'ok') returning id", [me, randomUUID()])).rows[0].id;
+const mailRow = (box: string, me: string, domain: string, at: Date) => db.query("insert into eco_receipts (source_id, msg_id, account_id, kind, vendor, vendor_key, amount, currency, paid_at, monthly, v) values ($1,$2,$3,'receipt','Acme',$4,10,'USD',$5,true,2)", [box, randomUUID(), me, 'acme@' + domain, at]);
+
+test('กฎที่ตั้งตอนมีแต่ Webhook: กลับอัตโนมัติหลังมีเมลแล้วต้องไม่ค้าง', async () => {
+  const now = new Date('2026-12-20T05:00:00Z'), me = await person(), s = await hookFor(me);
+  await takeBill(db, s, '{"app":"Acme","amount":10,"currency":"USD","monthly":true}', now);
+  await setRule(db, me, { key: 'acme@webhook', rule: 'no' });
+  await mailRow(await boxFor(me), me, 'acme.com', now);
+  assert.equal((await listSubs(db, me, now)).total.USD, 0);
+  await setRule(db, me, { key: 'acme@acme.com', rule: '' });
+  assert.equal((await listSubs(db, me, now)).total.USD, 10);
+});
+
+test('ร้านชื่อเดียวกันสองโดเมน: Webhook ไม่เลือกโดเมนเอง ไม่ว่ามาก่อนหรือหลัง', async () => {
+  const now = new Date('2026-12-20T05:00:00Z');
+  for (const hookFirst of [true, false]) {
+    const me = await person(), s = await hookFor(me), box = await boxFor(me);
+    const hook = () => takeBill(db, s, '{"app":"Acme","amount":10,"currency":"USD","monthly":true}', now);
+    if (hookFirst) await hook();
+    await mailRow(box, me, 'acme.com', now); await mailRow(box, me, 'acme.io', now);
+    if (!hookFirst) await hook();
+    assert.deepEqual((await listSubs(db, me, now)).vendors.map((v) => v.key).sort(), ['acme@acme.com', 'acme@acme.io', 'acme@webhook']);
   }
 });
