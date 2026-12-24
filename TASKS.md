@@ -172,3 +172,10 @@ Codex P1 ที่ `5767857`: ร่าง Objective ติดข้าม Works
 Codex ที่ `354ebdb`/`afc5799`: การ์ดผูกกับ Workspace ที่เสนอ กดซ้ำได้โดยไม่ทำซ้ำ และปิดรายการเมื่อข้อมูลถึง server จริง · เครื่องมือแอปปิดไว้ก่อน ชื่อที่ไม่รู้จักใช้ไม่ได้ คำใบ้จากแอปเพิ่มสิทธิ์ไม่ได้ และช่องข้อมูลที่ลบได้ถูกห้าม · staging มีแถว `023_pilot.sql` เดิมค้างใน `eco_migrations` (เนื้อหาเดียวกับ 024 ไม่กระทบ) · ลำดับขึ้น production: 023 ของ #33 แล้ว 024 แล้ว deploy
 
 **UI-14 (หน้าเข้าสู่ระบบ สมัคร เริ่มใช้งาน):** เจ้าของสั่ง 24 ธ.ค. ให้ขึ้นแบบ Version 1 (ธีมดำ) ของจริง พร้อม Animation/Transition และตัวหนังสือ ไอคอนเล็กลง · `/login` `/start` `/reset` `/verify` `/join` · เริ่มใช้งาน: โปรไฟล์ → ด้านงาน → บริษัท → เชื่อมแอป → Party Code · เก็บคำตอบใน `eco_profiles` (migration `025`) · เทสต์ในเครื่อง 184/184 (หลังรวม main ที่มี Overview ใหม่) + build + ลองสมัครจริงในเครื่องทั้งจอคอมและมือถือ · **ยังไม่ได้ลอง:** อนุญาตแอปจริงจากหน้าเริ่มใช้งาน และ Google Login บนเว็บจริง · รูปโปรไฟล์ยังไม่แสดงในหน้าอื่นของแอป
+
+## Product Stabilization Phase 01 (24 ธ.ค. · สาขาในเครื่อง `stabilization/phase-01` ยังไม่ push)
+
+สถานะ: Code Completed + Local Tested · CI / Staging / Production: Pending
+ผลและหลักฐาน: [bug register](docs/bug-register.md) · [audit](docs/stabilization-audit.md) · [e2e](docs/e2e-report.md) · [performance](docs/performance-report.md) · [release checklist](docs/release-checklist.md)
+เปิดอยู่: BUG-001 (P1 รอเจ้าของ), BUG-006, 008, 009, 010, 011 (P3)
+
