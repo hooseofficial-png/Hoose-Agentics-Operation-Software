@@ -30,3 +30,15 @@ test('BUG-001: ทุก Workspace มี Chief ไม่เกิน 6 ตั�
   assert.ok(readFileSync(new URL('../../scripts/build-proto.mjs', import.meta.url), 'utf8').includes('p.key === key && !p.std'), 'แอปจริงเปิด Chief ให้เลย');
 });
 test('ปิด Chief แล้วยังเห็นในหน้า Agents และเปิดกลับได้', () => { assert.ok(page('Data').includes('x.mod || x.std || !isOff(x.key)')); });
+
+test('ระดับการคิด: งานยากเลือกแบบคิดลึก งานทั่วไปไม่ถูกคิดแพงขึ้น และเหมือนกันทุกหน้า', () => {
+  const dir = new URL('../../design/prototype/', import.meta.url), all = readdirSync(dir).filter((f) => f.endsWith('.dc.html')).map((f) => page(f.replace('.dc.html', ''))).filter((s) => s.includes('const COST = {'));
+  const block = (s: string) => lines(s, 'const COST = {', 'length > 600);'); assert.equal(new Set(all.map(block)).size, 1);
+  const pick = (left: number) => new Function('leftNow', block(all[0]) + ' return deepFor;')(() => left) as (k: string, t: string, n?: number) => boolean, deep = pick(1000);
+  for (const t of ['ทำ interactive dashboard', 'วางกลยุทธ์เข้าตลาดใหม่', 'งานพรีเมียม ขอเจ๋งๆ', 'ก'.repeat(601)]) assert.equal(deep('runpro', t), true, t.slice(0, 40));
+  for (const t of ['', 'ทำใบเสนอราคาให้ลูกค้า', 'เปลี่ยนงบเป็น 45,000 บาท', 'สั้นลง']) assert.equal(deep('runpro', t), false, t);
+  assert.equal(deep('runpro', 'สรุปไฟล์', 3), true); assert.equal(pick(34)('runpro', 'วางกลยุทธ์'), false, 'credits ไม่พอใช้แบบปกติ');
+  // ราคาบนหน้าจอต้องตรงกับที่ server หักจริง
+  const sql = readFileSync(new URL('../sql/029_deep.sql', import.meta.url), 'utf8'), cost = new Function('leftNow', block(all[0]) + ' return COST;')(() => 0);
+  assert.equal(cost.runpro[0], Number(sql.match(/'run_pro', (\d+)/)![1])); assert.equal(cost.run[0], 15);
+});

@@ -18,7 +18,8 @@ export const usd = (model: string, i: number, o: number, w = 0, r = 0) => { cons
 // ออฟฟิศ: วางโครงห้อง (brief) ใช้ Haiku · รันงานละเอียดของห้อง (run) ใช้ Sonnet ผ่านคิว Batch ลด 50% ทุกแพ็กเกจ แม้บัญชีเจ้าของ เพื่อประหยัดที่สุด
 const LIGHT: Action[] = ['ask', 'act', 'train', 'client_sum', 'brief', 'meet', 'pilot'];
 // แก้ผลงาน (fix) ใช้ Haiku เพราะต้องส่งผลงานทั้งไฟล์กลับมา ใช้ Sonnet จะเกินเพดานต้นทุนต่อ credit · เจ้าของยังได้ Opus
-export const pickModel = (action: Action, plan: string) => LIGHT.includes(action) || (action === 'fix' && plan !== 'owner') ? 'claude-haiku-5-5' : action === 'run' || plan !== 'owner' ? 'claude-sonnet-5-5' : 'claude-opus-5-5';
+// run_pro = รันห้องแบบคิดลึก (029) ใช้ Opus ผ่านคิวเดียวกัน
+export const pickModel = (action: Action | 'run_pro', plan: string) => action === 'run_pro' ? 'claude-opus-5-5' : LIGHT.includes(action) || (action === 'fix' && plan !== 'owner') ? 'claude-haiku-5-5' : action === 'run' || plan !== 'owner' ? 'claude-sonnet-5-5' : 'claude-opus-5-5';
 // ความละเอียดในการคิด: งานรันของห้องคิดละเอียดขึ้น (ไม่รีบ ไปทางคิวประหยัด) · งานอื่นคิดน้อยเพื่อประหยัด
 export const effortOf = (action: Action) => action === 'run' ? 'medium' : 'low';
 

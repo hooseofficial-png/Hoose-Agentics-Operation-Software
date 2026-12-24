@@ -4,7 +4,7 @@
 
 | คำสั่ง | ผล |
 |---|---|
-| `npm test` (`TEST_DATABASE_URL` = 127.0.0.1) | 197/197 ผ่าน |
+| `npm test` (`TEST_DATABASE_URL` = 127.0.0.1) | 199/199 ผ่าน |
 | `npm run e2e` | 15/15 ผ่าน |
 | `npx tsc --noEmit` | ผ่าน |
 | `npm run build` | ผ่าน |
