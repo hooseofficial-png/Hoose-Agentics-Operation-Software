@@ -11,12 +11,12 @@ const SHADE = ['#000', '#040404', '#080808', '#0C0C0C', '#101010', '#141414', '#
 const CELLS = SHADE.map((_, k) => { let d = ''; for (let y = 0; y < 15; y++) for (let x = 0; x < 12; x++) if (Math.max(0, Math.min(8, Math.round(4 * (x / 11 + y / 14) + ((x * 37 + y * 61) % 17) / 10 - .8))) === k) d += `M${x} ${y}h1v1h-1z`; return d; });
 const Pixels = () => (<svg className="qk-px" viewBox="0 0 12 15" preserveAspectRatio="xMidYMid slice" shapeRendering="crispEdges">{CELLS.map((d, k) => <path key={k} fill={SHADE[k]} d={d} />)}</svg>);
 
-export function Shell({ children, top, art, out }: { children: React.ReactNode; top?: React.ReactNode; art?: React.ReactNode; out?: boolean }) {
+export function Shell({ children, top, bottom, art, out }: { children: React.ReactNode; top?: React.ReactNode; bottom?: React.ReactNode; art?: React.ReactNode; out?: boolean }) {
   return (<main className={'qk' + (out ? ' qk-out' : '')}>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@600&display=swap" precedence="default" />
     <div className="qk-left">
-      <div className="qk-top"><span className="qk-brand"><Mark size={18} />Quark</span>{top}</div>
+      <div className="qk-top"><span className="qk-brand"><Mark size={14} />Quark</span>{top}</div>
       <div className="qk-mid">{children}</div>
+      {bottom}
     </div>
     <aside className="qk-right" aria-hidden="true"><Pixels />{art ?? <div className="qk-mark"><Mark /></div>}</aside>
   </main>);
