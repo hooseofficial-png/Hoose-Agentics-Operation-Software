@@ -13,3 +13,7 @@ test('BUG-002: ปุ่ม "ดูในมุมของ" แพ็กเก�
 test('BUG-003: จำนวน Agents บน Overview ไม่หารด้วยตัวที่ผู้ใช้มองไม่เห็นและเปิดไม่ได้', () => {
   assert.ok(page('Main').includes("kpis: [['Agents', crew.length, 'Data']"));
 });
+test('BUG-004: ของที่ทิ้งจาก Library กู้คืนได้จากหน้า Library แม้ Janitor ปิดอยู่', () => {
+  const s = page('Library');
+  assert.ok(s.includes('<section aria-label="ถังขยะ"')); assert.ok(s.includes('back: () => untoss(x.id)'));
+});
