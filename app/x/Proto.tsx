@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { prepare, component, provide, setOwner } from './runtime';
 import { bootSync, joinParty } from './sync';
 import { members } from './members';
+import { Tour } from './Tour';
 import { installReal } from './real';
 import { celebrate, toast } from './fx';
 import { Connect } from './Connect';
@@ -20,12 +21,12 @@ function watch() {
     if (q.ws > p.ws) why = 'สร้าง Workspace ใหม่แล้ว'; else if ([...q.done].some((id) => !p.done.has(id))) why = 'Claude ทำเสร็จแล้ว'; else if (q.n > p.n) why = q.run > p.run ? '' : 'บันทึกลง Library แล้ว'; else if (q.outs > p.outs) why = 'ทีมส่งผลงานแล้ว'; else if (q.flows > p.flows) why = 'สร้าง Process ใหม่แล้ว'; else if (q.teams > p.teams) why = 'ตั้งทีมใหม่แล้ว'; else if (q.lock > p.lock) why = 'ตั้ง Passcode ยามแล้ว';
     p = q; if (why) { celebrate(); if (why !== 'Claude ทำเสร็จแล้ว') toast('🎉 ' + why); } });
 }
-// เข้าแอปครั้งแรก: Agentics ทักผ่านกระดิ่งมุมขวาบน · ทุกครั้งที่เปิดแอปใหม่ แจ้งถ้ามีเรื่องรอ
+// เข้าแอปครั้งแรก: Agentics ทักผ่านกระดิ่งมุมขวาบน (ถ้าทัวร์เปิดอยู่ ทัวร์ทักแทน) · ทุกครั้งที่เปิดแอปใหม่ แจ้งถ้ามีเรื่องรอ
 function hello(uid: string) {
   const st = (window as any).__hooseEco4; if (!st || sessionStorage.getItem('eco-hi')) return; sessionStorage.setItem('eco-hi', '1');
   const k = 'eco-hello-' + uid, firstTime = !localStorage.getItem(k), id = () => 'hi' + Math.random().toString(36).slice(2, 10);
   const say = (text: string, page: string, ms: number) => setTimeout(() => st.set((v: any) => ({ notes: [{ id: id(), text, page, st: 'ok', at: Date.now() }, ...(v.notes ?? [])].slice(0, 30) })), ms);
-  if (firstTime) { localStorage.setItem(k, '1'); say('Agentics: ยินดีต้อนรับ พวกเราพร้อมทำงานแล้ว', 'Main', 1500); say('Agentics: นำเข้า Agent ด้วย API key ได้ที่หน้า Agents', 'Data', 6500); say('Agentics: เชื่อมแอปที่ใช้อยู่ในหน้า Connect ข้อมูลจะเข้ามาที่ภาพรวมแบบสด', 'Connect', 11500); }
+  if (firstTime) { localStorage.setItem(k, '1'); if (document.documentElement.hasAttribute('data-tour')) return; say('Agentics: ยินดีต้อนรับ พวกเราพร้อมทำงานแล้ว', 'Main', 1500); say('Agentics: นำเข้า Agent ด้วย API key ได้ที่หน้า Agents', 'Data', 6500); say('Agentics: เชื่อมแอปที่ใช้อยู่ในหน้า Connect ข้อมูลจะเข้ามาที่ภาพรวมแบบสด', 'Connect', 11500); }
   else { const v = st.get(), wait = (v.jobs ?? []).filter((j: any) => !j.done && !j.ok).length; say(wait ? 'Agentics: ยินดีต้อนรับกลับ · มี ' + wait + ' เรื่องรอคุณ' : 'Agentics: ยินดีต้อนรับกลับ ทุกอย่างทำงานปกติ', wait ? 'Jobs' : 'Main', 1500); }
 }
 // ลืมรหัสยาม: เข้าสู่ระบบใหม่ยืนยันตัวตนก่อน แล้วค่อยล้างรหัสและกล่องที่ล็อกของ Workspace นี้
@@ -36,7 +37,7 @@ function guardReset() {
   w.__ecoJoin = async (code: string) => { if (await joinParty(code)) { celebrate(); toast('🎉 เข้าร่วม Workspace แล้ว'); setTimeout(() => location.reload(), 900); } };
 }
 provide({ AppsBoard, SubsBoard, LiveBoard });
-export function Proto({ name, user }: { name: string; user: { id: string; owner: boolean } }) {
+export function Proto({ name, user }: { name: string; user: { id: string; owner: boolean; fresh: boolean } }) {
   const [ready, setReady] = useState(false), [err, setErr] = useState('');
   const own = name === 'Connect';
   useEffect(() => { let live = true; (setOwner(user.owner), longPress(), installReal(), bootSync(user.id)).then(() => own ? Promise.all([prepare('Top'), prepare('Copilot')]).then(() => undefined) : prepare(name)).then(() => { watch(); guardReset(); (window as any).__ecoReal.resume(); members(name, () => (window as any).__hooseEco4); if (live) setReady(true); setTimeout(() => hello(user.id), 300); if (new URLSearchParams(location.search).get('pw') === 'off') { history.replaceState(null, '', location.pathname); toast('ยืนยันอีเมลด้วย Google แล้ว · รหัสผ่านเดิมถูกยกเลิก ตั้งใหม่ได้จาก “ลืมรหัสผ่าน”'); } }, (e) => live && setErr(String(e))); return () => { live = false; }; }, [name, user.id, user.owner, own]);
@@ -44,5 +45,5 @@ export function Proto({ name, user }: { name: string; user: { id: string; owner:
   if (!ready) return <div aria-busy="true" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F6F6F8', color: '#5E6068', font: '14px Inter, sans-serif' }}>กำลังเปิด…</div>;
   const bar = (window as any).__ecoTrusted === false ? <VerifyBar /> : null;
   if (own) { const T = component('Top'), Co = component('Copilot'); return <div style={{ minHeight: '100vh', background: '#F6F6F8' }}>{bar}{T && <T page="Connect" width="1280" />}<Connect />{Co && <Co page="Connect" />}</div>; }
-  const C = component(name); return C ? <>{bar}<C /></> : <p>ไม่พบหน้า {name}</p>;
+  const C = component(name); return C ? <>{bar}<C /><Tour page={name} uid={user.id} fresh={user.fresh} /></> : <p>ไม่พบหน้า {name}</p>;
 }

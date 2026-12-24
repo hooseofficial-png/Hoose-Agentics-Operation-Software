@@ -21,5 +21,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // บัญชีใหม่: สร้าง Workspace หรือเข้าร่วมด้วย Party Code ก่อนเข้าแอป
   const has = await one("select 1 from eco_app_state where account_id = $1 and (jsonb_array_length(coalesce(data->'list', '[]')) > 0 or data->>'cur' like 'p\\_%')", [u.id]);
   if (!has) redirect('/start');
-  return <Proto name={name} user={{ id: u.id, owner: u.plan === 'owner' }} />;
+  // บัญชีที่สมัครไม่เกิน 1 วันเห็นทัวร์เองครั้งแรกที่เปิด Overview (app/x/Tour.tsx)
+  const fresh = !!(await one("select 1 from eco_users where id = $1 and created_at > now() - interval '1 day'", [u.id]));
+  return <Proto name={name} user={{ id: u.id, owner: u.plan === 'owner', fresh }} />;
 }

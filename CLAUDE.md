@@ -265,6 +265,7 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 ## Round 24 Dec 2026 (เข้าสู่ระบบและเริ่มใช้งาน ธีมดำ)
 - `/login` `/start` `/reset` `/verify` `/join` ใช้ `app/components/Quark.tsx` + `app/auth.css` (ทุกกฎอยู่ใต้ `.qk` ไม่กระทบหน้าในแอป) · ไม่ได้มาจาก `design/prototype`
 - `/start`: โปรไฟล์ → ด้านงาน → บริษัท → เชื่อมแอป → Party Code · `GET|PATCH /api/onboarding` (`server/src/profile.ts`, ตาราง `eco_profiles`, 025) · กดเชื่อมส่ง `?from=start` ให้ `/api/connectors/*` พากลับมาที่เดิม · ตัวเลือกด้านงานและขนาดอยู่ที่ `lib/onboarding.ts`
+- **ทัวร์ครั้งแรก** (`lib/tour.ts` ขั้นและข้อความ, `app/x/Tour.tsx`): ตัวชมพูพาชี้ Overview → โครงสร้าง → ออฟฟิศ → Library → Agents → ยาม · เปิดเองบน Overview เมื่อบัญชีอายุไม่เกิน 1 วันและยังไม่เคยดูในเบราว์เซอร์นี้ · เปิดซ้ำที่เมนูบัญชี › ทัวร์แนะนำ (`/overview?tour=1`) · ของตัวอย่างวาดทับหน้าจอเท่านั้น ห้ามเขียนลง Store และห้ามมีตัวเลข · เปลี่ยนชื่อปุ่มหรือ `aria-label` ที่ทัวร์ชี้ ต้องแก้ `lib/tour.ts` ด้วย (`server/test/tour.test.ts` กันไว้)
 
 ## Round 24 Dec 2026 (ลิงก์สั้นและโดเมน)
 - ในต้นแบบยังเขียน `href="Main.dc.html"` ตามเดิม `runtime.tsx` แปลงเป็นลิงก์สั้นด้วย `cleanHref()` · ใน `app/` ห้ามเขียนลิงก์ `.dc.html` (`server/test/pages.test.ts` กันไว้) · เพิ่มหน้าใหม่ = เพิ่มใน `PATHS`
