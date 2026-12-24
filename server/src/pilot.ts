@@ -1,5 +1,6 @@
 // เจ้าชมพู (ผู้ช่วยกลาง): อ่าน Workspace และแอปที่เชื่อมไว้ แล้วเสนอการแก้ · ทุกการเขียนต้องให้คนกดอนุมัติ
 // สิทธิ์: View = อ่านอย่างเดียว · Edit = เสนอการแก้ได้ · ลบถาวร จ่ายเงิน และขอรหัสลับ ทำไม่ได้ทุกกรณี
+import { planOf } from './owner.ts';
 import { api, usd, pickModel, type Answer, type Env, type Reason } from './brain.ts';
 import { Err, canEdit, type Space } from './space.ts';
 import { mouseSubs } from './mouse.ts';
@@ -151,10 +152,10 @@ const MAX_ACTS = 5, MAX_ROUNDS = 12;
 export async function pilot(db: Db, env: Env, reach: Reach, q: PilotAsk): Promise<Answer> {
   const safe = vault(), crew = crewOf(q.crew), text = safe.hide(q.text.trim()); if (!text) return { ok: false, reason: 'empty' }; if (text.length > 8000) return { ok: false, reason: 'too_long' };
   const act = (await db.query("select * from eco_ai_actions where id = 'pilot'")).rows[0]; if (!act) return { ok: false, reason: 'unknown_action' };
-  const plan = (await db.query('select plan from eco_accounts where id = $1', [q.accountId])).rows[0]?.plan; if (!plan) return { ok: false, reason: 'no_account' };
+  const plan = await planOf(db, q.accountId, env.OWNER_EMAIL); if (!plan) return { ok: false, reason: 'no_account' };
   const model = pickModel('pilot', plan), cap = usd(model, 0, act.max_out, act.max_in, 0);
   const [access, apps, data] = await Promise.all([accessOf(db, q.accountId, q.at), appsOf(db, q.accountId, q.ws), spaceData(db, q.at)]);
-  const state = (await db.query('select eco_ai_begin($1,$2,$3,$4,$5,$6) as s', [q.requestId, q.accountId, q.at.id, 'pilot', model, cap])).rows[0].s as string; if (state !== 'ok') return { ok: false, reason: state as Reason };
+  const state = (await db.query('select eco_ai_begin_quark($1,$2,$3,$4,$5,$6,$7) as s', [q.requestId, q.accountId, q.at.id, 'pilot', model, cap, plan === 'owner'])).rows[0].s as string; if (state !== 'ok') return { ok: false, reason: state as Reason };
 
   let spent = 0, tin = 0, tout = 0;
   const end = (ok: boolean, cost: number | null, why: string | null = null) => db.query('select eco_ai_end($1,$2,$3,$4,$5,$6)', [q.requestId, ok, cost, tin, tout, why]);
@@ -238,8 +239,8 @@ export async function pilot(db: Db, env: Env, reach: Reach, q: PilotAsk): Promis
       await end(true, spent);
       await db.query('update eco_ai_calls set result = $2 where id = $1', [q.requestId, JSON.stringify(said)]).catch((e) => console.error('[pilot] เก็บคำตอบไม่ได้', e.message));
       await db.query("update eco_ai_calls set result = null where account_id = $1 and result is not null and at < now() - interval '7 days'", [q.accountId]).catch(() => {});
-      const acc = (await db.query('select plan, credits_left from eco_accounts where id = $1', [q.accountId])).rows[0];
-      return { ok: true, data: said, creditsLeft: acc.plan === 'owner' ? null : acc.credits_left };
+      const acc = (await db.query('select credits_left from eco_accounts where id = $1', [q.accountId])).rows[0];
+      return { ok: true, data: said, creditsLeft: plan === 'owner' ? null : acc.credits_left };
     }
   } catch (e: any) {
     // ส่งไปแล้วแต่ไม่รู้ผล: คืน credits แต่คงงบที่จองไว้ · ยังไม่มีอะไรถูกแก้ เพราะการแก้เกิดหลังกดอนุมัติเท่านั้น

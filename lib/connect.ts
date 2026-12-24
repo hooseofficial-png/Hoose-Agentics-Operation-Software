@@ -1,7 +1,8 @@
 // ดึงข้อมูลจากระบบที่ Authorize ไว้ · ต่ออายุ token เองเมื่อหมด
 import { db, one } from './db';
 import { seal, open } from './seal';
-import { PROV, tokenCall } from './oauth';
+import { PROV, tokenCall, allowed } from './oauth';
+import { planOf } from '@/server/src/owner';
 import { scan } from '@/server/src/receipts';
 import { refresh, session, tools, type Client, type Link, type Tokens } from './mcp';
 export async function saveTokens(sourceId: string, j: any) {
@@ -47,6 +48,8 @@ async function checkMcp(s: { id: string }, t: any) {
 // กล่องเมล: เก็บเฉพาะยอดจากใบเสร็จ ไม่ลง eco_source_items เพราะตรงนั้นสมาชิก Workspace และ AI อ่านได้
 async function mail(id: string) {
   const s = await one('select id, account_id from eco_sources where id = $1', [id]);
+  // ตรวจสิทธิ์ทุกครั้งที่อ่านกล่องเมล ไม่ใช่แค่ตอนกดเชื่อม: ออกจากรายชื่อเจ้าของแล้วหยุดอ่านทันที
+  if (!allowed('gmail', (await planOf(db, s.account_id)) ?? 'free')) throw new Error('บัญชีนี้ยังใช้การเชื่อม Gmail ไม่ได้');
   try {
     const t = await token({ id, app: 'gmail' }).catch((e: any) => { throw new Error(/invalid_grant/.test(e.message) ? 'การอนุญาตหมดอายุ กดเชื่อม Gmail ใหม่' : e.message); }), got = await scan(db, s, t.access);
     await db.query("update eco_sources set status = 'ok', last_at = now(), last_error = null where id = $1", [id]);
