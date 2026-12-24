@@ -1,8 +1,7 @@
 # Bug Register · Product Stabilization Phase 01 (24 ธ.ค. 2569)
 
-สาขาในเครื่อง `stabilization/phase-01` จาก `main` `8330c95` · push ขึ้น PR #41 และ Preview แล้ว 24 ธ.ค. · ยังไม่ merge ไม่ขึ้น production
-สรุป: P0 = 0 · P1 = 7 (แก้แล้วในเครื่องทั้งหมด · วัดซ้ำกับ AI จริงบน Preview แล้ว) · P2 = 3 (แก้ 2, เปิด 1) · P3 = 6 (แก้ 1, เปิด 5)
-"แก้แล้ว" = แก้และทดสอบในเครื่อง ยังไม่ผ่าน CI, staging หรือ production
+Phase 01 (BUG-001 ถึง 016) ขึ้น production แล้ว 24 ธ.ค. ทาง PR #41 (migration 027-030 ลงแล้ว) · รอบต่อ (BUG-006, 008, 009, 010) อยู่ในสาขา `claude/project-thread-5qyd85` ยังไม่ขึ้น production
+สรุป: P0 = 0 · P1 = 7 แก้แล้วทั้งหมด · P2 = 3 (เปิด 1: BUG-014) · P3 = 6 แก้แล้วทั้งหมด
 
 ## BUG-001 · P1 · บัญชีใหม่เปิด Agent ตัวตั้งต้นไม่ได้ · แก้แล้ว
 - Feature: AI Agents / Office · `design/prototype/*.dc.html` (`CHIEFS`), `scripts/build-proto.mjs` (FRESH)
@@ -33,23 +32,28 @@
 - `design/prototype/LiveRow.dc.html` · regex ย้อนรอยแบบทวีคูณ · วัดได้ 243 ms ต่อการ์ด เหลือ 0.02 ms
 - Test: `server/test/liverow.test.ts` · Commit `69f22af`
 
-## BUG-006 · P3 · ประวัติผลงานขึ้น "ไม่ทราบคนสั่ง" เมื่อบัญชีไม่ได้ตั้งชื่อ · เปิด
-- `server/src/outcomes.ts` `rounds()` ใช้ `eco_users.name` ที่ว่างได้
+## BUG-006 · P3 · ประวัติผลงานขึ้น "ไม่ทราบคนสั่ง" เมื่อบัญชีไม่ได้ตั้งชื่อ · แก้แล้วในสาขา
+- `server/src/outcomes.ts` `rounds()` บอกว่าเป็นรอบของผู้ดูเองหรือของสมาชิก · หน้าจอแสดง "คุณ" หรือ "สมาชิกที่ยังไม่ตั้งชื่อ" · ไม่ส่งรหัสบัญชีออกไป
+- Test: `outcomes.test.ts`
 
 ## BUG-007 · P3 · Webhook ที่มีอักขระ NUL และรหัสแหล่งข้อมูลผิดรูปได้ 500 · แก้แล้ว
 - `app/api/hook/[token]/route.ts`, `server/src/billhook.ts`, `app/api/sources/[id]/route.ts`
 - Test: `server/e2e/journey.ts` · Commit `9d591a6`
 
-## BUG-008 · P3 · Webhook ทั่วไป (ไม่ใช่บิล) ส่งเหตุการณ์ซ้ำได้สองแถว · เปิด
-- `app/api/hook/[token]/route.ts` ไม่มีกุญแจกันซ้ำ · ยืนยันแล้ว: ส่ง `id` เดิมสองครั้งได้ 2 แถว · ไม่กระทบเงิน
+## BUG-008 · P3 · Webhook ทั่วไป (ไม่ใช่บิล) ส่งเหตุการณ์ซ้ำได้สองแถว · แก้แล้วในสาขา
+- `server/src/hookkey.ts`, `app/api/hook/[token]/route.ts`, `031_hook_once.sql` (ต้องลงก่อน deploy) · ใช้รหัสเหตุการณ์จาก header, LINE, Stripe หรือ `id` + เนื้อหาเดิม
+- ผู้ส่งที่ไม่บอกรหัสยังเก็บทุกครั้ง เพราะข้อความเหมือนกันอาจเป็นคนละเหตุการณ์
+- Test: `hookkey.test.ts`, `server/e2e/journey.ts` (ส่งพร้อมกันสองครั้งได้แถวเดียว)
 
-## BUG-009 · P3 · หน้า Connect เรียก `/api/admin/ai` แม้ไม่ใช่เจ้าของ (403 ใน console) · เปิด
+## BUG-009 · P3 · หน้า Connect เรียก `/api/admin/ai` แม้ไม่ใช่เจ้าของ (403 ใน console) · แก้แล้วในสาขา
+- `/api/oauth` บอกว่าเป็นเจ้าของหรือไม่ หน้าจอจึงไม่เรียกเส้นทางของเจ้าของ · สิทธิ์ที่ server เหมือนเดิม · Test: `truth.test.ts` + เบราว์เซอร์ 4 ขนาดจอ ไม่มี 403
 
-## BUG-010 · P3 · จอมือถือ: แถบบนกินราว 1/3 ของจอ 320px และกล่องลอยใน Office บังแผนที่ · เปิด
-- ไม่มีการล้นแนวนอนที่ 1440, 1280, 768, 390, 320
+## BUG-010 · P3 · จอมือถือ: แถบบนกินราว 1/3 ของจอ 320px และกล่องลอยใน Office บังแผนที่ · แก้แล้วในสาขา
+- แถบบนเหลือ 160px (เดิมราว 220px ที่ 320) · กล่อง "สถานะตอนนี้" ย่อไว้บนมือถือ กด "ดูทั้งหมด" เพื่อขยาย · หน้าต่างแชร์ไม่หลุดขอบจอ · จอใหญ่เหมือนเดิม
+- Test: เบราว์เซอร์ 1280, 768, 390, 320 ไม่ล้นแนวนอน ไม่มี error
 
-## BUG-011 · P3 · log ของ production มีคำเตือน `sslmode` ของ `pg` · เปิด
-- อ่านจาก Vercel runtime errors 7 วันย้อนหลัง (อ่านอย่างเดียว)
+## BUG-011 · P3 · log ของ production มีคำเตือน `sslmode` ของ `pg` · ปิดแล้ว
+- `lib/db.ts` ระบุ `verify-full` แล้ว · Vercel runtime errors 7 วัน: เจอครั้งสุดท้าย 22 ธ.ค. 12:27 UTC
 
 ## BUG-012 · P1 · วางโครงงานของห้องล้มเหลวเป็นครั้งคราว "คำตอบยาวเกิน" · แก้แล้ว
 - Feature: Office · `eco_ai_actions.brief` · พบจาก Claude จริงเท่านั้น (mock ไม่เห็น)
