@@ -227,7 +227,7 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - **ห้ามแต่งผลงานในหน้า Office**: โครง ไฟล์ และคำพูดในที่ประชุมมาจาก Claude เท่านั้น · ไม่สำเร็จ = เหตุผล + ปุ่มลองใหม่ · ไม่แสดงเปอร์เซ็นต์ที่ไม่มีที่มา บอกแค่เวลาที่ผ่านไป
 - ข้อมูลใน Space: `office{maps,cur,seat,known,obj,meet}` · `work{[ห้อง]:{oid,phase,n,rq,by,at,outline,prompt,files,err}}` · `rfiles[]` · `late[]` (งานของ Objective ก่อนที่ยังรัน) · `backlog[]` แยกชิ้นเพื่อให้รวมงานสองเครื่องได้
 - phase: `outline` → `review` → `run` → `done` · `fail` · รหัสคำขอ = Objective + ห้อง + ครั้งที่ (`n`) กดซ้ำหรือเปิดสองแท็บคืองานเดิม · `by` = บัญชีที่สั่งและจ่าย credits (งานอื่นใน real.ts ใช้ `rqBy`)
-- **Sandbox: ชิ้นหนึ่งมีงาน Claude เปิดได้งานเดียว** (018 `eco_asset_take`): คนที่สองได้ 409 `busy` ไม่หัก credits หน้าจอถอยค่าที่เพิ่งจดกลับ · เปิดค้างเกิน 3 นาทีจองทับได้
+- **ชิ้นหนึ่งมีงาน Claude เปิดได้งานเดียว** (018 `eco_asset_take` · Sandbox, เทรน และสรุปลูกค้า · ชื่อที่จองมาจาก `slotOf`): คนที่สองได้ 409 `busy` ไม่หัก credits หน้าจอถอยค่าที่เพิ่งจดกลับ · เปิดค้างเกิน 3 นาทีจองทับได้
 - **งาน Office เป็นของ Workspace** (015 `eco_office_jobs`, `eco_office_take`): ห้องหนึ่งใน Objective หนึ่งมีงานเปิดได้งานเดียว คนกดตามได้งานเดิม (202 `joined`) สมาชิกทุกคนถามผลได้ด้วย `ws` + รหัสงาน · รหัส คนสั่ง และเวลาใช้ค่าจาก server เพื่อไม่ให้ชนตอนซิงก์ · ยกเลิกได้เฉพาะคนสั่งหรือเจ้าของ Workspace
 - `/api/office/brief|meet|run|status|cancel` → `server/src/office.ts` (ตรวจข้อมูล + `spaceOf`) → `batch.ts` · หน้าจอผ่าน `app/x/office.ts` (`send` / `take` / `cancel`)
 - คิว: จด `eco_ai_batches` ก่อนส่งเสมอ · ส่งแล้วไม่รู้ผล = รอ แล้วถาม Claude หลัง 10 นาที ห้ามคืน credits โดยเดา · ยกเลิกคืน credits เมื่อ Claude ยืนยัน · `closeStale` ปิดงานค้างเมื่อเปิดหน้าปัญหาหรือถามผล

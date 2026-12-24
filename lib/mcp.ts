@@ -32,7 +32,7 @@ export async function discover(url: string) {
   const as = new URL(pr?.authorization_servers?.[0] ?? u.origin), ap = as.pathname.replace(/\/$/, '');
   for (const c of [as.origin + '/.well-known/oauth-authorization-server' + ap, as.origin + '/.well-known/openid-configuration' + ap, as.origin + ap + '/.well-known/openid-configuration']) {
     const m: any = await json(c);
-    if (m?.authorization_endpoint && m.token_endpoint) return { authorize: safe(m.authorization_endpoint), token: safe(m.token_endpoint), register: m.registration_endpoint ? safe(m.registration_endpoint) : '', resource: String(pr?.resource ?? url), scope: (pr?.scopes_supported ?? []).includes('read') ? 'read' : '' };
+    if (m?.authorization_endpoint && m.token_endpoint) return { authorize: safe(m.authorization_endpoint), token: safe(m.token_endpoint), register: m.registration_endpoint ? safe(m.registration_endpoint) : '', revoke: m.revocation_endpoint ? safe(m.revocation_endpoint) : '', resource: String(pr?.resource ?? url), scope: (pr?.scopes_supported ?? []).includes('read') ? 'read' : '' };
   }
   throw new Error('ติดต่อหน้าอนุญาตของผู้ให้บริการไม่ได้ ลองใหม่อีกครั้ง');
 }
@@ -48,15 +48,27 @@ export async function begin(url: string, redirect: string, state: string) {
   return { location: a.toString(), verifier, client };
 }
 
-async function grant(c: Client, form: Record<string, string>): Promise<Tokens> {
-  const h: Record<string, string> = { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, all: Record<string, string> = { ...form, client_id: c.client_id, resource: c.resource };
+// คำขอไปหาผู้ให้บริการพร้อมยืนยันว่าเป็นแอปที่ลงทะเบียนไว้
+const signed = (c: Client, url: string, form: Record<string, string>) => {
+  const h: Record<string, string> = { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, all: Record<string, string> = { ...form, client_id: c.client_id };
   if (c.client_secret && c.basic) h.authorization = 'Basic ' + Buffer.from(encodeURIComponent(c.client_id) + ':' + encodeURIComponent(c.client_secret)).toString('base64'); else if (c.client_secret) all.client_secret = c.client_secret;
-  const r = await call(c.token, { method: 'POST', headers: h, body: new URLSearchParams(all).toString() }), j: any = await r.json().catch(() => ({}));
+  return call(url, { method: 'POST', headers: h, body: new URLSearchParams(all).toString() });
+};
+async function grant(c: Client, form: Record<string, string>): Promise<Tokens> {
+  const r = await signed(c, c.token, { ...form, resource: c.resource }), j: any = await r.json().catch(() => ({}));
   if (!r.ok || !j.access_token) throw new Error('ผู้ให้บริการไม่ยอมให้สิทธิ์ กดเชื่อมใหม่อีกครั้ง' + (j.error ? ' (' + String(j.error).slice(0, 60) + ')' : ''));
   return j;
 }
 export const exchange = (c: Client, code: string, verifier: string) => grant(c, { grant_type: 'authorization_code', code, redirect_uri: c.redirect, code_verifier: verifier });
 export const refresh = (c: Client, token: string) => grant(c, { grant_type: 'refresh_token', refresh_token: token });
+
+// ถอนสิทธิ์ตาม RFC 7009 · true = ผู้ให้บริการรับครบทุก token · ไม่ประกาศช่องทางถอน = false
+export async function revoke(c: Client, held: { access: string; refresh?: string }) {
+  const url = (await discover(c.url)).revoke; if (!url) return false;
+  let ok = true;
+  for (const [hint, token] of [['refresh_token', held.refresh], ['access_token', held.access]] as const) if (token) ok = (await signed(c, url, { token, token_type_hint: hint })).ok && ok;
+  return ok;
+}
 
 // คำตอบมาได้ทั้ง JSON และ SSE · อ่านจนเจอข้อความของคำขอนั้นแล้วหยุด
 async function reply(r: Response, id: number): Promise<any> {
