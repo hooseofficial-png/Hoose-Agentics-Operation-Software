@@ -21,7 +21,7 @@ button,label,select{-webkit-tap-highlight-color:transparent}
 .dash8{animation:dash8 1s linear infinite}
 @keyframes dash8{to{stroke-dashoffset:-16}}
 @media (prefers-reduced-motion:reduce){.pop8,.dash8{animation:none}}
-main{animation:pg-fade .36s cubic-bezier(.22,1,.36,1) both}main>*{animation:pg-rise .48s cubic-bezier(.22,1,.36,1) both}main>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3){animation-delay:.08s}main>*:nth-child(4){animation-delay:.12s}main>*:nth-child(n+5){animation-delay:.16s}@keyframes pg-fade{from{opacity:0}}@keyframes pg-rise{from{opacity:0;transform:translateY(8px)}}@media (prefers-reduced-motion:reduce){main,main>*{animation:none!important}}
+main{animation:pg-fade .36s cubic-bezier(.22,1,.36,1) both}main>*{animation:pg-rise .48s cubic-bezier(.22,1,.36,1) backwards}main>*:nth-child(2){animation-delay:.04s}main>*:nth-child(3){animation-delay:.08s}main>*:nth-child(4){animation-delay:.12s}main>*:nth-child(n+5){animation-delay:.16s}@keyframes pg-fade{from{opacity:0}}@keyframes pg-rise{from{opacity:0;transform:translateY(8px)}}@media (prefers-reduced-motion:reduce){main,main>*{animation:none!important}}
 </style>
 </helmet>
 <div style="min-height:100%;background:#F6F6F8;color:#18181B;font:13px/1.45 Inter,'Noto Sans Thai',system-ui,sans-serif">
@@ -554,7 +554,7 @@ const saveMd = (a) => { const u = URL.createObjectURL(new Blob([docMd(a)], { typ
 class Component extends DCLogic {
   constructor(props) { super(props); this.state = { q: '', tab: 'all', folder: 'all', sel: null, fname: '', drag: null, over: null, ask: false, copied: '', err: '' }; this.ghost = (el) => { this.node = el; }; }
   componentDidMount() {
-    addEventListener('contextmenu', this.rc = (e) => { const el = e.target.closest?.('[data-folder]'); if (!el) return; e.preventDefault(); e.stopPropagation(); const r = el.getBoundingClientRect(), x = e.clientX || r.left + 20, y = e.clientY || r.bottom; this.setState({ fm: { id: el.dataset.folder, x: Math.max(8, Math.min(x, innerWidth - 238)), y: Math.max(8, Math.min(y, innerHeight - 150)) } }, () => setTimeout(() => document.querySelector('[role="menuitem"]')?.focus(), 30)); }, true);
+    addEventListener('contextmenu', this.rc = (e) => { const el = e.target.closest?.('[data-folder]'); if (!el) return; e.preventDefault(); e.stopPropagation(); const r = el.getBoundingClientRect(), x = e.clientX || r.left + 20, y = e.clientY || r.bottom; this.setState({ fm: { id: el.dataset.folder, x: Math.max(8, Math.min(x, innerWidth - 238)), y: Math.max(8, Math.min(y, innerHeight - 150)) } }, () => setTimeout(() => document.querySelector('[role="menuitem"]')?.focus({ preventScroll: true }), 30)); }, true);
     this.shut = (e) => { if (this.state.fm && (e.type === 'scroll' || e.key === 'Escape' || (e.type === 'pointerdown' && !e.target.closest?.('[role="menu"]')))) this.setState({ fm: null }); }; for (const t of ['pointerdown', 'keydown', 'scroll']) addEventListener(t, this.shut, true);
     this.ws = Store.cur(); this.unsub = Store.on(() => { if (this.ws !== Store.cur()) { this.ws = Store.cur(); this.setState({ sel: null, folder: 'all', h: null }); } this.forceUpdate(); this.go(); }); this.go(); }
   componentWillUnmount() { removeEventListener('contextmenu', this.rc, true); for (const t of ['pointerdown', 'keydown', 'scroll']) removeEventListener(t, this.shut, true); this.unsub?.(); this.off?.(); }
