@@ -134,16 +134,24 @@ export async function scan(db: Db, s: { id: string; account_id: string }, access
 export async function receiptsOf(db: Db, uid: string, now = new Date()) {
   const start = monthStart(now), prev = monthStart(now, 1), next = monthStart(now, -1);
   const rows = (await db.query(`select r.source_id, r.msg_id, r.vendor, r.vendor_key, r.amount::float8 as amount, r.currency, r.ref, r.mid, r.paid_at, r.skip, r.sig, r.monthly, r.pay_with, r.due_on, s.name as box from eco_receipts r join eco_sources s on s.id = r.source_id
-    where r.account_id = $1 and r.paid_at >= $2 order by r.paid_at, r.msg_id`, [uid, monthStart(now, BACK)])).rows;
+    where r.account_id = $1 and r.paid_at >= $2 and r.v = 2 order by r.paid_at, r.msg_id`, [uid, monthStart(now, BACK)])).rows;
   const rules = new Map((await db.query('select vendor_key, rule from eco_receipt_rules where account_id = $1', [uid])).rows.map((x) => [x.vendor_key, x.rule]));
-  const mids = new Set<string>(), refs = new Set<string>(), groups = new Map<string, any[]>();
+  const mids = new Set<string>(), refs = new Map<string, any>(), groups = new Map<string, any[]>();
+  // Webhook ที่มาก่อนเมลยังไม่รู้โดเมน: ย้ายเข้าร้านชื่อเดียวกันเมื่อมีโดเมนเดียว (หลายโดเมน = ไม่รู้ว่าร้านไหน ไม่รวม)
+  const domains = new Map<string, Set<string>>();
+  for (const x of rows) { const [n, d] = x.vendor_key.split('@'); if (n && d !== 'webhook' && x.skip !== 'sender') domains.set(n, (domains.get(n) ?? new Set()).add(x.vendor_key)); }
+  for (const x of rows) { const [n, d] = x.vendor_key.split('@'), mail = domains.get(n); if (d === 'webhook' && mail?.size === 1) { const key = [...mail][0]; if (rules.has(x.vendor_key) && !rules.has(key)) rules.set(key, rules.get(x.vendor_key)); x.vendor_key = key; } }
   for (const x of rows) {
     if (x.skip === 'sender' || x.skip === 'zero') continue;
     const ref = x.ref && [x.vendor_key, x.sig, x.ref, x.amount, x.currency, monthStart(x.paid_at).getTime()].join('|');
-    if ((x.mid && mids.has(x.mid)) || (ref && refs.has(ref))) continue; if (x.mid) mids.add(x.mid); if (ref) refs.add(ref);
+    const dup = ref ? refs.get(ref) : undefined; // ฉบับซ้ำอาจบอกรายเดือนหรือบัตรที่ฉบับแรกไม่มี
+    if (dup) { dup.monthly ||= x.monthly; dup.pay_with ||= x.pay_with; continue; }
+    if (x.mid && mids.has(x.mid)) continue; if (x.mid) mids.add(x.mid); if (ref) refs.set(ref, x);
     // ยอดเดียวกันที่เข้ามาทั้งทาง Webhook และอีเมลภายใน 3 วัน นับครั้งเดียว
     const hook = x.msg_id.startsWith('wh-');
-    if ((groups.get(x.vendor_key) ?? []).some((y) => y.msg_id.startsWith('wh-') !== hook && y.sig === x.sig && y.amount === x.amount && y.currency === x.currency && Math.abs(+y.paid_at - +x.paid_at) < 3 * 86_400_000)) continue;
+    // เลขอ้างอิงคนละเลข = คนละรายการ · หนึ่งแถวจับคู่ได้ครั้งเดียว
+    const twin = (groups.get(x.vendor_key) ?? []).find((y) => !y.twin && y.msg_id.startsWith('wh-') !== hook && !(x.ref && y.ref && x.ref !== y.ref) && y.sig === x.sig && y.amount === x.amount && y.currency === x.currency && Math.abs(+y.paid_at - +x.paid_at) < 3 * 86_400_000);
+    if (twin) { twin.twin = true; twin.monthly ||= x.monthly; twin.pay_with ||= x.pay_with; continue; }
     groups.set(x.vendor_key, [...(groups.get(x.vendor_key) ?? []), x]);
   }
   const zero = (): Money => ({ THB: 0, USD: 0 }), paid = zero(), expected = zero(), owed = zero(), vendors: any[] = [], missing: any[] = [];
@@ -178,10 +186,14 @@ export async function receiptsOf(db: Db, uid: string, now = new Date()) {
   }
   return { vendors, paid, expected, owed, missing, unread: rows.filter((x) => x.skip === 'amount').length, untrusted: rows.filter((x) => x.skip === 'sender').length };
 }
-export async function setRule(db: Db, uid: string, b: any) {
+export async function setRule(db: Db, uid: string, b: any, now = new Date()) {
   const key = typeof b?.key === 'string' ? b.key : '', rule = b?.rule;
   if (!['month', 'once', 'no', ''].includes(rule)) throw new Err(400, 'bad', 'เลือกว่าจะนับเจ้านี้อย่างไร');
   if (!key || !(await db.query('select 1 from eco_receipts where account_id = $1 and vendor_key = $2 limit 1', [uid, key])).rowCount) throw new Err(404, 'none', 'ไม่พบใบเสร็จของเจ้านี้');
+  // กฎที่ตั้งไว้ตอนยังมีแต่ Webhook ถูกแทนด้วยคำสั่งล่าสุดนี้
+  // ล้างเฉพาะเมื่อ Webhook รวมเข้าร้านนี้จริง (เงื่อนไขเดียวกับตอนรวมยอด: ชื่อนี้มีโดเมนเมลเดียว)
+  const [name, domain] = key.split('@');
+  if (domain && domain !== 'webhook') await db.query(`delete from eco_receipt_rules where account_id = $1 and vendor_key = $2 and (select count(distinct vendor_key) from eco_receipts where account_id = $1 and v = 2 and paid_at >= $3 and skip <> 'sender' and split_part(vendor_key, '@', 1) = $4 and split_part(vendor_key, '@', 2) <> 'webhook') = 1`, [uid, name + '@webhook', monthStart(now, BACK), name]);
   if (rule) await db.query('insert into eco_receipt_rules (account_id, vendor_key, rule) values ($1,$2,$3) on conflict (account_id, vendor_key) do update set rule = excluded.rule, at = now()', [uid, key, rule]);
   else await db.query('delete from eco_receipt_rules where account_id = $1 and vendor_key = $2', [uid, key]);
 }
