@@ -5,7 +5,7 @@ export type Action = 'ask' | 'think' | 'create' | 'refine' | 'team' | 'deliver' 
 export type File = { ref: number; name: string; pdf?: string; text?: string };
 export type Db = { query: (sql: string, params?: unknown[]) => Promise<{ rows: any[] }> };
 export type Env = { ANTHROPIC_API_KEY?: string; ANTHROPIC_BASE_URL?: string; AI_BUDGET_MS?: string };
-export type Ask = { requestId: string; accountId: string; workspaceId?: string; action: Action; text: string; context?: unknown; files?: File[] };
+export type Ask = { requestId: string; accountId: string; workspaceId?: string; action: Action; text: string; context?: unknown; files?: File[]; after?: (data: any) => any };   // after: แปลงคำตอบก่อนเก็บ · โยน error = ใช้ไม่ได้ คืน credits
 export type Reason = 'off' | 'plan' | 'credits' | 'budget' | 'duplicate' | 'no_account' | 'unknown_action' | 'empty' | 'too_long' | 'refused' | 'cut' | 'claude' | 'timeout' | 'bad_answer' | 'bad_file';
 export type Answer = { ok: true; data: any; creditsLeft: number | null } | { ok: false; reason: Reason; status?: number };
 
@@ -17,7 +17,9 @@ export const usd = (model: string, i: number, o: number, w = 0, r = 0) => { cons
 // งานอ่านและสกัดข้อมูลใช้ Haiku (ถูกกว่า Sonnet 20 เท่า) · งานคิดและสร้างใช้ Sonnet · บัญชีเจ้าของใช้ Opus
 // ออฟฟิศ: วางโครงห้อง (brief) ใช้ Haiku · รันงานละเอียดของห้อง (run) ใช้ Sonnet ผ่านคิว Batch ลด 50% ทุกแพ็กเกจ แม้บัญชีเจ้าของ เพื่อประหยัดที่สุด
 const LIGHT: Action[] = ['ask', 'act', 'train', 'client_sum', 'brief', 'meet', 'pilot'];
-export const pickModel = (action: Action, plan: string) => LIGHT.includes(action) ? 'claude-haiku-5-5' : action === 'run' || plan !== 'owner' ? 'claude-sonnet-5-5' : 'claude-opus-5-5';
+// แก้ผลงาน (fix) ใช้ Haiku เพราะต้องส่งผลงานทั้งไฟล์กลับมา ใช้ Sonnet จะเกินเพดานต้นทุนต่อ credit · เจ้าของยังได้ Opus
+// run_pro = รันห้องแบบคิดลึก (029) ใช้ Opus ผ่านคิวเดียวกัน
+export const pickModel = (action: Action | 'run_pro', plan: string) => action === 'run_pro' ? 'claude-opus-5-5' : LIGHT.includes(action) || (action === 'fix' && plan !== 'owner') ? 'claude-haiku-5-5' : action === 'run' || plan !== 'owner' ? 'claude-sonnet-5-5' : 'claude-opus-5-5';
 // ความละเอียดในการคิด: งานรันของห้องคิดละเอียดขึ้น (ไม่รีบ ไปทางคิวประหยัด) · งานอื่นคิดน้อยเพื่อประหยัด
 export const effortOf = (action: Action) => action === 'run' ? 'medium' : 'low';
 
@@ -50,7 +52,7 @@ export const RULES = `คุณคือสมองของ QUARK ที่ Ag
 export const JOB: Record<Exclude<Action, 'pilot'>, string> = {
   ask: 'อ่านคำขอ ตอบ และเสนอการกระทำถ้าจำเป็น', act: 'วางขั้นตอนลงมือทำตามคำขอ แต่ละขั้นเป็นการกระทำที่คนต้องอนุมัติก่อน', think: 'คิดเป็นขั้นตาม Process ในบริบทถ้ามี',
   create: 'ออกแบบสิ่งใหม่จาก Agents และคำสั่งในบริบท ต้องต่างจากของเดิม', refine: 'ปรับของเดิมในบริบทตามคำขอ คงส่วนที่ไม่ได้ขอให้แก้',
-  deliver: 'ทำผลงานที่ส่งลูกค้าได้จากทุกอย่างใน Pool', deliver_ref: 'ทำผลงานที่ส่งลูกค้าได้จากทุกอย่างใน Pool ข้อเท็จจริงและตัวเลขต้องมาจากไฟล์ REF เท่านั้น', fix: 'แก้ผลงานในบริบทตามที่ผู้ใช้บอก ตอบเฉพาะหัวข้อที่เปลี่ยน',
+  deliver: 'ทำผลงานที่ส่งลูกค้าได้จากทุกอย่างใน Pool', deliver_ref: 'ทำผลงานที่ส่งลูกค้าได้จากทุกอย่างใน Pool ข้อเท็จจริงและตัวเลขต้องมาจากไฟล์ REF เท่านั้น', fix: 'แก้ผลงานในบริบทตามที่ผู้ใช้บอก ตอบเฉพาะหัวข้อที่เปลี่ยน และเขียนเนื้อหาของหัวข้อนั้นให้ครบทุกบรรทัด ห้ามย่อหรือเขียนว่าคงเดิม ถ้าเพิ่มบรรทัดหรือแถวในหัวข้อเดิมให้ใช้ replace ไม่ใช่ add',
   agent: 'ออกแบบ Agent ใหม่หนึ่งตัวจากคำขอ หน้าที่เดียว ไม่ซ้ำกับ Agents ในบริบท · name ต้องเป็นชื่อตำแหน่งสั้น 2-4 คำ เช่น Pitch Deck Builder ห้ามคัดลอกคำสั่งผู้ใช้มาเป็นชื่อ',
   train: 'อ่านไฟล์ใน REF แล้วสกัดเฉพาะความรู้ที่ Agent ในบริบทควรจำ ห้ามแต่งเพิ่ม',
   client_sum: 'อ่านทุกไฟล์ของลูกค้าใน REF แล้วสรุปตามหัวข้อ หัวข้อที่ไฟล์ไม่ได้บอกให้ตอบเป็นข้อความว่าง (past เป็นรายการว่าง) แล้วใส่ชื่อหัวข้อนั้นใน gaps ห้ามเดา',
@@ -106,7 +108,7 @@ export async function think(db: Db, env: Env, q: Ask & { action: Exclude<Action,
     if (!res.ok) return fail('claude', 0, 0, 0, res.status);
     const out = await res.json(), u = out.usage, w = u.cache_creation_input_tokens ?? 0, rc = u.cache_read_input_tokens ?? 0, i = u.input_tokens + w + rc, o = u.output_tokens, cost = usd(model, u.input_tokens, o, w, rc);
     if (out.stop_reason !== 'end_turn') return fail(out.stop_reason === 'max_tokens' ? 'cut' : 'refused', cost, i, o);
-    let data; try { data = JSON.parse(out.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')); } catch { return fail('bad_answer', cost, i, o); }
+    let data; try { data = JSON.parse(out.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('')); if (q.after) data = q.after(data); } catch { return fail('bad_answer', cost, i, o); }
     await end(true, cost, i, o);
     // เก็บคำตอบไว้ 7 วัน ให้หน้าเว็บมารับต่อได้ถ้าเปลี่ยนหน้าหรือเน็ตหลุดระหว่างรอ
     await db.query('update eco_ai_calls set result = $2 where id = $1', [q.requestId, JSON.stringify(data)]).catch((e) => console.error('[ai] เก็บคำตอบไม่ได้', e.message));

@@ -2,7 +2,7 @@
 import { spaceOf, type Q } from './space.ts';
 export type Problem = { id: string; level: 'high' | 'mid' | 'low'; source: string; text: string; at: string | null; page: string };
 const WHY: Record<string, string> = { claude: 'ต่อ Claude ไม่ได้', timeout: 'Claude ตอบช้าเกินไป', refused: 'Claude ไม่ตอบคำขอนี้', cut: 'คำตอบยาวเกิน', bad_answer: 'คำตอบผิดรูปแบบ', too_long: 'ข้อมูลหรือไฟล์ยาวเกิน' };
-export const ACT: Record<string, string> = { ask: 'ตอบคำถาม', act: 'วางขั้นตอน', think: 'คิดตาม Process', agent: 'สร้าง Agent', deliver: 'ทำผลงาน', deliver_ref: 'ทำผลงานจากไฟล์', fix: 'แก้ผลงาน', pool: 'ผสม Pool', team: 'ประชุมทีม', train: 'เทรน Agent', client_sum: 'สรุปลูกค้า', brief: 'วางโครงห้อง', run: 'รันงานของห้อง', meet: 'ประชุมทุกฝ่าย', qs_chat: 'GHOLA คุย', qs_train: 'GHOLA เทรน', qs_search: 'GHOLA ค้นเว็บ', qs_write: 'GHOLA เขียน' };
+export const ACT: Record<string, string> = { ask: 'ตอบคำถาม', act: 'วางขั้นตอน', think: 'คิดตาม Process', agent: 'สร้าง Agent', deliver: 'ทำผลงาน', deliver_ref: 'ทำผลงานจากไฟล์', fix: 'แก้ผลงาน', pool: 'ผสม Pool', team: 'ประชุมทีม', train: 'เทรน Agent', client_sum: 'สรุปลูกค้า', brief: 'วางโครงห้อง', run_pro: 'รันห้องแบบคิดลึก', run: 'รันงานของห้อง', meet: 'ประชุมทุกฝ่าย', qs_chat: 'GHOLA คุย', qs_train: 'GHOLA เทรน', qs_search: 'GHOLA ค้นเว็บ', qs_write: 'GHOLA เขียน' };
 export async function problems(db: Q, u: { id: string; plan: string }, ws: unknown): Promise<Problem[]> {
   const s = await spaceOf(db, u.id, ws), out: Problem[] = [];
   // กล่องเมลเป็นของส่วนตัว: เห็นเฉพาะคนที่เชื่อม · ชื่อการเชื่อมอื่นอาจมีอีเมลของเจ้าของ สมาชิกจึงเห็นแค่ชื่อระบบ

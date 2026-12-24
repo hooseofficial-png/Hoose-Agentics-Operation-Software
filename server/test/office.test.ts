@@ -21,7 +21,7 @@ const job = (x = {}) => ({ ws: 'w1', requestId: rid(), objective: 'เปิด�
 const old = (me: string, id: string, min = 20) => db.query("update eco_ai_calls set at = now() - $2 * interval '1 minute' where id = $1", [me + ':' + id, min]);
 before(async () => {
   assert.match(base, /localhost|127\.0\.0\.1/, 'ฐานในเครื่องเท่านั้น'); root = new pg.Pool({ connectionString: base }); await root.query('create database ' + name); const u = new URL(base); u.pathname = '/' + name; db = new pg.Pool({ connectionString: u.toString(), max: 12 });
-  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard', '011_auth', '014_workspace_map', '012_office', '012_office', '015_office_jobs', '015_office_jobs', '021_members', '021_members', '016_outcomes', '016_outcomes', '017_sandbox_outcomes', '017_sandbox_outcomes', '018_asset_jobs', '018_asset_jobs']) await db.query(sql(f));
+  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard', '011_auth', '014_workspace_map', '012_office', '012_office', '015_office_jobs', '015_office_jobs', '021_members', '021_members', '016_outcomes', '016_outcomes', '017_sandbox_outcomes', '017_sandbox_outcomes', '018_asset_jobs', '018_asset_jobs', '029_deep', '029_deep', '030_run_caps']) await db.query(sql(f));
   await db.query('update eco_ai_settings set enabled = true, month_cap_usd = 1000');
   server = http.createServer((r, w) => { let t = ''; r.on('data', (d) => t += d); r.on('end', () => {
     const json = (s: number, x: any) => { w.writeHead(s, { 'content-type': 'application/json' }); w.end(typeof x === 'string' ? x : JSON.stringify(x)); }, p = r.url!, b = t ? JSON.parse(t) : null, m = p.match(/batches\/(b\d+)(\/\w+)?$/);
@@ -60,6 +60,11 @@ test('คิวล้มเหลว คำตอบไม่ครบ หรื
 });
 test('ยาวเกินที่จองงบไว้ Claude ปฏิเสธ หรือ credits ไม่พอ: ไม่มีงานค้างในคิว', async () => {
   const me = await person(); q.tokens = 99999; assert.equal(((await start(db, env, me, job())) as any).reason, 'too_long'); q.tokens = 900; q.batch = 400; assert.equal(((await start(db, env, me, job())) as any).reason, 'claude'); assert.equal(await left(me), 100); const poor = await person('plus', 14); assert.equal(((await start(db, env, poor, job())) as any).reason, 'credits'); assert.equal((await one("select count(*)::int n from eco_ai_calls where account_id = $1 and status = 'open'", [me])).n, 0);
+});
+test('รันห้องแบบคิดลึก: ใช้ Opus จอง 35 credits รับผลและยกเลิกได้เหมือนงานปกติ', async () => {
+  const me = await person(), b = job({ deep: true }), n = q.batches.length; assert.equal((await start(db, env, me, b)).ok, true); assert.equal(await left(me), 65); assert.match(JSON.stringify(q.sent.at(-1)), /claude-opus-5-5/); assert.equal(q.batches[n].requests[0].params.max_tokens, 10000);
+  q.batches[n].processing_status = 'ended'; q.result = { type: 'succeeded', message: answer(FILES) }; assert.equal((await status(db, env, me, 'w1', b.requestId)).state, 'done'); assert.equal(await left(me), 65);
+  const c = job({ deep: true }); await start(db, env, me, c); await cancel(db, env, me, 'w1', c.requestId); q.batches[n + 1].processing_status = 'ended'; q.result = { type: 'canceled' }; assert.equal((await status(db, env, me, 'w1', c.requestId)).state, 'cancelled'); assert.equal(await left(me), 65);
 });
 test('ยกเลิก: รอ Claude ยืนยันก่อนคืน credits · ถ้าทำเสร็จก่อนยังได้ผลงาน · คนอื่นยกเลิกไม่ได้', async () => {
   const me = await person(), b = job(); await start(db, env, me, b); await assert.rejects(cancel(db, env, await person(), 'w1', b.requestId), bad(404)); assert.equal(q.cancels, 0);

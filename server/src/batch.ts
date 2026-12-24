@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { api, mask, pickModel, effortOf, usd, RULES, JOB, SHAPE, type Db, type Env, type Reason } from './brain.ts';
 const HALF = 0.5, MIN = 60_000;
 export const STALE = 10 * MIN;
-export type Run = { requestId: string; accountId: string; workspaceId?: string; text: string; context: unknown; files?: { name: string; text: string }[] };
+export type Run = { requestId: string; accountId: string; workspaceId?: string; text: string; context: unknown; deep?: boolean; files?: { name: string; text: string }[] };
 export type State = { state: 'run' | 'done' | 'failed' | 'cancelled'; since?: string; stopping?: boolean; data?: any; reason?: string };
 export const cid = (id: string) => createHash('sha256').update(id).digest('hex').slice(0, 40);
 
@@ -13,11 +13,11 @@ export async function submitRun(db: Db, env: Env, q: Run): Promise<{ ok: true } 
   const text = mask(q.text.trim()); if (!text) return { ok: false, reason: 'empty' };
   const context = mask(JSON.stringify(q.context ?? {})).replace(/</g, '\\u003c');
   const files = (q.files ?? []).map((f, i) => ({ type: 'text', text: 'REF ' + (i + 1) + ': ' + mask(f.name) + '\n<ref>' + mask(f.text).replace(/</g, '‹') + '</ref>' }));
-  const act = (await db.query("select * from eco_ai_actions where id = 'run'")).rows[0]; if (!act) return { ok: false, reason: 'unknown_action' };
+  const row = q.deep ? 'run_pro' : 'run', act = (await db.query('select * from eco_ai_actions where id = $1', [row])).rows[0]; if (!act) return { ok: false, reason: 'unknown_action' };
   if (text.length + context.length + files.reduce((n, f) => n + f.text.length, 0) > act.max_in * 5) return { ok: false, reason: 'too_long' };
   const plan = (await db.query('select plan from eco_accounts where id = $1', [q.accountId])).rows[0]?.plan; if (!plan) return { ok: false, reason: 'no_account' };
-  const model = pickModel('run', plan);
-  const state = (await db.query('select eco_ai_begin($1,$2,$3,$4,$5,$6) as s', [q.requestId, q.accountId, q.workspaceId ?? null, 'run', model, usd(model, 0, act.max_out, act.max_in, 0) * HALF])).rows[0].s as Reason | 'ok';
+  const model = pickModel(row, plan);
+  const state = (await db.query('select eco_ai_begin($1,$2,$3,$4,$5,$6) as s', [q.requestId, q.accountId, q.workspaceId ?? null, row, model, usd(model, 0, act.max_out, act.max_in, 0) * HALF])).rows[0].s as Reason | 'ok';
   if (state !== 'ok') return { ok: false, reason: state };
   const end = async (reason: Reason) => { await shut(db, q.requestId, 'failed', 0, 0, 0, reason); return { ok: false as const, reason }; };
   // กฎและงานอยู่หน้าสุดติด cache ร่วมกันทุกห้องที่ส่งพร้อมกัน
@@ -59,7 +59,7 @@ async function findBatch(env: Env, id: string, at: number): Promise<any | 'none'
 
 // เช็กคิว: ยังไม่เสร็จ → run · เสร็จ → เก็บผลและคิดเงินจริง (ครึ่งราคา) · ล้มเหลวหรือยกเลิก → คืน credits · ไม่ใช่ของบัญชีนี้ → null
 export async function collect(db: Db, env: Env, requestId: string, accountId: string): Promise<State | null> {
-  const c = (await db.query("select c.status, c.model, c.reason, c.result, c.at, b.batch_id, b.status as queue, b.cancel_at from eco_ai_calls c left join eco_ai_batches b on b.request_id = c.id where c.id = $1 and c.account_id = $2 and c.action = 'run'", [requestId, accountId])).rows[0]; if (!c) return null;
+  const c = (await db.query("select c.status, c.model, c.reason, c.result, c.at, b.batch_id, b.status as queue, b.cancel_at from eco_ai_calls c left join eco_ai_batches b on b.request_id = c.id where c.id = $1 and c.account_id = $2 and c.action in ('run', 'run_pro')", [requestId, accountId])).rows[0]; if (!c) return null;
   if (c.status === 'done') return c.result ? { state: 'done', data: c.result } : { state: 'failed', reason: 'expired' };
   if (c.status === 'refunded') return { state: c.queue === 'cancelled' || c.reason === 'cancelled' ? 'cancelled' : 'failed', reason: c.reason };
   const at = +new Date(c.at), wait: State = { state: 'run', since: new Date(at).toISOString(), ...(c.cancel_at ? { stopping: true } : {}) }, fail = async (why: string, cost: number | null = 0, i = 0, o = 0): Promise<State> => { await shut(db, requestId, 'failed', cost, i, o, why); return { state: 'failed', reason: why }; };
@@ -89,6 +89,6 @@ export async function cancelRun(db: Db, env: Env, requestId: string, accountId: 
 // งานที่ค้างเกิน 10 นาที (server หยุดกลางทาง): งานในคิวถาม Claude ก่อนปิด · งานตอบทันทีเกินเวลาของ server ไปแล้ว (60 วิ) จึงคืน credits แต่คงงบที่จองไว้ เพราะ Claude อาจคิดเงินแล้ว
 export async function closeStale(db: Db, env: Env, accountId: string): Promise<number> {
   const rows = (await db.query("select id, action from eco_ai_calls where account_id = $1 and status = 'open' and at < now() - interval '10 minutes' order by at limit 5", [accountId])).rows;
-  for (const c of rows) if (c.action === 'run') await collect(db, env, c.id, accountId); else await db.query('select eco_ai_end($1,false,null,0,0,$2)', [c.id, 'timeout']);
+  for (const c of rows) if (['run', 'run_pro'].includes(c.action)) await collect(db, env, c.id, accountId); else await db.query('select eco_ai_end($1,false,null,0,0,$2)', [c.id, 'timeout']);
   return rows.length;
 }

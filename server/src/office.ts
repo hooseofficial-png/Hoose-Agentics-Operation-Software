@@ -55,7 +55,7 @@ export async function start(db: Db, env: Env, me: string, b: Obj): Promise<{ ok:
     const said = await Promise.all(linked.map((a) => askAgent(db, env as any, at, a.link, 'Objective: ' + text + want(b) + '\nห้อง: ' + room + '\nงานส่วนของคุณ: ' + (outline.assign.find((x) => x.key === a.key)?.task || outline.steps.join('\n')))));
     linked.forEach((a, i) => { const x: Obj = agents.find((y) => y.key === a.key)!; x.result = said[i]; });
   } catch (e) { await free(db, { request }); throw e; }
-  const r = await submitRun(db, env, { requestId: request, accountId: me, workspaceId: at.id, text: 'ทำงานของห้อง ' + room + ' ให้ Objective นี้สำเร็จ: ' + text + want(b), context: { workspace: at.name, room, rules: rules(b.rules), agents, outline }, files: files(b.files, 20000) });
+  const r = await submitRun(db, env, { deep: b.deep === true, requestId: request, accountId: me, workspaceId: at.id, text: 'ทำงานของห้อง ' + room + ' ให้ Objective นี้สำเร็จ: ' + text + want(b), context: { workspace: at.name, room, rules: rules(b.rules), agents, outline }, files: files(b.files, 20000) });
   if ('reason' in r) { await free(db, { request }); return r; } return { ok: true, job };
 }
 // หางานจาก Workspace: สมาชิกทุกคนถามผลได้ แม้คนสั่งปิดเครื่องไปแล้ว · ไม่ใช่สมาชิกได้ 404 จาก spaceOf
