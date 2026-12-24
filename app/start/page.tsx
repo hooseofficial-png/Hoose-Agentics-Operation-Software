@@ -111,7 +111,8 @@ export default function Start() {
   const head = (h: string, p: string) => <div><h1>{h}</h1><p className="qk-sub">{p}</p></div>;
   const alert = err && <span role="alert" className="err">{err}</span>;
 
-  return (<Shell out={out} art={art} top={at === 'done' ? <a className="qk-fine" href="/logout">ออกจากระบบ</a> : <div className="qk-step"><span>ขั้น {i + 1} จาก {total}</span><div className="qk-bar" aria-hidden="true">{Array.from({ length: total }, (_, n) => <i key={n} data-on={n <= i} />)}</div></div>}>
+  return (<Shell out={out} art={art} top={at === 'done' ? <a className="qk-fine" href="/logout">ออกจากระบบ</a> : undefined}
+    bottom={at === 'done' ? undefined : <div className="qk-step"><div className="qk-bar" role="img" aria-label={`ขั้น ${i + 1} จาก ${total}`}>{Array.from({ length: total }, (_, n) => <i key={n} data-on={n <= i} data-now={n === i} />)}</div></div>}>
     <form {...swap.form} onSubmit={submit}>
       {at === 'profile' && <>
         {head('ตั้งค่าโปรไฟล์', 'ชื่อที่ทีมจะเห็นใน Quark')}
