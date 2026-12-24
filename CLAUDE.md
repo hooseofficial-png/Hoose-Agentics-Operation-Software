@@ -141,7 +141,7 @@ npm run build                       # สร้าง public/proto + next build
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres npm test   # ล้าง schema public ของ DB นี้!
 DATABASE_URL=... ANTHROPIC_API_KEY=... OWNER_EMAIL=... npm run dev
 ```
-migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` `012` (หลัง `007`) `014` `015` (หลัง `012` และ `014`) `016` (หลัง `015`) `017` (หลัง `016`) `018` (หลัง `017`) `019` (หลัง `001`) `020` (หลัง `005`) `021` (หลัง `006`) `022` และ `023` (หลัง `004` `005` `014`) · ต้องลงก่อน deploy โค้ด (013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
+migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` `010` `011` `012` (หลัง `007`) `014` `015` (หลัง `012` และ `014`) `016` (หลัง `015`) `017` (หลัง `016`) `018` (หลัง `017`) `019` (หลัง `001`) `020` (หลัง `005`) `021` (หลัง `006`) `022` และ `024` (หลัง `004` `005` `014` · `023` = Subscription ใน PR #33) · ต้องลงก่อน deploy โค้ด (013 = Agent API อยู่ใน PR อื่น · ทุกคำสั่งเป็น if not exists ซ้ำได้) · Neon ใช้ MCP `run_sql_transaction`
 
 **ตัวรัน migration** (`server/scripts/migrate.ts`, จดใน `eco_migrations`): `npm run migrate -- --check` ดูที่เหลือ · `npm run migrate` ลงไฟล์ที่เหลือตามเลข (ข้าม `002`) · ฐานที่ลงด้วยมือมาก่อน เช่น production ต้องใช้ `-- --baseline=<เลขล่าสุดที่ลงแล้ว>` ครั้งแรกครั้งเดียว · ใช้ host ที่ไม่มี `-pooler` · Preview ลงฐาน staging เองตอน build (`vercel-build`) production ไม่ลงเอง · ไฟล์ที่ลงแล้วห้ามแก้ ให้เพิ่มเลขถัดไป · ถ้าลงผ่าน Neon MCP ต้องเพิ่มแถวใน `eco_migrations` ด้วย
 
@@ -242,7 +242,7 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - **Staging:** Preview ใช้ Neon project `hoose-ecosystem-staging` (`empty-mouse-07168095`) แยกจาก production · migration ใหม่ต้องลงที่นี่ก่อน production
 
 ## Round 24 Dec 2026 (ตัวชมพูอ่านและแก้ตามสิทธิ์)
-- **ตัวชมพู** (023, `server/src/pilot.ts`, `app/x/pilot.ts`, งาน AI `pilot` 4 credits): Claude อ่าน Workspace และแอปที่เชื่อมผ่าน MCP ได้เอง · การแก้ทุกอย่างเป็นการ์ดใน `eco_pilot_actions` ที่คนกดอนุมัติก่อนเสมอ ใช้ได้ครั้งเดียว · ห้ามเพิ่มทางให้แก้โดยไม่ผ่านการ์ด
+- **ตัวชมพู** (024, `server/src/pilot.ts`, `app/x/pilot.ts`, งาน AI `pilot` 4 credits): Claude อ่าน Workspace และแอปที่เชื่อมผ่าน MCP ได้เอง · การแก้ทุกอย่างเป็นการ์ดใน `eco_pilot_actions` ที่คนกดอนุมัติก่อนเสมอ ใช้ได้ครั้งเดียว · ห้ามเพิ่มทางให้แก้โดยไม่ผ่านการ์ด
 - **สิทธิ์:** แอป = `eco_sources.access` (เริ่มที่ `view`) · Workspace = `eco_pilot_access` ต่อคน · สมาชิกแบบ `view` แก้ไม่ได้ทุกกรณี · Stripe เปิดได้แค่ View · ตั้งที่หน้าตั้งค่าบัญชีหรือ Connect · `/api/pilot`, `/api/pilot/[id]`, `PATCH /api/sources/[id]`
 - `kindOf()` แยกเครื่องมือเป็นอ่าน / แก้ / ห้าม: ไม่แน่ใจ = แก้ · ลบถาวร การเงิน SQL และรหัสลับ = ห้าม
 - **คำตอบที่มาจากแอป** ห้ามเก็บข้อความลงแชตของ Workspace (สมาชิกเห็นแชตเดียวกัน) เก็บแค่ `rq` + `by` แล้วเจ้าของคำถามดึงจาก `GET /api/ai?id=` (อยู่ 7 วัน)

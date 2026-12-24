@@ -23,9 +23,9 @@ const okay = (me: string, id: string, yes = true) => decide(db, reach, me, id, y
 before(async () => {
   assert.match(base, /localhost|127\.0\.0\.1/, 'ฐานในเครื่องเท่านั้น'); root = new pg.Pool({ connectionString: base }); await root.query('create database ' + name); const u = new URL(base); u.pathname = '/' + name; db = new pg.Pool({ connectionString: u.toString(), max: 12 });
   for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '014_workspace_map', '021_members']) { if (f === '014_workspace_map') await db.query(sql('012_office')); await db.query(sql(f)); }
-  // แอปที่เชื่อมไว้ก่อน 023 ต้องเริ่มที่ View
+  // แอปที่เชื่อมไว้ก่อน 024 ต้องเริ่มที่ View
   const early = randomUUID(); await db.query("insert into eco_accounts (id, plan) values ($1,'plus')", [early]); await db.query("insert into eco_sources (account_id, workspace_id, kind, app, name) values ($1,'w1','oauth','clickup','เก่า')", [early]);
-  await db.query(sql('023_pilot')); await db.query(sql('023_pilot')); assert.equal((await one('select access from eco_sources')).access, 'view'); await db.query('delete from eco_accounts where id = $1', [early]);
+  await db.query(sql('024_pilot')); await db.query(sql('024_pilot')); assert.equal((await one('select access from eco_sources')).access, 'view'); await db.query('delete from eco_accounts where id = $1', [early]);
   await db.query('update eco_ai_settings set enabled = true, month_cap_usd = 1000');
   const read = (r: any, f: (b: any) => void) => { let t = ''; r.on('data', (d: any) => t += d); r.on('end', () => f(t ? JSON.parse(t) : null)); }, json = (w: any, s: number, x: any) => { w.writeHead(s, { 'content-type': 'application/json' }); w.end(JSON.stringify(x)); };
   ai = http.createServer((r, w) => read(r, (b) => { if (r.url!.endsWith('count_tokens')) return json(w, 200, { input_tokens: typeof q.tokens === 'function' ? q.tokens(b) : 900 }); q.sent.push(b); if (q.status) return json(w, q.status, {}); json(w, 200, { usage, ...(b.tool_choice.type === 'none' ? end('พอแล้ว') : q.say.shift() ?? end('จบ')) }); })).listen(0);
