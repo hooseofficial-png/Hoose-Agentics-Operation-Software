@@ -11,7 +11,7 @@ const person = async () => { const id = randomUUID(); await db.query("insert int
 before(async () => {
   assert.match(base, /localhost|127\.0\.0\.1/, 'ทดสอบกับฐานข้อมูลในเครื่องเท่านั้น'); root = new pg.Pool({ connectionString: base }); await root.query('create database ' + name);
   const u = new URL(base); u.pathname = '/' + name; db = new pg.Pool({ connectionString: u.toString() });
-  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '019_subscriptions', '019_subscriptions', '020_receipts', '020_receipts']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
+  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '019_subscriptions', '019_subscriptions', '020_receipts', '020_receipts', '023_receipt_signals']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
 });
 after(async () => { await db.end(); await root.query('drop database ' + name); await root.end(); });
 

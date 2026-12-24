@@ -233,10 +233,10 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - คิว: จด `eco_ai_batches` ก่อนส่งเสมอ · ส่งแล้วไม่รู้ผล = รอ แล้วถาม Claude หลัง 10 นาที ห้ามคืน credits โดยเดา · ยกเลิกคืน credits เมื่อ Claude ยืนยัน · `closeStale` ปิดงานค้างเมื่อเปิดหน้าปัญหาหรือถามผล
 - ข้อความ error ของงาน AI อยู่ที่ `lib/aierr.ts` ที่เดียว
 - **ผลงาน Office** (016): `status` เก็บเข้า `eco_outcomes` ครั้งเดียวต่อ `request_id` ผลจึงไม่หายหลัง 7 วัน · หน้าจอสร้าง asset `of-<รหัสงาน>` ใน Library · Markdown แสดงผ่าน `<dc-import name="Md" text>` เป็นตัวหนังสือล้วน ห้ามใช้ innerHTML และจำกัดความยาวบรรทัดกันหน้าค้าง
-- **ค่าระบบจาก Gmail** (020, `server/src/receipts.ts`): `OAUTH_GMAIL_ID` + `OAUTH_GMAIL_SECRET` (Google Cloud คนละโปรเจกต์กับ Login) · เปิดเฉพาะแพ็กเกจ owner จนกว่า `OAUTH_GMAIL_PUBLIC=1` · ห้ามเก็บเนื้ออีเมลหรือใส่ `eco_source_items` (สมาชิกและ AI อ่านได้) · นับยอดเมื่อคนยืนยันเจ้านั้นแล้วเท่านั้น
+- **ค่าระบบจาก Gmail** (020, `server/src/receipts.ts`): `OAUTH_GMAIL_ID` + `OAUTH_GMAIL_SECRET` (Google Cloud คนละโปรเจกต์กับ Login) · เปิดเฉพาะแพ็กเกจ owner จนกว่า `OAUTH_GMAIL_PUBLIC=1` · ห้ามเก็บเนื้ออีเมลหรือใส่ `eco_source_items` (สมาชิกและ AI อ่านได้)
 
 ## Round 23 Dec 2026 (สมาชิกจริง · Import จาก GHOLA · staging)
 - **สมาชิก** (021, `server/src/members.ts`, `app/x/members.ts`): คนในทีมต้องมีบัญชีและเข้าร่วมผ่าน `/join/<รหัส>` เท่านั้น · สิทธิ์มีสองแบบ `edit` / `view` ตั้งที่ลิงก์เชิญ · **เส้นทางที่เขียนข้อมูล Workspace ต้องใช้ `editOf()` หรือ `canEdit()`** ไม่ใช่แค่ `spaceOf()` · รหัสเชิญสร้างที่ server ไม่รับจากข้อมูลหน้าจอ · ออนไลน์ = เห็นใน 45 วินาที · ห้ามส่ง id บัญชีหรืออีเมลของสมาชิกออกหน้าจอ (`face()`)
 - **Import Agent** (`server/src/agentkeys.ts`): รับเฉพาะ key `hoose_ag_…` เรียก GHOLA ผ่าน API ที่เผยแพร่เท่านั้น · หน้าจอเก็บแค่รหัสลิงก์ `mod.link`
-- **ค่าระบบ:** ไม่มีการจดเอง · ห้ามเพิ่มกลับ
+- **Subscription** (เดิมชื่อ ค่าระบบ · 023): นับเฉพาะที่ตัดซ้ำรายเดือนหรือมีข้อความเตือน/ตัดไม่สำเร็จ · คนเอาออกหรือนับเพิ่มได้ · ไม่มีการจดเอง ห้ามเพิ่มกลับ · ห้ามเปิดลิงก์หรือโหลดรูปจากอีเมล และห้ามล็อกอินเข้าเว็บผู้ขาย
 - **Staging:** Preview ใช้ Neon project `hoose-ecosystem-staging` (`empty-mouse-07168095`) แยกจาก production · migration ใหม่ต้องลงที่นี่ก่อน production

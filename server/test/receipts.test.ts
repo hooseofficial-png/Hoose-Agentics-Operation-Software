@@ -25,7 +25,7 @@ const box = async (uid: string, n: string) => ({ id: (await db.query("insert int
 before(async () => {
   assert.match(base, /localhost|127\.0\.0\.1/, 'ทดสอบกับฐานข้อมูลในเครื่องเท่านั้น'); root = new pg.Pool({ connectionString: base }); await root.query('create database ' + name);
   const u = new URL(base); u.pathname = '/' + name; db = new pg.Pool({ connectionString: u.toString() });
-  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '010_files_guard', '011_auth', '014_workspace_map', '019_subscriptions', '020_receipts', '020_receipts', '021_members']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
+  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '010_files_guard', '011_auth', '014_workspace_map', '019_subscriptions', '020_receipts', '020_receipts', '021_members', '023_receipt_signals', '023_receipt_signals']) await db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
 });
 afterEach(() => { globalThis.fetch = real; });
 after(async () => { await db.end(); await root.query('drop database ' + name); await root.end(); });
@@ -45,15 +45,16 @@ test('อ่านอีเมล: ชื่อผู้รับเงิน �
 });
 test('เดือนตามเวลาไทย', () => { assert.equal(monthStart(new Date('2026-12-31T18:00:00Z')).toISOString(), '2026-12-31T17:00:00.000Z'); assert.equal(monthStart(new Date('2027-01-05T00:00:00Z'), 1).toISOString(), '2026-11-30T17:00:00.000Z'); });
 
-test('หลายกล่อง: นับเมื่อคนยืนยัน ตัดฉบับซ้ำ รอบิลจากเดือนก่อน และไม่อ่านซ้ำ', async () => {
+test('หลายกล่อง: นับเฉพาะ Subscription ตัดฉบับซ้ำ รอบิลจากเดือนก่อน และไม่อ่านซ้ำ', async () => {
   const me = await person(), a = await box(me, 'a@g.co'), b = await box(me, 'b@g.co'), log: string[] = [];
   const inv = mail({ id: 'i1', subject: 'Invoice from Vercel Inc. #INV-0099', from: 'Vercel <billing@vercel.com>', text: 'Amount due $20.00', at: '2026-12-02T00:00:00Z' });
   serve({ A: [stripe('v12', 'Vercel Inc.', '$20.00', '2026-12-03T00:00:00Z', '2045-0012'), inv, stripe('v11', 'Vercel Inc.', '$18.00', '2026-11-03T00:00:00Z', '2045-0011'), stripe('n11', 'Neon LLC', '$19.00', '2026-11-25T00:00:00Z', '7777-0001'), mail({ id: 'shop', subject: 'ใบเสร็จ', from: 'ร้านกาแฟ <a@cafe.test>', text: 'ยอดรวม 90 บาท' })], B: [stripe('fw', 'Vercel Inc.', '$20.00', '2026-12-03T00:00:00Z', '2045-0012', '<v12@x>'), stripe('v2', 'Vercel Inc.', '$20.00', '2026-12-05T00:00:00Z', '2045-0500')] }, log);
   assert.deepEqual(await scan(db, a, 'A', NOW), { read: 5, left: 0 }); await scan(db, b, 'B', NOW);
-  let r: any = await listSubs(db, me, NOW); assert.deepEqual(r.total, { THB: 0, USD: 0 }, 'ยังไม่ยืนยัน ห้ามนับ'); assert.equal(r.boxes.length, 2);
-  await setRule(db, me, { key: 'vercel@stripe.com', rule: 'month' }); await setRule(db, me, { key: 'neon@stripe.com', rule: 'month' }); const cafe = r.vendors.find((x: any) => x.name === 'ร้านกาแฟ').key; await setRule(db, me, { key: cafe, rule: 'no' });
-  r = await listSubs(db, me, NOW); assert.deepEqual([r.paid.USD, r.expected.USD, r.total.USD, r.total.THB], [40, 19, 59, 0]); assert.equal(r.vendors.length, 3, 'ใบแจ้งหนี้ถูกรวมกับใบเสร็จ');
-  await setRule(db, me, { key: 'neon@stripe.com', rule: 'once' }); assert.equal(((await listSubs(db, me, NOW)) as any).total.USD, 40);
+  // ตัดสองเดือนติด = นับเอง · จ่ายครั้งเดียวและไม่มีคำเตือน = ไม่นับ จนกว่าคนสั่ง
+  let r: any = await listSubs(db, me, NOW); assert.deepEqual([r.paid.USD, r.total.USD, r.total.THB], [40, 40, 0]); assert.equal(r.boxes.length, 2);
+  const by = (n: string) => r.vendors.find((x: any) => x.name === n); assert.deepEqual([by('Vercel Inc.').on, by('Neon LLC').on, by('ร้านกาแฟ').on], [true, false, false]);
+  await setRule(db, me, { key: 'neon@stripe.com', rule: 'month' }); r = await listSubs(db, me, NOW); assert.deepEqual([r.paid.USD, r.expected.USD, r.total.USD], [40, 19, 59]);
+  await setRule(db, me, { key: 'vercel@stripe.com', rule: 'no' }); assert.equal(((await listSubs(db, me, NOW)) as any).total.USD, 19); await setRule(db, me, { key: 'vercel@stripe.com', rule: '' }); assert.equal(((await listSubs(db, me, NOW)) as any).total.USD, 59);
   const n = log.length; assert.deepEqual(await scan(db, a, 'A', NOW), { read: 0, left: 0 }); assert.equal(log.length, n + 1);
   // เลิกเชื่อมกล่อง = ใบเสร็จของกล่องนั้นหาย
   await db.query('delete from eco_sources where id = $1', [b.id]); assert.equal(((await listSubs(db, me, NOW)) as any).paid.USD, 20);
@@ -115,4 +116,31 @@ test('Workspace ร่วม: สมาชิกไม่เห็นกล่�
   assert.ok((await problems(db, { id: owner, plan: 'owner' }, 'w')).some((x) => x.source === 'Gmail · private@g.co'));
   const seen = await problems(db, { id: member, plan: 'plus' }, ws); assert.doesNotMatch(JSON.stringify(seen), /private@g\.co/); assert.ok(seen.some((x) => x.source === 'Google Workspace'), 'ปัญหาของการเชื่อมร่วมยังขึ้น แต่ไม่มีอีเมล');
   await db.query("insert into eco_sources (account_id, workspace_id, kind, app, name, status) values ($1,$2,'oauth','gmail','Gmail · me@g.co','error')", [member, ws]); assert.ok((await problems(db, { id: member, plan: 'plus' }, ws)).some((x) => x.source === 'Gmail · me@g.co'));
+});
+
+// ---- Subscription (UI-13) · รูปแบบอีเมลเลียนจากของจริง ชื่อและเลขเป็นข้อมูลสมมติ ----
+const host = mail({ id: 'h1', subject: 'Important: An automatic payment via Credit Card has failed', from: 'Nimbus Support Team <no-reply@nimbus.com>', text: 'We were unable to preauthorize your upcoming payment of $8.60, due on 18 December 2026. There is an overdue amount of $8.60.', at: '2026-12-14T00:00:00Z' });
+const domain = mail({ id: 'g1', subject: 'โปรดอ่านการแจ้งต่ออายุของคุณด้านใน', from: 'Orbit Renewals <renewals@e.orbit.com>', text: 'ต่ออายุอัตโนมัติในวันที่ 25/12/2569 อีเมลธุรกิจ ฿49.00/1 เดือน', at: '2026-12-18T00:00:00Z' });
+const trial = mail({ id: 't1', subject: 'Chatter - Your new plan', from: 'Chatter <noreply@chatter.com>', text: "You've successfully subscribed to Chatter Plus. Enjoy your first month free. After your first month, your subscription will automatically renew monthly. Plan Amount Chatter Plus ฿653.27 Tax: ฿0.00 Discount: -฿653.27 Total: ฿0.00 Payment method Visa-0505", at: '2026-12-17T00:00:00Z' });
+const clip = mail({ id: 'c1', subject: 'Action required: Payment failed for Studio. Fix soon', from: 'Clip Team <team@mail.clip.com>', text: "We tried to renew your subscription, but the payment of $36.00 didn't go through the card ending in 3965 .", at: '2026-11-29T00:00:00Z' });
+const nosum = mail({ id: 'n1', subject: 'Action needed: Update your Frame payment', from: 'The Frame Team <info@frame.com>', text: "Your recent payment for your Frame subscription didn't go through.", at: '2026-12-02T00:00:00Z' });
+const ad = mail({ id: 'ad', subject: 'See what a Review subscription includes right now', from: 'Review <a@review.com>', text: 'Subscribe for $12.00 per month.', at: '2026-12-10T00:00:00Z' });
+
+test('Subscription: เตือน ตัดไม่สำเร็จ ช่วงทดลอง และโฆษณา', async () => {
+  assert.deepEqual([readMail(trial).sig, readMail(trial).amount, readMail(trial).pay_with, readMail(trial).due_on], ['due', 653.27, 'Visa •••• 0505', '2027-01-17']);
+  assert.deepEqual([readMail(domain).sig, readMail(domain).amount, readMail(domain).due_on, readMail(domain).monthly], ['due', 49, '2026-12-25', true]);
+  assert.deepEqual([readMail(host).sig, readMail(host).amount, readMail(host).due_on], ['failed', 8.6, '2026-12-18']); assert.equal(readMail(clip).pay_with, 'บัตร •••• 3965'); assert.equal(readMail(ad).skip, 'zero');
+  const me = await person(), a = await box(me, 'sub@g.co'); serve({ A: [host, domain, trial, clip, nosum, ad] }); await scan(db, a, 'A', NOW);
+  const r: any = await listSubs(db, me, NOW), by = Object.fromEntries(r.vendors.map((v: any) => [v.name, v]));
+  assert.deepEqual(Object.keys(by).sort(), ['Chatter', 'Clip', 'Nimbus', 'Orbit']);
+  assert.deepEqual(Object.values(by).map((v: any) => v.on), [true, true, true, true]);
+  assert.deepEqual([by.Nimbus.state, by.Orbit.state, by.Chatter.state, by.Clip.state], ['failed', 'due', 'later', 'failed']);
+  assert.deepEqual([r.owed.USD, r.expected.THB, r.total.USD, r.total.THB], [44.6, 49, 44.6, 49], 'ช่วงทดลองที่จะตัดเดือนหน้ายังไม่นับเดือนนี้');
+  assert.deepEqual(r.missing.map((x: any) => [x.name, x.sig]), [['Frame', 'failed']]);
+});
+test('จ่ายสำเร็จแล้วล้างคำเตือน · เส้นทางเงินมีบัตรและกล่อง · แถวรุ่นเก่าถูกอ่านใหม่', async () => {
+  const me = await person(), a = await box(me, 'trail@g.co'), paidNow = mail({ id: 'h2', subject: 'Your receipt from Nimbus', from: 'Nimbus <no-reply@nimbus.com>', text: 'Amount paid $8.60 Visa - 4242', at: '2026-12-16T00:00:00Z' });
+  serve({ A: [host, paidNow] }); await scan(db, a, 'A', NOW); let r: any = await listSubs(db, me, NOW);
+  assert.deepEqual([r.paid.USD, r.owed.USD, r.total.USD], [8.6, 0, 8.6]); assert.deepEqual(r.vendors[0].cards, ['Visa •••• 4242']); assert.deepEqual(r.vendors[0].trail.map((t: any) => [t.sig, t.box]), [['paid', 'Gmail · trail@g.co'], ['failed', 'Gmail · trail@g.co']]);
+  await db.query("update eco_receipts set v = 1, pay_with = '' where source_id = $1", [a.id]); assert.deepEqual(await scan(db, a, 'A', NOW), { read: 2, left: 0 }); r = await listSubs(db, me, NOW); assert.deepEqual(r.vendors[0].cards, ['Visa •••• 4242']);
 });
