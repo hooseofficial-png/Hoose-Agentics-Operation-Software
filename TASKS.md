@@ -177,5 +177,5 @@ Codex ที่ `354ebdb`/`afc5799`: การ์ดผูกกับ Workspace
 
 สถานะ: Code Completed + Local Tested · CI / Staging / Production: Pending
 ผลและหลักฐาน: [bug register](docs/bug-register.md) · [audit](docs/stabilization-audit.md) · [e2e](docs/e2e-report.md) · [performance](docs/performance-report.md) · [release checklist](docs/release-checklist.md)
-เปิดอยู่: BUG-013 (P1 แก้แล้ว รอยืนยันโมเดล), BUG-014 (P2), BUG-006, 008, 009, 010, 011 (P3)
+เปิดอยู่: BUG-013 (P1 แก้แล้ว รอวัดคุณภาพ Haiku), BUG-014 (P2), BUG-006, 008, 009, 010, 011 (P3)
 
