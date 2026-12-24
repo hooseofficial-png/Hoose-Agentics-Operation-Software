@@ -43,9 +43,9 @@ export function SubsBoard({ vis }: { vis?: string }) {
   // แบบตัวเลข: ยอดของเดือนอย่างเดียว กดแล้วเปิดรายการเต็ม
   if (vis === 'num' && !full) {
     const sum = Object.entries(baht(d?.total)).filter(([, n]) => n > 0), miss = d?.missing?.length ?? 0, late = (d?.vendors ?? []).some((v: any) => v.on && v.state === 'failed');
-    return (<button type="button" onClick={() => setFull(true)} aria-label="Subscription เดือนนี้ กดเพื่อดูรายการ" title={rateSay} style={{ border: 0, background: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 6, font: `13px/1.45 ${F}`, color: '#18181B' }}>
+    return (<button type="button" onClick={() => setFull(true)} aria-label="Subscription เดือนนี้ กดเพื่อดูรายการ" title={rateSay} style={{ border: 0, background: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 2, font: `13px/1.45 ${F}`, color: '#18181B' }}>
       <span style={{ fontSize: 12, fontWeight: 600, color: '#6F727A' }}>Subscription</span>
-      {(sum.length ? sum : [['', 0]]).map(([c, n]) => <span key={String(c)} style={{ fontSize: 30, fontWeight: 600, letterSpacing: -1, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums', color: late || err ? '#D93036' : '#18181B' }}>{c ? about(d.total) + money(Number(n), String(c)) : '—'}</span>)}
+      {(sum.length ? sum : [['', 0]]).map(([c, n]) => <span key={String(c)} style={{ fontSize: 24, fontWeight: 600, letterSpacing: -.6, lineHeight: 1.1, fontVariantNumeric: 'tabular-nums', color: late || err ? '#D93036' : '#18181B' }}>{c ? about(d.total) + money(Number(n), String(c)) : '—'}</span>)}
       {miss > 0 && <span style={{ alignSelf: 'flex-start', padding: '2px 9px', borderRadius: 999, background: '#FFF3E0', color: '#8A5200', fontSize: 12, fontWeight: 600 }}>ตกหล่น {miss}</span>}
     </button>);
   }

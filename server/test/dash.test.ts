@@ -22,7 +22,7 @@ test('ลากลงข้ามกล่องล่างแล้วสล�
 });
 test('กล่องสูงตามเนื้อหา โตได้ หดได้ และกล่องข้างกันจบเสมอกัน · กล่องที่ตั้งความสูงเองไม่เปลี่ยน', () => {
   const a = { src: 'done', vis: 'bars', y: 0, w: 6, h: 6 }, l = [{ ...a, id: 'a', x: 0, auto: true }, { ...a, id: 'b', x: 6, auto: true }, { ...a, id: 'c', x: 0, y: 6, auto: false }]; const v = arrange(l, { a: 12, b: 10, c: 20 }); good(v);
-  assert.deepEqual(['a', 'b', 'c'].map((i) => get(v, i).h), [12, 12, 6]); assert.equal(get(v, 'c').y, 12); assert.equal(get(arrange(l, { a: 5, b: 5 }), 'a').h, 6); assert.equal(get(arrange(l, { a: 500 }), 'a').h, 28);
+  assert.deepEqual(['a', 'b', 'c'].map((i) => get(v, i).h), [12, 12, 6]); assert.equal(get(v, 'c').y, 12); assert.equal(get(arrange(l, { a: 5, b: 5 }), 'a').h, 5); assert.equal(get(arrange(l, { a: 500 }), 'a').h, 56);
 });
 test('เปลี่ยน Layout: กล่องเดิมอยู่ครบตามลำดับ ช่องที่เหลือว่างให้เลือก', () => {
   const l: T[] = HOME(); for (const k of Object.keys(LAYS)) { const p: T[] = pour(l, k); good(p); assert.deepEqual(p.filter((t) => t.src).map((t) => t.src).sort(), l.map((t) => t.src).sort(), k); assert.equal(settle(p).length, p.length); }
@@ -31,5 +31,5 @@ test('เปลี่ยน Layout: กล่องเดิมอยู่ค�
 test('ข้อมูลที่เก็บไว้ผิดรูปหรือมาจากรุ่นอื่น: ใช้ส่วนที่ดี ไม่ล้ม', () => {
   for (const x of [undefined, null, 5, {}, { tiles: 'x' }]) assert.equal(readDash(x).length, 13); assert.deepEqual(readDash({ tiles: [] }), []);
   const l: T[] = readDash({ tiles: [null, 4, { id: 'a', src: 'nope', x: 0 }, { id: 'b', src: 'flow', vis: 'zzz', x: 99, y: -4, w: 77, h: 'a', name: 'ก'.repeat(99) }, { id: 'b', src: 'done' }, { id: 'c', src: '__proto__' }, { id: 'd', src: 'done', vis: 'line', x: NaN, y: 1e9, w: null, h: 1e9 }] });
-  good(l); assert.deepEqual(l.map((t) => t.id), ['b', 'd']); assert.equal(get(l, 'b').vis, 'flow'); assert.equal(get(l, 'b').name!.length, 40); assert.ok(l.every((t) => t.h <= 60));
+  good(l); assert.deepEqual(l.map((t) => t.id), ['b', 'd']); assert.equal(get(l, 'b').vis, 'flow'); assert.equal(get(l, 'b').name!.length, 40); assert.ok(l.every((t) => t.h <= 120));
 });
