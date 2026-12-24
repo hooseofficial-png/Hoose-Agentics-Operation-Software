@@ -84,3 +84,13 @@ test('อีเมลสองรายการ + Webhook ไม่มี ref �
     assert.equal((await listSubs(db, me, now)).total.USD, 20);
   }
 });
+
+test('เลขอ้างอิงเดียวกันจากเมลและ Webhook นับครั้งเดียว และคงธงรายเดือนกับบัตร ทั้งสองลำดับ', async () => {
+  const now = new Date('2026-12-20T05:00:00Z');
+  for (const mailHoursAgo of [0, 3]) {
+    const me = await person(), s = await hookFor(me);
+    await takeBill(db, s, JSON.stringify({ app: 'Acme', amount: 10, currency: 'USD', monthly: true, ref: 'in_9', card: '4242', date: new Date(+now - 3600_000).toISOString() }), now);
+    await db.query("insert into eco_receipts (source_id, msg_id, account_id, kind, vendor, vendor_key, amount, currency, ref, paid_at, v) values ($1,'mail1',$2,'receipt','Acme','acme@webhook',10,'USD','IN_9',$3,2)", [s.id, me, new Date(+now - mailHoursAgo * 3600_000)]);
+    const r = await listSubs(db, me, now); assert.equal(r.total.USD, 10); assert.deepEqual(r.vendors[0].cards, ['•••• 4242']);
+  }
+});

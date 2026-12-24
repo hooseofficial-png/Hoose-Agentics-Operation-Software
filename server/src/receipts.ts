@@ -136,11 +136,13 @@ export async function receiptsOf(db: Db, uid: string, now = new Date()) {
   const rows = (await db.query(`select r.source_id, r.msg_id, r.vendor, r.vendor_key, r.amount::float8 as amount, r.currency, r.ref, r.mid, r.paid_at, r.skip, r.sig, r.monthly, r.pay_with, r.due_on, s.name as box from eco_receipts r join eco_sources s on s.id = r.source_id
     where r.account_id = $1 and r.paid_at >= $2 and r.v = 2 order by r.paid_at, r.msg_id`, [uid, monthStart(now, BACK)])).rows;
   const rules = new Map((await db.query('select vendor_key, rule from eco_receipt_rules where account_id = $1', [uid])).rows.map((x) => [x.vendor_key, x.rule]));
-  const mids = new Set<string>(), refs = new Set<string>(), groups = new Map<string, any[]>();
+  const mids = new Set<string>(), refs = new Map<string, any>(), groups = new Map<string, any[]>();
   for (const x of rows) {
     if (x.skip === 'sender' || x.skip === 'zero') continue;
     const ref = x.ref && [x.vendor_key, x.sig, x.ref, x.amount, x.currency, monthStart(x.paid_at).getTime()].join('|');
-    if ((x.mid && mids.has(x.mid)) || (ref && refs.has(ref))) continue; if (x.mid) mids.add(x.mid); if (ref) refs.add(ref);
+    const dup = ref ? refs.get(ref) : undefined; // ฉบับซ้ำอาจบอกรายเดือนหรือบัตรที่ฉบับแรกไม่มี
+    if (dup) { dup.monthly ||= x.monthly; dup.pay_with ||= x.pay_with; continue; }
+    if (x.mid && mids.has(x.mid)) continue; if (x.mid) mids.add(x.mid); if (ref) refs.set(ref, x);
     // ยอดเดียวกันที่เข้ามาทั้งทาง Webhook และอีเมลภายใน 3 วัน นับครั้งเดียว
     const hook = x.msg_id.startsWith('wh-');
     // เลขอ้างอิงคนละเลข = คนละรายการ · หนึ่งแถวจับคู่ได้ครั้งเดียว
