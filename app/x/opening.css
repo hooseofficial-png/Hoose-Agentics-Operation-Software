@@ -1,0 +1,20 @@
+/* หน้าระหว่างเปิดแอป · ทุกกฎอยู่ใต้ .op · ครบรอบเดิน .64 วินาที แบ่ง 8 จังหวะ จังหวะละหนึ่งพิกเซลของตัวละคร พื้นเลื่อนเท่าเท้าที่แตะอยู่จึงไม่ดูลื่น */
+.op { box-sizing: border-box; min-height: 100vh; min-height: 100dvh; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #F6F6F8; color: #5E6068; font: 14px/1.5 Inter, 'Noto Sans Thai', system-ui, sans-serif; animation: op-in .2s .12s ease-out both }
+.op p { margin: 8px 0 0 }
+.op-q { display: block; width: 108px; height: 108px; overflow: hidden }
+.op-near { fill: #27272A; animation: op-step .64s steps(1) infinite }
+.op-far { fill: #71717A; animation: op-step .64s -.32s steps(1) infinite }
+.op-body { animation: op-bob .32s steps(1) infinite }
+.op-eyes { transform-origin: 0 5.5px; animation: op-blink 2.88s steps(1) infinite }
+.op-ground { fill: #D4D4DA; animation: op-ground 1.44s steps(18) infinite }
+.op .op-slow { height: 21px; visibility: hidden; animation: op-late 0s 10s forwards }
+.op-slow a { color: #6E56CF; font-weight: 500 }
+.op-slow a:focus-visible { outline: 2px solid #6E56CF; outline-offset: 2px; border-radius: 4px }
+@keyframes op-in { from { opacity: 0 } }
+/* เท้าแตะพื้นข้างหน้า → ถอยหลังไปกับพื้น → ยกขึ้น → ก้าวกลับไปข้างหน้า */
+@keyframes op-step { 0% { transform: translate(2px, 0) } 12.5% { transform: translate(1px, 0) } 25% { transform: none } 37.5% { transform: translate(-1px, 0) } 50% { transform: translate(-2px, 0) } 62.5% { transform: translate(-1px, -1px) } 75% { transform: translate(0, -1px) } 87.5% { transform: translate(1px, -1px) } }
+@keyframes op-bob { 0% { transform: none } 25% { transform: translateY(-1px) } 75% { transform: none } }
+@keyframes op-blink { 0% { transform: none } 95% { transform: scaleY(.34) } }
+@keyframes op-ground { to { transform: translateX(-18px) } }
+@keyframes op-late { to { visibility: visible } }
+@media (prefers-reduced-motion: reduce) { .op, .op-near, .op-far, .op-body, .op-eyes, .op-ground { animation: none } }
