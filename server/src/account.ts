@@ -18,8 +18,8 @@ export async function limit(db: Q, kind: string, who: string, max: number, secs:
 }
 
 // ---- ค่าที่เจ้าของตั้ง ----
-export type Settings = { signup_open: boolean; signup_day_cap: number; legal_name: string; contact_email: string };
-export const settings = async (db: Q): Promise<Settings> => (await db.query('select signup_open, signup_day_cap, legal_name, contact_email from eco_auth_settings')).rows[0];
+export type Settings = { signup_open: boolean; signup_day_cap: number; private_mode: boolean; legal_name: string; contact_email: string };
+export const settings = async (db: Q): Promise<Settings> => (await db.query('select signup_open, signup_day_cap, private_mode, legal_name, contact_email from eco_auth_settings')).rows[0];
 export async function saveSettings(db: Q, b: any) {
   const s = { ...(await settings(db)) };
   if (b.open !== undefined) { if (typeof b.open !== 'boolean') throw new Err(400, 'open', 'ค่าเปิดรับสมัครไม่ถูกต้อง'); s.signup_open = b.open; }
@@ -44,7 +44,9 @@ export async function createUser(pool: Pool, n: New) {
     await c.query('begin'); await c.query("select pg_advisory_xact_lock(hashtext('eco_signup'))");
     if ((await c.query('select 1 from eco_users where lower(email) = $1', [email])).rowCount) throw new Err(409, 'exists', 'อีเมลนี้สมัครแล้ว ลองเข้าสู่ระบบ');
     if (!listed(email, n.owner ?? '')) {
-      const s = await settings(c); if (!s.signup_open) throw new Err(403, 'closed', 'ตอนนี้ปิดรับสมัครชั่วคราว');
+      const s = await settings(c);
+      if (s.private_mode && !(await c.query('select 1 from eco_access_invites where email = $1', [email])).rowCount) throw new Err(403, 'private', 'ขออภัย อีเมลนี้ยังไม่ได้รับเชิญ ตอนนี้เปิดเฉพาะทีมงานภายใน');
+      if (!s.signup_open) throw new Err(403, 'closed', 'ตอนนี้ปิดรับสมัครชั่วคราว');
       if ((await c.query(`select count(*)::int as n from eco_users where created_at >= ${TODAY}`)).rows[0].n >= s.signup_day_cap) throw new Err(429, 'day_cap', 'วันนี้มีคนสมัครเต็มแล้ว ลองใหม่พรุ่งนี้');
     }
     await c.query("insert into eco_accounts (id, plan, credits_left) values ($1, 'free', 0)", [id]);

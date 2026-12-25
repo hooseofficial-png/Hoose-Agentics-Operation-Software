@@ -1,0 +1,37 @@
+/* หน้าเฉพาะทีมงานภายใน · ใช้สีและปุ่มเดียวกับ app/auth.css */
+.qk.pv { flex-direction: column; padding: 22px clamp(20px, 4vw, 40px); }
+.pv-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; padding: 24px 0; text-align: center; }
+.pv-door { width: min(400px, 88vw); height: auto; display: block; }
+.pv-text { max-width: 440px; animation: qk-rise .34s cubic-bezier(.2, .7, .3, 1) both; }
+.pv .pv-text h1 { font-size: 24px; line-height: 1.4; text-wrap: balance; }
+.pv .pv-text p { margin-top: 8px; color: #A0A0A0; font-size: 14px; line-height: 1.65; text-wrap: balance; }
+.pv-text b { color: #EDEDED; font-weight: 500; overflow-wrap: anywhere; }
+.pv-in { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.pv .pv-in .qk-main, .pv .pv-in .pv-second { min-height: 44px !important; padding: 0 22px; border-radius: 999px; font-size: 14px; }
+.pv .pv-in .pv-second { display: flex; align-items: center; border: 1px solid #2C2C2C; color: #EDEDED; text-decoration: none; transition: border-color .18s; }
+.pv .pv-in .pv-second:hover { border-color: #5A5A5A; }
+.pv-err { flex-basis: 100%; }
+.pv footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; }
+.pv footer a { padding: 6px 0; }
+
+.pv-glass { fill: #0A0B0C; transition: fill .4s; }
+.pv-light { fill: #6A6A6A; transition: fill .4s; }
+.pv-glow { fill: #fff; opacity: .04; transition: opacity .4s; }
+.pv-led { fill: #FF8A80; transition: fill .3s; animation: pv-led 2.4s steps(1) infinite; }
+.pv-eyes { transition: transform .18s steps(2); }
+.pv-door[data-near='true'] .pv-glass { fill: #17191B; }
+.pv-door[data-near='true'] .pv-light { fill: #fff; }
+.pv-door[data-near='true'] .pv-glow { opacity: .16; }
+.pv-door[data-near='true'] .pv-led, .pv-door[data-view='verify'] .pv-led { fill: #7EE2A8; animation: none; }
+.pv-q { animation: pv-peek .7s steps(8) both; }
+.pv-door[data-view='no'] .pv-q { animation: pv-peek .5s steps(8) both, pv-shake .7s steps(1) .7s 2; }
+@keyframes pv-peek { from { transform: translateY(14px); } }
+@keyframes pv-shake { 0%, 50% { transform: translateX(-1px); } 25%, 75% { transform: translateX(1px); } 100% { transform: none; } }
+@keyframes pv-led { 0%, 60% { opacity: 1; } 61%, 99% { opacity: .35; } }
+
+@media (max-width: 480px) {
+  .pv .pv-text h1 { font-size: 21px; }
+  .pv-in { width: 100%; flex-direction: column; align-items: stretch; }
+  .pv .pv-in .pv-second { justify-content: center; }
+}
+@media (max-height: 700px) { .pv-door { width: min(280px, 70vw); } .pv-mid { gap: 18px; padding: 12px 0; } }

@@ -5,6 +5,7 @@ import { creds } from '@/lib/oauth';
 import { HOME } from '@/lib/pages';
 import { db, one } from '@/lib/db';
 import { startSession } from '@/lib/auth';
+import { REFUSED } from '@/lib/door';
 import { googleUser } from '@/server/src/account';
 import { Err } from '@/server/src/space';
 export async function GET(req: Request) {
@@ -22,5 +23,5 @@ export async function GET(req: Request) {
     await startSession(u.id);
     const has = await one('select 1 from eco_app_state where account_id = $1', [u.id]);
     return NextResponse.redirect(new URL((u.fresh || !has ? '/start' : HOME) + (u.reclaimed ? '?pw=off' : ''), req.url));
-  } catch (e) { return back(req, e instanceof Err ? 'google_' + e.code : 'google_fail'); }
+  } catch (e) { if (e instanceof Err && e.code === 'private') return NextResponse.redirect(new URL(REFUSED, req.url)); return back(req, e instanceof Err ? 'google_' + e.code : 'google_fail'); }
 }

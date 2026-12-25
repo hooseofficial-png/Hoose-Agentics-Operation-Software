@@ -1,6 +1,7 @@
 import { redirect, notFound } from 'next/navigation';
 import { currentUser } from '@/lib/auth';
 import { one } from '@/lib/db';
+import { door } from '@/lib/door';
 import { invited } from '@/lib/invited';
 import { Proto } from '../x/Proto';
 import { PATHS, oldPath, pageOf } from '@/lib/pages';
@@ -16,7 +17,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // เจ้าของสั่งปิด Sandbox (23 ธ.ค.) จนกว่าจะสั่งเปิด · โค้ดและข้อมูลยังอยู่ ลบบรรทัดนี้เพื่อเปิดใหม่ (และคืนเมนูใน Top.dc.html)
   if (name === 'Sandbox') redirect(PATHS.Library);
   if (!PAGES.has(name)) notFound();
-  const u = await currentUser(); if (!u) redirect('/login');
+  const u = await currentUser(); if (!u) redirect(await door());
   await invited();
   // บัญชีใหม่: สร้าง Workspace หรือเข้าร่วมด้วย Party Code ก่อนเข้าแอป
   const has = await one("select 1 from eco_app_state where account_id = $1 and (jsonb_array_length(coalesce(data->'list', '[]')) > 0 or data->>'cur' like 'p\\_%')", [u.id]);
