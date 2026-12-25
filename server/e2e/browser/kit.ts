@@ -47,7 +47,7 @@ export async function up() {
   app = spawn('node', ['node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], { env: { ...process.env, DATABASE_URL: url, TOKEN_KEY: 'e2e-only-key-not-used-anywhere-else', ANTHROPIC_API_KEY: 'e2e-not-a-key', ANTHROPIC_BASE_URL: 'http://127.0.0.1:' + AI, OWNER_EMAIL: '', RESEND_API_KEY: '' } });
   app.stdout!.on('data', (c) => log += c); app.stderr!.on('data', (c) => log += c);
   for (let i = 0; ; i++) { if ((await fetch(base + '/api/auth/options').catch(() => null))?.ok) break; if (i > 100) throw new Error('server ไม่ขึ้น\n' + log); await new Promise((r) => setTimeout(r, 200)); }
-  const pw = createRequire(import.meta.url)('playwright'); devices = pw.devices; browser = await pw.chromium.launch();
+  const pw = createRequire(import.meta.url)('playwright'); devices = pw.devices; browser = await pw.chromium.launch({ env: { ...process.env, LC_ALL: 'C.UTF-8' } });   // ไม่ใช่ UTF-8 แล้ว Chromium ทิ้งชื่อไฟล์ภาษาไทย
 }
 export async function down() { await browser?.close(); app?.kill(); claude.close(); claude.closeAllConnections(); await db.end(); }
 

@@ -93,6 +93,10 @@ test('เส้นทางหลัก: สมัคร ยืนยัน ส�
   const asset = (await db.query('select asset_id from eco_outcomes')).rows[0].asset_id as string;
   const list = await call(a.cookie, 'GET', '/api/outcomes?ws=' + a.ws + '&asset=' + asset); assert.equal(list.status, 200, list.text); assert.equal(list.body.rounds?.length ?? list.body.length, 1, list.text);
   const one = await call(a.cookie, 'GET', '/api/outcomes?ws=' + a.ws + '&asset=' + asset + '&round=1'); assert.equal(one.status, 200, one.text); assert.ok(one.text.includes('เนื้อหาผลงานจริง'));
+  // F-01: ส่งออกจาก server ที่ build แล้ว (ฟอนต์และ pdfkit ต้องติดไปด้วย)
+  const file = (q: string, cookie = a.cookie) => call(cookie, 'GET', '/api/outcomes/file?ws=' + a.ws + '&asset=' + asset + q);
+  const made = await file('&round=1&as=pdf'); assert.equal(made.status, 200, made.text.slice(0, 200)); assert.ok(made.text.startsWith('%PDF-')); const deck = await file('&round=1&as=pptx'); assert.equal(deck.status, 200); assert.ok(deck.text.startsWith('PK'));
+  assert.equal((await file('&round=1&as=docx')).status, 400); assert.equal((await file('&round=9&as=pdf')).status, 404); assert.equal((await file('&round=1&as=pdf', '')).status, 401);
   assert.equal(await credits(a), had); assert.equal(asked, calls); assert.equal(batches.size, jobs);
 });
 
@@ -118,7 +122,7 @@ test('บัญชีอื่นใช้รหัส Workspace ไฟล์ �
   stranger = await person('x'); await workspace(stranger, 'ของ X'); await plus(stranger);
   const asset = (await db.query("select asset_id from eco_outcomes where kind = 'template'")).rows[0].asset_id as string, w = a.ws, before = await credits(stranger), n = asked;
   const tries: [string, string, unknown?][] = [
-    ['GET', '/api/outcomes?ws=' + w + '&asset=' + asset], ['GET', '/api/outcomes?ws=' + w + '&asset=' + asset + '&round=1'], ['DELETE', '/api/outcomes?ws=' + w + '&asset=' + asset],
+    ['GET', '/api/outcomes?ws=' + w + '&asset=' + asset], ['GET', '/api/outcomes?ws=' + w + '&asset=' + asset + '&round=1'], ['GET', '/api/outcomes/file?ws=' + w + '&asset=' + asset + '&as=pdf&round=1'], ['GET', '/api/outcomes/file?ws=' + w + '&asset=' + asset + '&as=pptx'], ['DELETE', '/api/outcomes?ws=' + w + '&asset=' + asset],
     ['GET', '/api/office/status?ws=' + w + '&id=run-goal-room-1'], ['POST', '/api/office/cancel', { ws: w, requestId: 'run-goal-room-1' }],
     ['POST', '/api/office/brief', { ws: w, requestId: 'steal-room-1', objective: 'x', room, agents }],
     ['GET', '/api/files?ws=' + w], ['GET', '/api/files/' + file], ['DELETE', '/api/files/' + file],

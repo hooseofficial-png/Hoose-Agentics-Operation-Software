@@ -1,8 +1,8 @@
 /** @type {import('next').NextConfig} */
 export default {
   poweredByHeader: false,
-  serverExternalPackages: ['pg'],
-  outputFileTracingIncludes: { '/api/proto/[name]': ['./private/proto/*.json'] },
+  serverExternalPackages: ['pg', 'pdfkit'],
+  outputFileTracingIncludes: { '/api/proto/[name]': ['./private/proto/*.json'], '/api/outcomes/file': ['./server/fonts/*.ttf'] },
   // ลิงก์ชื่อเดิม (Quasar) ยังใช้ได้
   async redirects() { return [{ source: '/quasar', destination: '/ghola', permanent: false }]; },
   async rewrites() { return [{ source: '/quasar/:file', destination: '/ghola/:file' }, { source: '/api/quasar/:path*', destination: '/api/ghola/:path*' }]; },

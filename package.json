@@ -19,6 +19,7 @@
   "dependencies": {
     "@jitl/quickjs-singlefile-cjs-release-sync": "^0.32.0",
     "next": "^16.5.3",
+    "pdfkit": "^0.21.0",
     "pg": "^8.13.0",
     "quickjs-emscripten-core": "^0.32.0",
     "react": "^19.3.1",
