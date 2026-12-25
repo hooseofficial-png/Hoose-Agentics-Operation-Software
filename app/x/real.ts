@@ -169,6 +169,12 @@ export function installReal() {
       const { ok, b } = await api('/api/outcomes?ws=' + encodeURIComponent(store().cur()) + '&asset=' + encodeURIComponent(id) + (n ? '&round=' + n : '')); if (!ok) return { ok: false, say: why(b) };
       return n ? { ok: true, body: (b.body.sections ?? []).map((s: any) => ({ t: s.title, p: (s.points ?? []).join(' · '), who: s.who, ref: s.ref ? 'REF ' + s.ref : '' })) } : { ok: true, rounds: b.rounds };
     },
+    // ส่งออก PDF หรือ PowerPoint: บันทึกของล่าสุดขึ้น server ก่อน แล้วให้ server ทำไฟล์
+    async exportFile(id: string, as: 'pdf' | 'pptx', n?: number) {
+      const ws = store().cur(); if (!n && await w.__ecoFlush?.() === false) return { ok: false, say: 'ยังบันทึกฉบับล่าสุดไม่สำเร็จ ลองใหม่อีกครั้ง' };
+      let r: Response, file: Blob; try { r = await fetch('/api/outcomes/file?ws=' + encodeURIComponent(ws) + '&asset=' + encodeURIComponent(id) + '&as=' + as + (n ? '&round=' + n : ''), { cache: 'no-store' }); if (r.status === 401) location.href = '/login'; if (!r.ok) return { ok: false, say: why(await r.json().catch(() => ({}))) }; file = await r.blob(); } catch { return { ok: false, say: 'ต่ออินเทอร์เน็ตไม่ได้' }; }
+      const u = URL.createObjectURL(file), l = document.createElement('a'); l.href = u; l.download = decodeURIComponent(r.headers.get('content-disposition')?.match(/filename\*=UTF-8''(\S+)/)?.[1] ?? 'export.' + as); document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); return { ok: true };
+    },
     // เทรน: Claude อ่านข้อมูลหนึ่งชิ้น แล้วเก็บเฉพาะสิ่งที่ Agent ตัวนี้ควรจำ
     train(id: string, key: string) {
       const v = store().get(), f = v.data.find((x: any) => x.id === id); if (!f) return; const own = v.assets.find((a: any) => 'a:' + a.id === key), rq = rid(); going.add(rq);

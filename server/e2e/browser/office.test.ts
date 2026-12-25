@@ -1,6 +1,7 @@
 // ด่าน 2 ของ Roadmap บนหน้าจอจริง: สองเครื่อง, ปิดหน้ากลางงาน, ยกเลิก, ลองใหม่, ประชุม และจอสัมผัส · Claude เป็นตัวจำลอง
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { copyFileSync, readFileSync } from 'node:fs';
 import { up, down, ai, release, person, device, devices, credits, price, until, space, db, type Who } from './kit.ts';
 
 before(up); after(down); beforeEach(() => { ai.next = 'ok'; ai.hold = false; ai.ms = 0; ai.asked.length = 0; });
@@ -31,7 +32,13 @@ test('A-01: รีเฟรชตอนวางแผน และปิดห�
   await phase(d, 'run'); assert.deepEqual(ai.asked, ['brief', 'run']); assert.equal(await credits(a), all); await saved(d); calm(d); await d.ctx.close();
   release(); d = await device(a); await d.open('/office'); await phase(d, 'done');
   assert.deepEqual(ai.asked, ['brief', 'run']); assert.equal(await credits(a), all);
-  await d.open('/library'); await d.page.getByText('แผนเปิดตัว').first().waitFor(); assert.equal((await db.query('select count(*)::int n from eco_outcomes where workspace_id = (select workspace_id from eco_ai_calls where account_id = $1 limit 1)', [a.id])).rows[0].n, 1); calm(d); await d.ctx.close();
+  await d.open('/library'); await d.page.getByText('แผนเปิดตัว').first().waitFor(); assert.equal((await db.query('select count(*)::int n from eco_outcomes where workspace_id = (select workspace_id from eco_ai_calls where account_id = $1 limit 1)', [a.id])).rows[0].n, 1);
+  // F-01: ปุ่มส่งออกได้ไฟล์จริง ชื่อบอกรอบ · server ล่มเห็นเหตุผลและกดใหม่ได้
+  await d.page.getByRole('button', { name: /แผนเปิดตัว/ }).first().click(); const out = d.page.getByRole('group', { name: 'ส่งออก', exact: true });
+  for (const [name, ext, magic] of [['PDF', 'pdf', '%PDF'], ['PowerPoint', 'pptx', 'PK']]) { const [f] = await Promise.all([d.page.waitForEvent('download'), out.getByRole('button', { name }).click()]); assert.match(f.suggestedFilename(), new RegExp('รอบ 1\\.' + ext + '$')); const at = await f.path(); assert.ok(readFileSync(at).toString('latin1').startsWith(magic)); if (process.env.SHOTS) copyFileSync(at, process.env.SHOTS + '/library.' + ext); await out.getByRole('button', { name }).waitFor(); }
+  if (process.env.SHOTS) await d.page.screenshot({ path: process.env.SHOTS + '/library-export.png' });
+  await d.page.route('**/api/outcomes/file*', (x: any) => x.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"server","say":"ระบบขัดข้อง ลองใหม่อีกครั้ง"}' })); await out.getByRole('button', { name: 'PDF' }).click(); await d.page.getByRole('alert').filter({ hasText: 'ระบบขัดข้อง' }).waitFor(); assert.ok(await out.getByRole('button', { name: 'PDF' }).isEnabled()); await d.page.unroute('**/api/outcomes/file*');
+  assert.deepEqual(ai.asked, ['brief', 'run']); assert.equal(await credits(a), all); calm(d); await d.ctx.close();
 });
 
 test('A-01: ยกเลิกงานจากหน้าจอได้ credits คืน · ล้มเหลวเห็นเหตุผลและลองใหม่ได้', async () => {
