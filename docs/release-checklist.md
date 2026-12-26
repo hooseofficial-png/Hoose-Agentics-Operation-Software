@@ -7,12 +7,12 @@
 - [x] เจ้าของอนุมัติ "ถังขยะ" ใน Library (BUG-004)
 - [ ] Codex ตรวจสาขา
 - [x] push และ CI เขียว (PR #41)
-- [ ] ตัดสินใจเรื่อง PR #37 (PR #41 รวมแล้ว)
+- [x] ตัดสินใจเรื่อง PR #37 (รวมแล้ว)
 - [x] ตรวจบน Staging
 - [x] ทดสอบ AI จริงผ่าน API ของ Preview (โค้ดเดิม)
 - [x] วัดคุณภาพการแก้บน Haiku และเทียบสองระดับบน Preview
 - [x] ลองกดจากหน้าจอบน Preview: Chief 6 ตัว → Objective → สลับระดับ → อนุมัติ → ผลเข้า Library
 - [ ] ตรวจบน Production หลังล็อกอิน (ส่วนก่อนล็อกอินและ runtime errors ตรวจแล้ว · มีงาน Office จริงสำเร็จหลัง deploy)
 - [x] ลง migration `027` `028` `029` `030` บน staging และ production ก่อน deploy
-- [ ] ลง migration `026` บน production ก่อน deploy PR #37
+- [x] ลง migration `026` บน production ก่อน deploy PR #37
 - [x] ลง migration `031` บน production ก่อน deploy PR #43

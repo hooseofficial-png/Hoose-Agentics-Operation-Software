@@ -138,3 +138,12 @@ test('สองโดเมน: reset ร้านหนึ่งไม่ล้
     assert.equal((await listSubs(db, me, now)).total.USD, 20);
   }
 });
+
+test('ร้านเดิมย้ายโดเมน: reset โดเมนเก่าที่พ้นช่วงแล้วไม่ล้างคำสั่งไม่นับของ Webhook ที่เข้าร้านโดเมนใหม่', async () => {
+  const now = new Date('2026-12-20T05:00:00Z'), me = await person(), s = await hookFor(me), box = await boxFor(me);
+  await mailRow(box, me, 'acme.old', new Date('2026-03-01T05:00:00Z')); await mailRow(box, me, 'acme.new', now);
+  await takeBill(db, s, '{"app":"Acme","amount":10,"currency":"USD","monthly":true}', now);
+  await setRule(db, me, { key: 'acme@webhook', rule: 'no' }, now); assert.equal((await listSubs(db, me, now)).total.USD, 0);
+  await setRule(db, me, { key: 'acme@acme.old', rule: '' }, now); assert.equal((await listSubs(db, me, now)).total.USD, 0);
+  await setRule(db, me, { key: 'acme@acme.new', rule: '' }, now); assert.equal((await listSubs(db, me, now)).total.USD, 10);
+});

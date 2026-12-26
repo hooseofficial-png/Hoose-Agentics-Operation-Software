@@ -39,6 +39,12 @@ export async function session(cookie = COOKIE): Promise<Session | null> {
   return cookie === COOKIE ? { ...user, plan: effective(u), access } : { ...user, access };
 }
 
+// คำขอที่เปิดค้างนาน (สตรีมสด) ถามซ้ำได้ว่า session นี้ยังอยู่และยังเข้าเว็บได้ · อ่าน cookie ครั้งเดียวตอนเริ่ม
+export async function stillIn(userId: string, cookie = COOKIE): Promise<() => Promise<boolean>> {
+  const t = (await cookies()).get(cookie)?.value ?? '';
+  return async () => !!(await one('select 1 from eco_user_sessions where token_hash = $1 and user_id = $2 and expires_at > now()', [sha(t), userId])) && await accessFor(db, userId) === 'in';
+}
+
 // เพิ่งเข้าสู่ระบบ (รหัสผ่านหรือ Google) ภายใน 5 นาที · ใช้ยืนยันตัวตนก่อนรีเซ็ตรหัสยาม
 export async function isFresh() { const t = (await cookies()).get(COOKIE)?.value; if (!t) return false; return !!(await one("select 1 from eco_user_sessions where token_hash = $1 and created_at > now() - interval '5 minutes'", [sha(t)])); }
 
