@@ -2,13 +2,14 @@
 // เห็นเฉพาะเจ้าของ: เปิดหรือปิดรับสมัคร ดูคนที่เพิ่งสมัคร และชื่อกับอีเมลติดต่อในหน้าข้อตกลง
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from './fx';
+import { ownerCall } from './ownerkey';
 const F = "Inter,'Noto Sans Thai',system-ui,sans-serif", inp: React.CSSProperties = { display: 'block', width: '100%', minHeight: 40, marginTop: 4, padding: '0 12px', border: '1px solid #E1E1E6', borderRadius: 12, font: `16px ${F}`, boxSizing: 'border-box' }, btn: React.CSSProperties = { minHeight: 36, padding: '0 14px', borderRadius: 999, border: 0, background: '#18181B', color: '#fff', font: `500 13px ${F}`, cursor: 'pointer' };
 const PLAN: Record<string, string> = { free: 'เริ่มต้น', plus: 'Plus', ent: 'Enterprise', owner: 'Unlock Premium' };
 export function Signups() {
   const [d, setD] = useState<any>(null), [err, setErr] = useState(false), [cap, setCap] = useState(''), [name, setName] = useState(''), [contact, setContact] = useState(''), [busy, setBusy] = useState(false);
   const load = useCallback(async (fill = false) => { const r = await fetch('/api/admin/signup', { cache: 'no-store' }).catch(() => null); if (!r?.ok) { setErr(r?.status !== 403); return; } const j = await r.json(); setErr(false); setD(j); if (fill) { setCap(String(j.settings.signup_day_cap)); setName(j.settings.legal_name); setContact(j.settings.contact_email); } }, []);
   useEffect(() => { load(true); }, [load]);
-  const save = async (b: any, ok: string) => { setBusy(true); const r = await fetch('/api/admin/signup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }).catch(() => null), j = await r?.json().catch(() => ({})); setBusy(false); if (!r?.ok) { toast(j?.say ?? 'บันทึกไม่สำเร็จ', 'bad'); return; } toast(ok); load(); };
+  const save = async (b: any, ok: string) => { setBusy(true); const r = await ownerCall('/api/admin/signup', 'POST', b); setBusy(false); if (!r.ok) { toast(r.b.say ?? 'บันทึกไม่สำเร็จ', 'bad'); return; } toast(ok); load(); };
   if (err) return <section style={{ border: '1px solid #ECECF0', borderRadius: 20, background: '#fff', padding: 24 }}>โหลดข้อมูลการสมัครไม่ได้ <button style={btn} onClick={() => load(true)}>ลองใหม่</button></section>;
   if (!d) return null; const s = d.settings, dot = (on: boolean, t: string, off: string) => <span style={{ fontSize: 12, padding: '3px 10px', borderRadius: 999, background: on ? '#E9F7F0' : '#FFF4E0', color: on ? '#1B7F51' : '#8A5300', fontWeight: 500 }}>{on ? t : off}</span>;
   return <section aria-label="การสมัคร" style={{ border: '1px solid #ECECF0', borderRadius: 20, background: '#fff', boxShadow: '0 1px 2px rgba(16,16,24,.04)', padding: 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
