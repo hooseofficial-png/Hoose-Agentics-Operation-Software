@@ -1,7 +1,5 @@
 // หน้า GHOLA · Agentic Training Labs: เปิดได้เลยไม่มีหน้าเข้าสู่ระบบคั่น · ข้อมูลของบัญชีมาจาก /api/ghola ซึ่งตรวจสิทธิ์ทุกครั้ง
-import { gholaOpen, gholaUser } from '@/lib/ghola';
-import { currentUser } from '@/lib/auth';
-import { door, PRIVATE } from '@/lib/door';
+import { gholaOpen } from '@/lib/ghola';
 export const dynamic = 'force-dynamic';
 const HTML = `<!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GHOLA · Agentic Training Labs</title>
@@ -21,9 +19,7 @@ const HTML = `<!DOCTYPE html>
 <noscript>ต้องเปิด JavaScript เพื่อใช้ GHOLA</noscript>
 <script type="module" src="/ghola/app.js"></script>
 </body></html>`;
-export async function GET(req: Request) {
-  // ทั้งโดเมนปิดอยู่: หน้านี้เปิดได้เฉพาะคนที่เข้าสู่ระบบและได้รับเชิญ
-  if (await door() === PRIVATE && !(await gholaUser()) && !(await currentUser())) return Response.redirect(new URL(PRIVATE, req.url), 307);
+export async function GET() {
   await gholaOpen();
   return new Response(HTML, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }

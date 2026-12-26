@@ -19,6 +19,12 @@ const join = (email: string) => call('', 'POST', '/api/auth/signup', { email, pa
 const enter = (email: string) => call('', 'POST', '/api/auth/login', { email, password: PASS });
 const prove = async (email: string) => verified(db, (await db.query('select id from eco_users where email = $1', [email])).rows[0].id);
 
+// session ของ GHOLA ใช้กับ QUARK ไม่ได้ แม้ย้าย token ไปใส่ใน cookie ของ QUARK
+const outside = async (lab: string) => {
+  const t = lab.match(/ghola_s=([^;]+)/)?.[1]; assert.ok(t, 'ไม่ได้ session ของ GHOLA'); assert.doesNotMatch(lab, /eco_s=/);
+  for (const c of [lab, 'eco_s=' + t]) { for (const p of ['/api/state', '/api/files?ws=home', '/api/live?ws=home', '/api/admin/access', '/api/subs']) assert.equal((await call(c, 'GET', p)).status, 401, p); assert.equal((await call(c, 'POST', '/api/ai', {})).status, 401); assert.equal((await call(c, 'POST', '/api/start', { name: 'x', kind: 'ทีม' })).status, 401); assert.equal((await call(c, 'GET', '/overview')).to, '/private'); }
+};
+
 before(async () => {
   await db.query('drop schema public cascade; create schema public');
   execFileSync('node', ['server/scripts/migrate.ts'], { env: { ...process.env, DATABASE_URL: url }, stdio: 'pipe' });
@@ -29,7 +35,7 @@ before(async () => {
 after(async () => { app?.kill(); await db.end(); });
 
 test('คนนอก: เห็นหน้าเฉพาะทีมงานภายใน สมัครไม่ได้ · หน้าเดิมที่ต้องเปิดได้ยังเปิดได้', async () => {
-  for (const p of ['/overview', '/office', '/connect', '/ghola']) { const r = await call('', 'GET', p); assert.equal(r.status, 307, p); assert.equal(r.to, '/private', p); }
+  for (const p of ['/overview', '/office', '/connect']) { const r = await call('', 'GET', p); assert.equal(r.status, 307, p); assert.equal(r.to, '/private', p); }
   const page = await call('', 'GET', '/private'); assert.equal(page.status, 200); assert.match(page.text, /ขออภัย ตอนนี้เปิดเฉพาะทีมงานภายใน/); assert.match(page.text, /noindex/);
   assert.match((await call('', 'GET', '/private?no=1')).text, /อีเมลนี้ยังไม่ได้รับเชิญ/);
   const r = await join('stranger@access.e2e.example'); assert.equal(r.status, 403); assert.equal(r.body.error, 'private'); assert.equal(r.cookie, '');
@@ -48,7 +54,16 @@ test('เจ้าของเชิญ → ทีมงานสมัคร �
   assert.equal((await call(b.cookie, 'DELETE', '/api/admin/access', { email: TEAM })).status, 200); assert.equal((await call(b.cookie, 'DELETE', '/api/admin/access', { email: TEAM })).status, 404);
   assert.equal((await call(t.cookie, 'GET', '/api/state')).status, 401); assert.equal((await call(t.cookie, 'GET', '/overview')).to, '/private');
   const again = await enter(TEAM); assert.equal(again.status, 403); assert.equal(again.body.error, 'private'); assert.equal(again.cookie, '');
-  const lab = await call('', 'POST', '/api/ghola/auth', { do: 'in', email: TEAM, password: PASS }); assert.equal(lab.status, 403, 'เข้าทางแอปอื่นในโดเมนก็ไม่ได้');
+  const lab = await call('', 'POST', '/api/ghola/auth', { do: 'in', email: TEAM, password: PASS }); assert.equal(lab.status, 200, 'GHOLA ไม่ใช้รายชื่อเชิญ'); await outside(lab.cookie);
+});
+
+test('GHOLA เปิดแยก: คนนอกเปิดหน้า สมัคร และเข้าใหม่ได้ แต่บัญชีนั้นเข้า QUARK ไม่ได้ทุกทาง', async () => {
+  const e = 'lab@access.e2e.example', page = await call('', 'GET', '/ghola'); assert.equal(page.status, 200); assert.match(page.text, /Agentic Training Labs/); assert.equal((await call('', 'GET', '/api/ghola/boot')).status, 401);
+  const up = await call('', 'POST', '/api/ghola/auth', { do: 'up', email: e, password: PASS }); assert.equal(up.status, 201, up.text); assert.equal((await call(up.cookie, 'GET', '/api/ghola/boot')).status, 200); await outside(up.cookie);
+  await prove(e); await outside(up.cookie); const q = await enter(e); assert.equal(q.status, 403); assert.equal(q.cookie, '');
+  const back = await call('', 'POST', '/api/ghola/auth', { do: 'in', email: e, password: PASS }); assert.equal(back.status, 200); assert.equal((await call(back.cookie, 'GET', '/api/ghola/boot')).body.me.ai, false, 'คนนอกยังใช้ AI ไม่ได้');
+  assert.equal((await join('stranger@access.e2e.example')).status, 403, 'สมัครทาง QUARK ยังปิด');
+  await db.query('update eco_auth_settings set signup_open = false'); assert.equal((await call('', 'POST', '/api/ghola/auth', { do: 'up', email: 'late@access.e2e.example', password: PASS })).status, 403, 'ปิดรับสมัครแล้วปิดทั้งสองแอป'); await db.query('update eco_auth_settings set signup_open = true');
 });
 
 test('เปิดเว็บกลับ: ทุกอย่างเหมือนเดิม และข้อมูลบัญชีเดิมอยู่ครบ', async () => {

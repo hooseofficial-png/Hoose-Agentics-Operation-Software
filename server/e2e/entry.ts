@@ -17,7 +17,7 @@ const call = async (cookie: string, method: string, path: string, body?: unknown
   return { status: r.status, body: json, text, to: (r.headers.get('location') ?? '').replace(base, ''), cookie: r.headers.getSetCookie().filter((c) => !/=;/.test(c)).map((c) => c.split(';')[0]).join('; ') };
 };
 // กดปุ่ม Google จริง: ขอ state จาก server → กลับมาที่ callback พร้อม cookie ชุดเดิม
-const google = async (email: string, proven = true) => { const go = await call('', 'GET', '/api/auth/google'), state = new URL(go.to).searchParams.get('state')!; return call(go.cookie, 'GET', '/api/auth/google/callback?state=' + state + '&code=' + encodeURIComponent(email + '|' + (proven ? 'yes' : 'no'))); };
+const google = async (email: string, proven = true, next = '') => { const go = await call('', 'GET', '/api/auth/google' + next), state = new URL(go.to).searchParams.get('state')!; return call(go.cookie, 'GET', '/api/auth/google/callback?state=' + state + '&code=' + encodeURIComponent(email + '|' + (proven ? 'yes' : 'no'))); };
 const link = (to: string, page: string) => { const m = box.filter((x) => x.to === to && x.text.includes('/' + page + '#')).pop(); assert.ok(m, 'ไม่มีอีเมลถึง ' + to); return m.text.match(/#([\w-]{43})/)![1]; };
 const count = async (email: string) => (await db.query('select count(*)::int n from eco_users where email = $1', [email])).rows[0].n;
 let boss = '';
@@ -25,7 +25,7 @@ let boss = '';
 before(async () => {
   await db.query('drop schema public cascade; create schema public'); await new Promise<void>((f) => resend.listen(MAIL, '127.0.0.1', f));
   execFileSync('node', ['server/scripts/migrate.ts'], { env: { ...process.env, DATABASE_URL: url }, stdio: 'pipe' });
-  app = spawn('node', ['--import', './server/e2e/fake/google.mjs', 'node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], { env: { ...process.env, DATABASE_URL: url, TOKEN_KEY: 'e2e-only-key-not-used-anywhere-else', OWNER_EMAIL: BOSS, APP_URL: base, RESEND_API_KEY: 'e2e', MAIL_FROM: 'QUARK <no@e2e.example>', RESEND_BASE_URL: 'http://127.0.0.1:' + MAIL, OAUTH_GOOGLE_ID: 'e2e-id', OAUTH_GOOGLE_SECRET: 'e2e-secret' } });
+  app = spawn('node', ['--import', './server/e2e/fake/google.mjs', 'node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], { env: { ...process.env, DATABASE_URL: url, TOKEN_KEY: 'e2e-only-key-not-used-anywhere-else', OWNER_EMAIL: BOSS, APP_URL: base, RESEND_API_KEY: 'e2e', MAIL_FROM: 'QUARK <no@e2e.example>', RESEND_BASE_URL: 'http://127.0.0.1:' + MAIL, OAUTH_GOOGLE_ID: 'e2e-id', OAUTH_GOOGLE_SECRET: 'e2e-secret', OAUTH_GHOLA_ID: 'e2e-lab', OAUTH_GHOLA_SECRET: 'e2e-secret' } });
   app.stdout!.on('data', (c) => log += c); app.stderr!.on('data', (c) => log += c);
   for (let i = 0; ; i++) { if ((await fetch(base + '/api/auth/options').catch(() => null))?.ok) break; if (i > 100) throw new Error('server ไม่ขึ้น\n' + log); await new Promise((r) => setTimeout(r, 200)); }
 });
@@ -35,6 +35,8 @@ test('Google: เจ้าของได้สิทธิ์ครบ · ค�
   const b = await google(BOSS); assert.equal(b.to, '/start', log); boss = b.cookie;
   assert.equal((await call(boss, 'GET', '/api/state')).body.plan, 'owner'); assert.equal((await call(boss, 'GET', '/api/admin/ai')).status, 200); assert.equal((await call(boss, 'GET', '/api/admin/access')).status, 200);
   const no = await google(at('stranger')); assert.match(no.to, /^\/private/); assert.equal(no.cookie, ''); assert.equal(await count(at('stranger')), 0);
+  // GHOLA เปิดแยก: คนนอกเข้าด้วย Google ได้เฉพาะ GHOLA แล้วกลับมาเข้า QUARK ก็ยังไม่ได้
+  const lab = await google(at('lab'), true, '?next=ghola'); assert.equal(lab.to, '/ghola', log); assert.match(lab.cookie, /ghola_s=/); assert.doesNotMatch(lab.cookie, /eco_s=/); assert.equal((await call(lab.cookie, 'GET', '/api/ghola/boot')).status, 200); assert.equal((await call(lab.cookie, 'GET', '/api/state')).status, 401); assert.match((await google(at('lab'))).to, /^\/private/);
   assert.equal((await call(boss, 'POST', '/api/admin/access', { emails: [at('guest'), at('mail'), at('open')] })).status, 201);
   assert.match((await google(at('guest'), false)).to, /google_email/, 'Google ยังไม่ยืนยันอีเมล = ไม่ให้เข้า');
   const g = await google(at('guest')); assert.equal(g.to, '/start'); assert.equal((await call(g.cookie, 'GET', '/api/state')).status, 200); assert.equal((await call(g.cookie, 'GET', '/api/state')).body.plan, 'free'); assert.equal((await call(g.cookie, 'GET', '/api/admin/ai')).status, 403);

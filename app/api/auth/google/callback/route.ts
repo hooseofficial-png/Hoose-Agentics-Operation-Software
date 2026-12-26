@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     if (!t.access_token) return back(req, 'google_token');
     const me = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { authorization: 'Bearer ' + t.access_token }, signal: AbortSignal.timeout(10000) }).then((r) => r.json());
     if (!me.email || me.email_verified !== true) return back(req, 'google_email');
-    const u = await googleUser(db, { email: String(me.email), name: String(me.name ?? me.email.split('@')[0]).slice(0, 60) }, process.env.OWNER_EMAIL);
+    const u = await googleUser(db, { email: String(me.email), name: String(me.name ?? me.email.split('@')[0]).slice(0, 60) }, process.env.OWNER_EMAIL, lab);
     if (lab) { const { gholaIn } = await import('@/lib/ghola'); await gholaIn(u.id); return NextResponse.redirect(new URL('/ghola', req.url)); }
     await startSession(u.id);
     const has = await one('select 1 from eco_app_state where account_id = $1', [u.id]);
