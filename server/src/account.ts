@@ -37,7 +37,7 @@ export async function overview(db: Q) {
 
 // ---- สมัคร ----
 // บัญชี + ผู้ใช้ + Workspace แรก ในครั้งเดียว · credits ฟรีและสิทธิ์เจ้าของให้หลังยืนยันอีเมลเท่านั้น
-type New = { email: string; name: string; pw: string; terms?: string; owner?: string };
+type New = { email: string; name: string; pw: string; terms?: string; owner?: string; lab?: boolean }; // lab = สมัครจาก GHOLA ซึ่งไม่ใช้รายชื่อเชิญของ QUARK
 export async function createUser(pool: Pool, n: New) {
   const id = randomUUID(), email = n.email.toLowerCase(), hash = await hashPass(n.pw), c = await pool.connect();
   try {
@@ -45,7 +45,7 @@ export async function createUser(pool: Pool, n: New) {
     if ((await c.query('select 1 from eco_users where lower(email) = $1', [email])).rowCount) throw new Err(409, 'exists', 'อีเมลนี้สมัครแล้ว ลองเข้าสู่ระบบ');
     if (!listed(email, n.owner ?? '')) {
       const s = await settings(c);
-      if (s.private_mode && !(await c.query('select 1 from eco_access_invites where email = $1', [email])).rowCount) throw new Err(403, 'private', 'ขออภัย อีเมลนี้ยังไม่ได้รับเชิญ ตอนนี้เปิดเฉพาะทีมงานภายใน');
+      if (s.private_mode && !n.lab && !(await c.query('select 1 from eco_access_invites where email = $1', [email])).rowCount) throw new Err(403, 'private', 'ขออภัย อีเมลนี้ยังไม่ได้รับเชิญ ตอนนี้เปิดเฉพาะทีมงานภายใน');
       if (!s.signup_open) throw new Err(403, 'closed', 'ตอนนี้ปิดรับสมัครชั่วคราว');
       if ((await c.query(`select count(*)::int as n from eco_users where created_at >= ${TODAY}`)).rows[0].n >= s.signup_day_cap) throw new Err(429, 'day_cap', 'วันนี้มีคนสมัครเต็มแล้ว ลองใหม่พรุ่งนี้');
     }
@@ -72,9 +72,9 @@ export async function verified(pool: Pool, id: string): Promise<{ credits: numbe
 
 // ---- เข้าสู่ระบบด้วย Google ----
 // อีเมลมาจาก Google ที่ยืนยันแล้ว · ถ้าบัญชีเดิมไม่เคยยืนยัน คนตั้งรหัสอาจไม่ใช่เจ้าของอีเมล จึงยกเลิกรหัสและ session เก่าก่อนให้เข้า
-export async function googleUser(pool: Pool, g: { email: string; name: string }, owner?: string): Promise<{ id: string; fresh: boolean; reclaimed: boolean }> {
+export async function googleUser(pool: Pool, g: { email: string; name: string }, owner?: string, lab = false): Promise<{ id: string; fresh: boolean; reclaimed: boolean }> {
   let u = (await pool.query('select id, verified_at from eco_users where lower(email) = lower($1)', [g.email])).rows[0], fresh = false, reclaimed = false;
-  if (!u) { u = { id: await createUser(pool, { ...g, pw: randomBytes(32).toString('base64url'), terms: TERMS, owner }), verified_at: null }; fresh = true; }
+  if (!u) { u = { id: await createUser(pool, { ...g, pw: randomBytes(32).toString('base64url'), terms: TERMS, owner, lab }), verified_at: null }; fresh = true; }
   else if (!u.verified_at) { await dropPass(pool, u.id, randomBytes(32).toString('base64url')); reclaimed = true; }
   if (!u.verified_at) await verified(pool, u.id);
   return { id: u.id, fresh, reclaimed };

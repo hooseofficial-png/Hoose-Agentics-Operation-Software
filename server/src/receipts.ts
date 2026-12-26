@@ -191,9 +191,9 @@ export async function setRule(db: Db, uid: string, b: any, now = new Date()) {
   if (!['month', 'once', 'no', ''].includes(rule)) throw new Err(400, 'bad', 'เลือกว่าจะนับเจ้านี้อย่างไร');
   if (!key || !(await db.query('select 1 from eco_receipts where account_id = $1 and vendor_key = $2 limit 1', [uid, key])).rowCount) throw new Err(404, 'none', 'ไม่พบใบเสร็จของเจ้านี้');
   // กฎที่ตั้งไว้ตอนยังมีแต่ Webhook ถูกแทนด้วยคำสั่งล่าสุดนี้
-  // ล้างเฉพาะเมื่อ Webhook รวมเข้าร้านนี้จริง (เงื่อนไขเดียวกับตอนรวมยอด: ชื่อนี้มีโดเมนเมลเดียว)
+  // ล้างเฉพาะเมื่อ Webhook รวมเข้าร้านนี้จริง (เงื่อนไขเดียวกับตอนรวมยอด: ชื่อนี้มีโดเมนเมลเดียว และเป็นโดเมนที่กำลังสั่ง)
   const [name, domain] = key.split('@');
-  if (domain && domain !== 'webhook') await db.query(`delete from eco_receipt_rules where account_id = $1 and vendor_key = $2 and (select count(distinct vendor_key) from eco_receipts where account_id = $1 and v = 2 and paid_at >= $3 and skip <> 'sender' and split_part(vendor_key, '@', 1) = $4 and split_part(vendor_key, '@', 2) <> 'webhook') = 1`, [uid, name + '@webhook', monthStart(now, BACK), name]);
+  if (domain && domain !== 'webhook') await db.query(`delete from eco_receipt_rules where account_id = $1 and vendor_key = $2 and (select count(distinct vendor_key) = 1 and bool_and(vendor_key = $5) from eco_receipts where account_id = $1 and v = 2 and paid_at >= $3 and skip <> 'sender' and split_part(vendor_key, '@', 1) = $4 and split_part(vendor_key, '@', 2) <> 'webhook')`, [uid, name + '@webhook', monthStart(now, BACK), name, key]);
   if (rule) await db.query('insert into eco_receipt_rules (account_id, vendor_key, rule) values ($1,$2,$3) on conflict (account_id, vendor_key) do update set rule = excluded.rule, at = now()', [uid, key, rule]);
   else await db.query('delete from eco_receipt_rules where account_id = $1 and vendor_key = $2', [uid, key]);
 }

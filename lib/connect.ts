@@ -5,20 +5,31 @@ import { PROV, tokenCall, allowed, revoke } from './oauth';
 import { planOf } from '@/server/src/owner';
 import { scan } from '@/server/src/receipts';
 import { refresh, session, tools, revoke as revokeMcp, type Client, type Link, type Tokens } from './mcp';
-export async function saveTokens(sourceId: string, j: any) {
+export async function saveTokens(sourceId: string, j: any, q: Pick<typeof db, 'query'> = db) {
   const exp = j.expires_in ? new Date(Date.now() + (Number(j.expires_in) - 60) * 1000) : null, extra: Record<string, any> = {};
   for (const k of ['team_id', 'workspace_name', 'workspace_id', 'user_id', 'bot_id']) if (j[k]) extra[k] = String(j[k]).slice(0, 120);
-  await db.query(`insert into eco_oauth_tokens (source_id, access_enc, refresh_enc, expires_at, extra) values ($1,$2,$3,$4,$5)
+  await q.query(`insert into eco_oauth_tokens (source_id, access_enc, refresh_enc, expires_at, extra) values ($1,$2,$3,$4,$5)
     on conflict (source_id) do update set access_enc = excluded.access_enc, refresh_enc = coalesce(excluded.refresh_enc, eco_oauth_tokens.refresh_enc), expires_at = excluded.expires_at, extra = eco_oauth_tokens.extra || excluded.extra`,
     [sourceId, seal(j.access_token), j.refresh_token ? seal(j.refresh_token) : null, exp, extra]);
 }
+// ต่ออายุ token ครั้งเดียวแม้มีหลายคำขอพร้อมกัน (หน้าภาพรวมหลายแท็บ, ผู้ช่วยกลาง, ปุ่มอัปเดต)
+// ผู้ให้บริการหลายเจ้าให้ใช้ refresh token ได้ครั้งเดียว ใช้ซ้ำแล้วถอนสิทธิ์ทั้งหมด · เครื่องเดียวกันรอคำขอแรก ต่างเครื่องรอที่แถวในฐาน
+const past = (t: any) => !!t?.expires_at && new Date(t.expires_at) < new Date(), renewing = new Map<string, Promise<string>>();
+function renew(id: string, ask: (refresh: string) => Promise<any>, gone: string): Promise<string> {
+  const had = renewing.get(id); if (had) return had;
+  const run = async () => {
+    const c = await db.connect();
+    try {
+      await c.query('begin'); const t = (await c.query('select * from eco_oauth_tokens where source_id = $1 for update', [id])).rows[0]; if (!t || (past(t) && !t.refresh_enc)) throw new Error(gone);
+      let access: string; if (past(t)) { const j = await ask(open(t.refresh_enc)); await saveTokens(id, j, c); access = j.access_token; } else access = open(t.access_enc); // เครื่องอื่นต่อให้แล้ว
+      await c.query('commit'); return access;
+    } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); }
+  };
+  const p = run().finally(() => renewing.delete(id)); renewing.set(id, p); return p;
+}
 async function token(s: { id: string; app: string }) {
   const t = await one('select * from eco_oauth_tokens where source_id = $1', [s.id]); if (!t) throw new Error('ไม่พบการอนุญาต กด Authorize ใหม่');
-  if (t.expires_at && new Date(t.expires_at) < new Date()) {
-    if (!t.refresh_enc) throw new Error('การอนุญาตหมดอายุ กด Authorize ใหม่');
-    const j = await tokenCall(s.app, { grant_type: 'refresh_token', refresh_token: open(t.refresh_enc) }); await saveTokens(s.id, j);
-    return { access: j.access_token as string, extra: t.extra ?? {} };
-  }
+  if (past(t)) return { access: await renew(s.id, (r) => tokenCall(s.app, { grant_type: 'refresh_token', refresh_token: r }), 'การอนุญาตหมดอายุ กด Authorize ใหม่'), extra: t.extra ?? {} };
   return { access: open(t.access_enc), extra: t.extra ?? {} };
 }
 // Connector แบบ MCP: token และข้อมูลลงทะเบียนอยู่ใน extra.mcp (เข้ารหัส)
@@ -27,12 +38,8 @@ export async function saveMcp(sourceId: string, client: Client, j: Tokens) {
   await db.query('update eco_oauth_tokens set extra = extra || $2 where source_id = $1', [sourceId, { mcp: seal(JSON.stringify(client)) }]);
 }
 async function mcpAccess(s: { id: string }, t: any) {
-  const c: Client = JSON.parse(open(t.extra.mcp)); let access = open(t.access_enc);
-  if (t.expires_at && new Date(t.expires_at) < new Date()) {
-    if (!t.refresh_enc) throw new Error('การอนุญาตหมดอายุ กดเชื่อมใหม่');
-    const j = await refresh(c, open(t.refresh_enc)); await saveTokens(s.id, j); access = j.access_token;
-  }
-  return { url: c.url, access };
+  const c: Client = JSON.parse(open(t.extra.mcp));
+  return { url: c.url, access: past(t) ? await renew(s.id, (r) => refresh(c, r), 'การอนุญาตหมดอายุ กดเชื่อมใหม่') : open(t.access_enc) };
 }
 // เจ้าชมพูเรียกเครื่องมือของแอปที่เชื่อมไว้ · ผู้เรียกต้องตรวจแล้วว่าการเชื่อมนี้เป็นของบัญชีนั้น
 export async function link(sourceId: string): Promise<Link> {

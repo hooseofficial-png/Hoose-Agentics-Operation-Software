@@ -283,4 +283,6 @@ migration: รัน `server/sql/001` `003` `004` `005` `006` `007` `008` `009` 
 - `startSession()` ไม่ให้ session คนที่ไม่ได้รับเชิญ · `createUser()` ไม่รับสมัคร · `session()` คือค่าดิบ ใช้ได้เฉพาะ `/private` กับการส่งลิงก์ยืนยัน ห้ามใช้ตรวจสิทธิ์ที่อื่น
 - หน้า `/private` (`app/private`) ใช้แทนหน้าแรกตอนปิด · ส่งคนที่ยังไม่มีสิทธิ์ไปด้วย `door()` · `/login` เดิมอยู่ครบ
 - เจ้าของจัดการที่ Connect › ใครเข้าเว็บได้ (`/api/admin/access`) · Webhook, Agent API ด้วย key, `/terms` และ `/privacy` ยังเปิดตามปกติ
+- คำขอที่เปิดค้างนาน (เช่น `/api/live`) ต้องตรวจสิทธิ์ซ้ำด้วย `stillIn()` ทุกรอบ · ต่ออายุ token ของแอปที่เชื่อมผ่าน `renew()` ใน `lib/connect.ts` เท่านั้น ห้ามเรียก refresh ตรง
+- **รายชื่อเชิญใช้กับ QUARK เท่านั้น** GHOLA เปิดแยก (เจ้าของสั่ง 26 ธ.ค.) · `invitedOnly(cookie)` ใน `lib/auth.ts` ตัดสินจากชื่อ cookie ที่อ่าน · หน้าและ API ของ QUARK ห้ามอ่าน `ghola_s`
 - เทสต์ที่สมัครผ่าน API ต้องตั้ง `private_mode = false` หลังลง migration
