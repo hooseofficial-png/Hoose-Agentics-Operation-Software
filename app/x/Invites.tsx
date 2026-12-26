@@ -2,6 +2,7 @@
 // เห็นเฉพาะเจ้าของ: ปิดเว็บให้เฉพาะคนที่ได้รับเชิญ และรายชื่ออีเมลที่เข้าได้
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from './fx';
+import { ownerCall } from './ownerkey';
 
 type Data = { closed: boolean; invites: { email: string; joined: boolean; verified: boolean }[]; waiting: { email: string }[] };
 const F = "Inter,'Noto Sans Thai',system-ui,sans-serif", LINE = '1px solid #E1E1E6';
@@ -13,8 +14,7 @@ const list: React.CSSProperties = { listStyle: 'none', margin: '6px 0 0', paddin
 export function Invites() {
   const [d, setD] = useState<Data | null>(null), [err, setErr] = useState(false), [text, setText] = useState(''), [busy, setBusy] = useState(false);
   const call = useCallback(async (method: string, b?: unknown) => {
-    const r = await fetch('/api/admin/access', { method, cache: 'no-store', ...(b ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) } : {}) }).catch(() => null);
-    return { ok: !!r?.ok, status: r?.status, j: await r?.json().catch(() => null) };
+    const r = await ownerCall('/api/admin/access', method, b); return { ok: r.ok, status: r.status, j: r.b };
   }, []);
   const load = useCallback(async () => { const r = await call('GET'); setErr(!r.ok && r.status !== 403); if (r.ok) setD(r.j); }, [call]);
   useEffect(() => { load(); }, [load]);

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { celebrate, toast } from './fx';
 import { Signups } from './Signups';
 import { Invites } from './Invites';
+import { OwnerKeys } from './OwnerKeys';
+import { ownerCall } from './ownerkey';
 const B = (id: string) => '/_blob/' + id + '.png';
 type App = { id: string; name: string; sub: string; how: 'mcp' | 'oauth' | 'key' | 'webhook' | 'claude'; logo?: string; hook?: boolean };
 const GROUPS: [string, App[]][] = [
@@ -54,7 +56,7 @@ export function Connect() {
   const again = async (s: any) => { setBusy(s.id); const { ok, b } = await post('/api/sources/' + s.id); setBusy(''); if (!ok) return toast(b.say ?? b.error ?? 'อ่านไม่ได้', 'bad'); await load(ws); toast('อัปเดต ' + s.name + ' แล้ว'); };
   const access = async (s: any, v: string) => { setBusy(s.id); const { ok, b } = await post('/api/sources/' + s.id, { access: v }, 'PATCH'); setBusy(''); if (!ok) return toast(b.say ?? 'เปลี่ยนสิทธิ์ไม่สำเร็จ', 'bad'); setList((l) => l && l.map((x) => x.id === s.id ? { ...x, access: v } : x)); };
   const drop = async (s: any) => { if (!confirm('ยกเลิกการเชื่อม ' + s.name + '? ข้อมูลที่รับมาจะหายด้วย')) return; const { ok, b } = await post('/api/sources/' + s.id, undefined, 'DELETE'); await load(ws); if (!ok) return toast(b.say ?? 'ยกเลิกการเชื่อมไม่สำเร็จ ลองใหม่อีกครั้ง', 'bad'); if (b.revoked === false) toast('ลบแล้ว แต่ถอนสิทธิ์ที่ ' + s.name + ' ให้ไม่ได้ · เข้าไปถอนในหน้าตั้งค่าบัญชีของแอปนั้น', 'bad'); };
-  const aiToggle = async (on: boolean) => { await post('/api/admin/ai', { enabled: on }); const r = await fetch('/api/admin/ai', { cache: 'no-store' }); setAi(await r.json()); if (on) { celebrate(); toast('เปิด AI แล้ว Agents ใช้ Claude จริง'); } };
+  const aiToggle = async (on: boolean) => { const w = await ownerCall('/api/admin/ai', 'POST', { enabled: on }); if (!w.ok) return toast(w.b.say ?? 'เปลี่ยนไม่สำเร็จ ลองใหม่อีกครั้ง', 'bad'); const r = await fetch('/api/admin/ai', { cache: 'no-store' }); setAi(await r.json()); if (on) { celebrate(); toast('เปิด AI แล้ว Agents ใช้ Claude จริง'); } };
   const of = (id: string) => (list ?? []).filter((s) => s.app === id);
   const claudeOk = ai?.health?.key && ai?.settings?.enabled, n = (list ?? []).length + (claudeOk ? 1 : 0);
   const base = location.origin;
@@ -83,7 +85,7 @@ export function Connect() {
             {a.how === 'key' && <span style={{ fontSize: 12, color: '#6F727A' }}>ต้องใช้ API key · ยังไม่เปิดให้เชื่อม</span>}
           </div>); })}
       </div></section>)}
-    {ai && !ai.notOwner && <><Invites /><Signups /></>}
+    {ai && !ai.notOwner && <><OwnerKeys /><Invites /><Signups /></>}
     {oa && Object.entries(oa.apps ?? {}).some(([k, x]: [string, any]) => x.callback && !x.ready && !MCP_IDS.has(k)) && <Setup apps={oa.apps} />}
   </main>);
 }
