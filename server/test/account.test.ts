@@ -11,6 +11,7 @@ import { problems } from '../src/problems.ts';
 // Postgres จริง (ฐานแยกของไฟล์นี้) · อีเมลส่งเข้า server จำลองในเครื่องเท่านั้น
 process.env.TOKEN_KEY = 'test-only-key-'.repeat(4);
 import { planOf } from '../src/owner.ts';
+import { access, accessOf, accessFor, invite, uninvite, setClosed } from '../src/access.ts';
 const base = process.env.TEST_DATABASE_URL ?? '', name = 'account_test_' + process.pid, OWNER = 'boss@hoose.test'; let root: pg.Pool, db: pg.Pool, box: Server, got: any[] = [], reply = 200, env: any;
 const sql = (f: string) => db.query(readFileSync(new URL(`../sql/${f}.sql`, import.meta.url), 'utf8'));
 const mk = (email = randomUUID() + '@t.co', x: any = {}) => createUser(db, { email, name: 'ทดสอบ', pw: 'password-1', owner: OWNER, ...x });
@@ -25,7 +26,7 @@ before(async () => {
   for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard']) await sql(f);
   // บัญชีที่มีอยู่ก่อนอัปเดต: ได้ 100 credits ไปแล้ว
   oldId = randomUUID(); await db.query("insert into eco_accounts (id, plan, credits_left) values ($1,'free',40)", [oldId]); await db.query("insert into eco_users (id, email, name, pass_hash) values ($1,'old.user@gmail.com','เดิม','x')", [oldId]);
-  await sql('011_auth'); await sql('011_auth'); await sql('014_workspace_map'); await sql('021_members');
+  await sql('011_auth'); await sql('011_auth'); await sql('014_workspace_map'); await sql('021_members'); await sql('033_private_access'); assert.equal((await settings(db)).private_mode, true, 'เริ่มที่ปิด'); await db.query('update eco_auth_settings set private_mode = false'); await sql('033_private_access'); assert.equal((await settings(db)).private_mode, false, 'รันซ้ำไม่ทับค่าที่ตั้ง');
   box = createServer((q, r) => { let t = ''; q.on('data', (d) => (t += d)).on('end', () => { got.push({ url: q.url, auth: q.headers.authorization, b: JSON.parse(t) }); r.writeHead(reply, { 'content-type': 'application/json' }).end('{"id":"1"}'); }); }); await new Promise<void>((f) => box.listen(0, '127.0.0.1', f));
   env = { RESEND_API_KEY: 'test-only', MAIL_FROM: 'QUARK <no-reply@t.co>', RESEND_BASE_URL: 'http://127.0.0.1:' + (box.address() as any).port };
 });
@@ -100,4 +101,20 @@ test('ตรวจรูปแบบอีเมลและรหัสผ่�
 test('อีเมล: ส่งจริงผ่าน API หนี HTML และบอกเมื่อส่งไม่ได้', async () => {
   const m = { to: 'a@t.co', subject: 's', lines: ['<b>x</b>'], button: 'กด', url: 'https://q.co/verify#abc' }; got = []; await sendMail(env, m); assert.equal(got[0].url, '/emails'); assert.equal(got[0].auth, 'Bearer test-only'); assert.deepEqual(got[0].b.to, ['a@t.co']); assert.match(got[0].b.html, /&lt;b&gt;/); assert.match(got[0].b.text, /verify#abc/);
   reply = 500; await assert.rejects(sendMail(env, m), err(502, 'mail')); reply = 200; await assert.rejects(sendMail({}, m), err(503, 'mail_off')); assert.equal(mailReady({ RESEND_API_KEY: 'x' }), false);
+});
+test('ปิดเว็บ: สมัครได้เฉพาะอีเมลที่ได้รับเชิญหรือเจ้าของ ทั้งรหัสผ่านและ Google', async () => {
+  const boss = await mk('admin@t.co'), old = await mk('old@t.co'); await setClosed(db, true);
+  try {
+    await assert.rejects(mk('stranger@t.co'), err(403, 'private')); await assert.rejects(googleUser(db, { email: 'stranger@t.co', name: 's' }, OWNER), err(403, 'private'));
+    assert.equal((await db.query("select 1 from eco_users where email = 'stranger@t.co'")).rowCount, 0);
+    assert.equal(await invite(db, boss, [' Team@T.co ', 'team@t.co', 'google@t.co']), 2); assert.equal(await invite(db, boss, ['team@t.co']), 0);
+    const id = await mk('TEAM@t.co'); assert.equal(await accessFor(db, id, OWNER), 'verify', 'รู้แค่ว่าใครได้รับเชิญยังเข้าไม่ได้'); await verified(db, id); assert.equal(await accessFor(db, id, OWNER), 'in');
+    assert.equal(await accessFor(db, (await googleUser(db, { email: 'google@t.co', name: 'g' }, OWNER)).id, OWNER), 'in');
+    await verified(db, old); assert.equal(await accessFor(db, old, OWNER), 'out', 'บัญชีเดิมต้องได้รับเชิญด้วย'); assert.equal(await accessFor(db, old, 'old@t.co'), 'in', 'เจ้าของเข้าได้เสมอ');
+    const a = await access(db, 'admin@t.co'); assert.equal(a.closed, true); assert.deepEqual(a.invites.map((i: any) => [i.email, i.verified]).sort(), [['google@t.co', true], ['team@t.co', true]]); assert.ok(a.waiting.some((w: any) => w.email === 'old@t.co')); assert.ok(!a.waiting.some((w: any) => ['team@t.co', 'admin@t.co'].includes(w.email)));
+    await uninvite(db, 'TEAM@t.co'); assert.equal(await accessFor(db, id, OWNER), 'out', 'เอาออกแล้วมีผลทันที'); await assert.rejects(uninvite(db, 'team@t.co'), err(404));
+    await setClosed(db, false); assert.equal(await accessFor(db, id, OWNER), 'in');
+  } finally { await setClosed(db, false); }
+  for (const x of [null, [], ['x'], ['a@t.co', 'bad'], Array(51).fill('a@t.co')]) await assert.rejects(invite(db, boss, x), err(400)); await assert.rejects(setClosed(db, 'yes'), err(400));
+  assert.equal(accessOf({ email: 'x@t.co', verified: true, closed: true, invited: false }, ''), 'out');
 });

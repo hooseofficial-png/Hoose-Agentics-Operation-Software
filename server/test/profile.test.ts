@@ -18,7 +18,7 @@ const JPEG = 'data:image/jpeg;base64,' + Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1,
 before(async () => {
   assert.match(base, /localhost|127\.0\.0\.1/, 'ทดสอบกับฐานข้อมูลในเครื่องเท่านั้น'); root = new pg.Pool({ connectionString: base }); await root.query('create database ' + name);
   const u = new URL(base); u.pathname = '/' + name; db = new pg.Pool({ connectionString: u.toString() });
-  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard', '011_auth', '014_workspace_map', '021_members', '022_rls_core', '025_profiles', '025_profiles']) await sql(f);
+  for (const f of ['001_ai_credits', '003_app', '004_sources', '005_oauth', '006_party', '007_ai_result', '008_quasar', '009_quasar_link', '010_files_guard', '011_auth', '014_workspace_map', '021_members', '022_rls_core', '025_profiles', '025_profiles', '033_private_access']) await sql(f); await db.query('update eco_auth_settings set private_mode = false');
 });
 after(async () => { await db.end(); await root.query('drop database ' + name); await root.end(); });
 

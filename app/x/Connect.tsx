@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { celebrate, toast } from './fx';
 import { Signups } from './Signups';
+import { Invites } from './Invites';
 const B = (id: string) => '/_blob/' + id + '.png';
 type App = { id: string; name: string; sub: string; how: 'mcp' | 'oauth' | 'key' | 'webhook' | 'claude'; logo?: string; hook?: boolean };
 const GROUPS: [string, App[]][] = [
@@ -82,7 +83,7 @@ export function Connect() {
             {a.how === 'key' && <span style={{ fontSize: 12, color: '#6F727A' }}>ต้องใช้ API key · ยังไม่เปิดให้เชื่อม</span>}
           </div>); })}
       </div></section>)}
-    {ai && !ai.notOwner && <Signups />}
+    {ai && !ai.notOwner && <><Invites /><Signups /></>}
     {oa && Object.entries(oa.apps ?? {}).some(([k, x]: [string, any]) => x.callback && !x.ready && !MCP_IDS.has(k)) && <Setup apps={oa.apps} />}
   </main>);
 }

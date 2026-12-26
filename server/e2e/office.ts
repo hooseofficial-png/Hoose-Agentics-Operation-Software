@@ -64,7 +64,7 @@ async function invite(owner: Who, who: Who, role: 'edit' | 'view') {
 before(async () => {
   await db.query('drop schema public cascade; create schema public');
   execFileSync('node', ['server/scripts/migrate.ts'], { env: { ...process.env, DATABASE_URL: url }, stdio: 'pipe' });
-  await db.query('update eco_ai_settings set enabled = true');
+  await db.query('update eco_ai_settings set enabled = true'); await db.query('update eco_auth_settings set private_mode = false');
   await new Promise<void>((ok) => claude.listen(AI, ok));
   app = spawn('node', ['node_modules/next/dist/bin/next', 'start', '-p', String(PORT)], { env: { ...process.env, DATABASE_URL: url, TOKEN_KEY: 'e2e-only-key-not-used-anywhere-else', ANTHROPIC_API_KEY: 'e2e-not-a-key', ANTHROPIC_BASE_URL: 'http://127.0.0.1:' + AI, OWNER_EMAIL: '', RESEND_API_KEY: '' } });
   app.stdout!.on('data', (c) => log += c); app.stderr!.on('data', (c) => log += c);

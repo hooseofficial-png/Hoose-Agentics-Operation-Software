@@ -27,6 +27,7 @@ export default function Login() {
     ev.preventDefault(); setErr(''); setBusy(true);
     const r = await post(mode === 'in' ? '/api/auth/login' : mode === 'up' ? '/api/auth/signup' : '/api/auth/forgot', mode === 'forgot' ? { email } : { email, password: pw });
     if (r.ok && mode !== 'forgot') { enter(); return; }
+    if (r.b.error === 'private') { location.href = '/private?no=1'; return; }
     setBusy(false); if (r.ok) setSent(true); else setErr(r.b.say);
   };
   const closed = mode === 'up' && opts?.signup === false, noMail = mode === 'forgot' && opts?.mail === false;

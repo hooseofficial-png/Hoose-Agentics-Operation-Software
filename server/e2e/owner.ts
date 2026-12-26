@@ -64,7 +64,7 @@ async function ask(p: Who) {
 before(async () => {
   await db.query('drop schema public cascade; create schema public');
   execFileSync('node', ['server/scripts/migrate.ts'], { env: { ...process.env, DATABASE_URL: url }, stdio: 'pipe' });
-  await db.query('update eco_ai_settings set enabled = true');
+  await db.query('update eco_ai_settings set enabled = true'); await db.query('update eco_auth_settings set private_mode = false');
   await new Promise<void>((ok) => claude.listen(AI, ok));
 });
 after(async () => { await stop(); claude.close(); await db.end(); });

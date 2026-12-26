@@ -6,29 +6,37 @@ import { Err } from '@/server/src/space';
 import { createUser, passUser, limit, ipOf, okEmail, okPass, makeToken, tidy } from '@/server/src/account';
 import { sendMail, mailReady } from '@/server/src/mail';
 import { effective } from '@/server/src/owner';
+import { accessOf, accessFor, ACCESS_COLS, SORRY, type Access } from '@/server/src/access';
 
 export const COOKIE = 'eco_s';
 const DAYS = 30;
 const sha = (t: string) => createHash('sha256').update(t).digest('hex');
 
 export type User = { id: string; email: string; name: string; plan: string; credits_left: number; verified: boolean; trusted: boolean };
+export type Session = User & { access: Access };
 
+// ทุกทางเข้า (รหัสผ่าน Google สมัคร) ผ่านที่นี่ · เว็บปิดอยู่และไม่ได้รับเชิญ = ไม่ได้ session
 export async function startSession(userId: string, cookie = COOKIE) {
+  if (await accessFor(db, userId) === 'out') throw new Err(403, 'private', SORRY);
   const token = randomBytes(32).toString('base64url'), h = await headers();
   await db.query("insert into eco_user_sessions (token_hash, user_id, device, expires_at) values ($1,$2,$3, now() + interval '" + DAYS + " days')", [sha(token), userId, (h.get('user-agent') ?? '').slice(0, 160)]);
   (await cookies()).set(cookie, token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: DAYS * 86400 });
 }
 export async function endSession(cookie = COOKIE) { const c = await cookies(), t = c.get(cookie)?.value; if (t) await db.query('delete from eco_user_sessions where token_hash = $1', [sha(t)]); c.delete(cookie); }
 
-export async function currentUser(cookie = COOKIE): Promise<User | null> {
+// ผู้ใช้ที่เข้าใช้ระบบได้จริง · เว็บปิดอยู่: ต้องได้รับเชิญและยืนยันอีเมลแล้ว ไม่งั้นนับว่ายังไม่ล็อกอิน
+export async function currentUser(cookie = COOKIE): Promise<User | null> { const s = await session(cookie); return s?.access === 'in' ? s : null; }
+// session ดิบ ยังไม่ตรวจสิทธิ์เข้าเว็บ · ใช้ได้เฉพาะหน้า /private และการส่งลิงก์ยืนยันอีเมล
+export async function session(cookie = COOKIE): Promise<Session | null> {
   const t = (await cookies()).get(cookie)?.value; if (!t) return null;
-  const u = await one<User>(`update eco_user_sessions s set seen_at = now() from eco_users u join eco_accounts a on a.id = u.id
+  const u = await one<User & { closed: boolean; invited: boolean }>(`update eco_user_sessions s set seen_at = now() from eco_users u join eco_accounts a on a.id = u.id
     where s.token_hash = $1 and s.expires_at > now() and u.id = s.user_id
     returning u.id, u.email, u.name, a.plan, a.credits_left, u.verified_at is not null as verified,
-      (u.verified_at is not null or a.plan not in ('free', 'owner') or exists (select 1 from eco_free_grants f where f.account_id = u.id)) as trusted`, [sha(t)]);
+      (u.verified_at is not null or a.plan not in ('free', 'owner') or exists (select 1 from eco_free_grants f where f.account_id = u.id)) as trusted, ${ACCESS_COLS}`, [sha(t)]);
   if (!u) return null;
+  const { closed, invited, ...user } = u, access = accessOf(u);
   // สิทธิ์เจ้าของของ QUARK คิดใหม่ทุกคำขอ · session ของแอปอื่น (cookie อื่น) ได้ค่าในฐานตามเดิม
-  return cookie === COOKIE ? { ...u, plan: effective(u) } : u;
+  return cookie === COOKIE ? { ...user, plan: effective(u), access } : { ...user, access };
 }
 
 // เพิ่งเข้าสู่ระบบ (รหัสผ่านหรือ Google) ภายใน 5 นาที · ใช้ยืนยันตัวตนก่อนรีเซ็ตรหัสยาม

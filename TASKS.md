@@ -221,3 +221,7 @@ Codex ที่ `354ebdb`/`afc5799`: การ์ดผูกกับ Workspace
 - เปิดดูด้วย Poppler, LibreOffice และ python-pptx แล้ว · **ยังไม่ลอง** ใน Microsoft PowerPoint, Keynote, Google Slides, บน staging และ production
 - ข้อจำกัด: PDF แสดงตัวอักษรที่ฟอนต์ไม่มี (เช่น จีน ญี่ปุ่น) เป็น □ และเขียนหมายเหตุไว้ท้ายไฟล์ · Workflow ส่งออกได้เฉพาะจากประวัติ
 - ย้อนกลับ: revert PR ได้เลย ไม่มีข้อมูลเปลี่ยน
+
+## Q-05 ปิดโดเมนให้เฉพาะอีเมลที่ได้รับเชิญ (25 ธ.ค.)
+- หน้า `/private`, รายชื่อเชิญที่ Connect, migration `033_private_access.sql` · ทดสอบในเครื่องแล้ว · **ยังไม่ลง production** รอเจ้าของเลือกคนที่เข้าได้
+- ลำดับขึ้นจริง: ลง `033` บน production → ใส่อีเมลที่เชิญ → รวม PR · ถอยกลับ: กด "เปิดให้ทุกคน" ที่ Connect
